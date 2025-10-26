@@ -1,0 +1,90 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --background: #ffffff;
+  --foreground: #171717;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0a0a;
+    --foreground: #ededed;
+  }
+}
+
+body {
+  color: var(--foreground);
+  background: var(--background);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+@layer utilities {
+  .text-balance {
+    text-wrap: balance;
+  }
+}
+
+/* Checkers board styles */
+.checkers-board {
+  aspect-ratio: 1;
+  display: grid;
+  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+}
+
+.checkers-square {
+  aspect-ratio: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.checkers-square.light {
+  background-color: #f0d9b5;
+}
+
+.checkers-square.dark {
+  background-color: #b58863;
+}
+
+.checkers-square.selected {
+  background-color: #7fc97f !important;
+}
+
+.checkers-square.valid-move {
+  background-color: #90ee90 !important;
+}
+
+.checkers-piece {
+  width: 80%;
+  height: 80%;
+  border-radius: 50%;
+  border: 2px solid rgba(0, 0, 0, 0.3);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  transition: transform 0.2s ease;
+}
+
+.checkers-piece.red {
+  background: radial-gradient(circle at 30% 30%, #ff6b6b, #c92a2a);
+}
+
+.checkers-piece.black {
+  background: radial-gradient(circle at 30% 30%, #495057, #212529);
+}
+
+.checkers-piece.king {
+  border-width: 3px;
+  border-color: gold;
+}
+
+.checkers-piece:hover {
+  transform: scale(1.1);
+}

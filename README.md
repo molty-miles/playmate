@@ -1,0 +1,116 @@
+# SkillPot Checkers
+
+A Farcaster Mini App for skill-based, real-money multiplayer checkers where players stake USDC on Base network.
+
+## 🎮 Features
+
+- **Real-time Multiplayer Checkers** with WebSocket synchronization
+- **6 Rule Variants**: American, International, French, Brazilian, Turkish, Russian
+- **USDC Staking** on Base network with smart contract escrow
+- **Matchmaking**: Auto-match or invite friends via room code
+- **Winner Takes All**: 99.5% payout, 0.5% platform fee
+- **Farcaster Integration**: Seamless auth and social sharing
+
+## 📁 Monorepo Structure
+
+```
+skillpot-checkers/
+├── apps/
+│   ├── frontend/          # Next.js Farcaster mini app
+│   └── backend/           # Express.js API + Socket.io server
+├── packages/
+│   ├── contracts/         # Hardhat smart contracts
+│   ├── shared-types/      # Shared TypeScript types
+│   └── game-engine/       # Checkers rule engine
+├── turbo.json            # Turborepo configuration
+└── pnpm-workspace.yaml   # pnpm workspace configuration
+```
+
+## 🚀 Quick Start
+
+### Prerequisites
+
+- Node.js >= 18.0.0
+- pnpm >= 8.0.0
+- A Neon Postgres database
+- An RPC provider for Base network
+
+### Installation
+
+```bash
+# Install dependencies
+pnpm install
+
+# Set up environment variables (see .env.example files)
+cp apps/backend/.env.example apps/backend/.env
+cp apps/frontend/.env.example apps/frontend/.env
+cp packages/contracts/.env.example packages/contracts/.env
+
+# Run database migrations
+cd apps/backend
+pnpm db:migrate
+
+# Deploy smart contract (testnet)
+cd packages/contracts
+pnpm deploy:testnet
+```
+
+### Development
+
+```bash
+# Start all services in development mode
+pnpm dev
+
+# Or run individual services:
+pnpm --filter @skillpot/frontend dev
+pnpm --filter @skillpot/backend dev
+```
+
+### Build
+
+```bash
+# Build all packages
+pnpm build
+```
+
+## 🧪 Testing
+
+```bash
+# Run all tests
+pnpm test
+
+# Test smart contracts
+pnpm --filter @skillpot/contracts test
+
+# Test backend
+pnpm --filter @skillpot/backend test
+```
+
+## 📦 Packages
+
+### Frontend (`apps/frontend`)
+Next.js app with Farcaster Frame SDK, TailwindCSS, and wagmi for wallet integration.
+
+### Backend (`apps/backend`)
+Express.js server with Socket.io for real-time gameplay, Farcaster auth, and smart contract monitoring.
+
+### Contracts (`packages/contracts`)
+Solidity smart contract for USDC escrow, deployed on Base network.
+
+### Game Engine (`packages/game-engine`)
+Rule configurations and move validation logic for all 6 checkers variants.
+
+### Shared Types (`packages/shared-types`)
+TypeScript types shared across all packages.
+
+## 🔐 Environment Variables
+
+See individual `.env.example` files in each package for required environment variables.
+
+## 📄 License
+
+MIT
+
+## 🤝 Contributing
+
+Contributions welcome! Please open an issue or PR.
