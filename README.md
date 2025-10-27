@@ -1,4 +1,4 @@
-# SkillPot Checkers
+# Onchain Checkers
 
 A Farcaster Mini App for skill-based, real-money multiplayer checkers where players stake USDC on Base network.
 
