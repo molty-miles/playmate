@@ -1,0 +1,9 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./"
+  },
+  "include": ["scripts/**/*", "test/**/*", "hardhat.config.ts"],
+  "exclude": ["node_modules", "dist", "cache", "artifacts"]
+}

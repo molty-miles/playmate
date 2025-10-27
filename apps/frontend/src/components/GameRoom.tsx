@@ -2,8 +2,8 @@
 
 import { useState, useEffect } from "react";
 import { CheckersBoard } from "./CheckersBoard";
-import { BoardState, Move, PlayerColor, GameStatus } from "@skillpot/shared-types";
-import { initializeBoard, getRuleConfig, RuleType } from "@skillpot/game-engine";
+import { BoardState, Move, PlayerColor, GameStatus, Game } from "@skillpot/shared-types";
+import { useExistingSocket } from "../lib/useSocket";
 
 interface GameRoomProps {
   gameId: string;
@@ -11,23 +11,153 @@ interface GameRoomProps {
 }
 
 export function GameRoom({ gameId, onBack }: GameRoomProps) {
-  const [boardState, setBoardState] = useState<BoardState>(() =>
-    initializeBoard(getRuleConfig(RuleType.AMERICAN))
-  );
-  const [currentTurn, setCurrentTurn] = useState<PlayerColor>(PlayerColor.RED);
-  const [playerColor] = useState<PlayerColor>(PlayerColor.RED); // TODO: Get from backend
-  const [gameStatus, setGameStatus] = useState<GameStatus>(GameStatus.PLAYING);
+  const { socket, isConnected } = useExistingSocket();
+  const [game, setGame] = useState<Game | null>(null);
+  const [boardState, setBoardState] = useState<BoardState | null>(null);
+  const [currentTurn, setCurrentTurn] = useState<PlayerColor | null>(null);
+  const [playerColor, setPlayerColor] = useState<PlayerColor | null>(null);
+  const [gameStatus, setGameStatus] = useState<GameStatus>(GameStatus.WAITING);
   const [winner, setWinner] = useState<string | null>(null);
+  const [error, setError] = useState<string>("");
+
+  // Fetch game state on mount
+  useEffect(() => {
+    if (!socket || !isConnected) return;
+
+    // Fetch initial game state via API
+    const fetchGame = async () => {
+      try {
+        const response = await fetch(
+          `${process.env.NEXT_PUBLIC_API_URL}/api/games/${gameId}`
+        );
+        if (!response.ok) throw new Error("Failed to fetch game");
+
+        const gameData: Game = await response.json();
+        setGame(gameData);
+        setBoardState(gameData.board_state as BoardState);
+        setCurrentTurn(gameData.current_turn as PlayerColor);
+        setGameStatus(gameData.status as GameStatus);
+
+        // Determine player color based on userId
+        // Note: In real implementation, get userId from Farcaster auth
+        const userId = (socket as any).userId;
+        if (gameData.player1_id === userId) {
+          setPlayerColor(PlayerColor.RED);
+        } else if (gameData.player2_id === userId) {
+          setPlayerColor(PlayerColor.BLACK);
+        }
+      } catch (error) {
+        console.error("Error fetching game:", error);
+        setError("Failed to load game");
+      }
+    };
+
+    fetchGame();
+  }, [gameId, socket, isConnected]);
+
+  // Listen for socket events
+  useEffect(() => {
+    if (!socket) return;
+
+    // Join game room
+    socket.emit("join_game", { game_id: gameId });
+
+    // Game started
+    socket.on("game_started", (game: Game) => {
+      console.log("Game started:", game);
+      setGame(game);
+      setGameStatus(GameStatus.PLAYING);
+    });
+
+    // Move made by opponent
+    socket.on("move_made", (moveData: any) => {
+      console.log("Move made:", moveData);
+      // Update board state from move data
+      if (moveData.board_state_after) {
+        setBoardState(moveData.board_state_after as BoardState);
+      }
+      // Toggle turn
+      setCurrentTurn((prev) =>
+        prev === PlayerColor.RED ? PlayerColor.BLACK : PlayerColor.RED
+      );
+    });
+
+    // Invalid move
+    socket.on("invalid_move", (reason: string) => {
+      console.error("Invalid move:", reason);
+      setError(`Invalid move: ${reason}`);
+    });
+
+    // Game ended
+    socket.on("game_ended", (game: Game) => {
+      console.log("Game ended:", game);
+      setGameStatus(GameStatus.COMPLETED);
+      setWinner(game.winner_id || null);
+    });
+
+    // Error handling
+    socket.on("error", (error) => {
+      console.error("Socket error:", error);
+      setError(error.message || "An error occurred");
+    });
+
+    return () => {
+      socket.emit("leave_game", { game_id: gameId });
+      socket.off("game_started");
+      socket.off("move_made");
+      socket.off("invalid_move");
+      socket.off("game_ended");
+      socket.off("error");
+    };
+  }, [socket, gameId]);
 
   const handleMove = (move: Move) => {
-    // TODO: Send move via Socket.IO
-    console.log("Move:", move);
+    if (!socket || !isConnected) {
+      setError("Not connected to server");
+      return;
+    }
+
+    // Send move to server
+    socket.emit("make_move", {
+      game_id: gameId,
+      move,
+    });
+
+    // Optimistically update UI (will be reverted if invalid)
+    // In production, you might want to wait for server confirmation
   };
 
   const isMyTurn = currentTurn === playerColor;
 
+  // Loading state
+  if (!game || !boardState || !playerColor) {
+    return (
+      <div className="max-w-6xl mx-auto bg-white rounded-2xl shadow-xl p-12 text-center">
+        <div className="animate-pulse space-y-4">
+          <div className="h-8 bg-gray-200 rounded w-1/3 mx-auto"></div>
+          <div className="h-4 bg-gray-200 rounded w-1/2 mx-auto"></div>
+        </div>
+        <p className="mt-4 text-gray-600">Loading game...</p>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-6xl mx-auto">
+      {/* Error Display */}
+      {error && (
+        <div className="mb-4 bg-red-50 border border-red-200 rounded-lg p-4 text-red-800">
+          {error}
+        </div>
+      )}
+
+      {/* Connection Status */}
+      {!isConnected && (
+        <div className="mb-4 bg-yellow-50 border border-yellow-200 rounded-lg p-4 text-yellow-800">
+          ⚠️ Connection lost. Reconnecting...
+        </div>
+      )}
+
       <div className="bg-white rounded-2xl shadow-xl overflow-hidden">
         {/* Game Info Header */}
         <div className="bg-gradient-to-r from-primary-600 to-primary-700 p-6 text-white">
@@ -64,15 +194,19 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
                 <div className="space-y-2 text-sm">
                   <div className="flex justify-between">
                     <span className="text-gray-600">Stake:</span>
-                    <span className="font-medium">10 USDC</span>
+                    <span className="font-medium">
+                      {(Number(game.stake) / 1_000_000).toFixed(2)} USDC
+                    </span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-600">Prize:</span>
-                    <span className="font-medium text-green-600">19.9 USDC</span>
+                    <span className="font-medium text-green-600">
+                      {((Number(game.stake) * 2 * 0.995) / 1_000_000).toFixed(2)} USDC
+                    </span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-gray-600">Rule:</span>
-                    <span className="font-medium">American</span>
+                    <span className="font-medium">{game.rule_type}</span>
                   </div>
                 </div>
               </div>
@@ -137,11 +271,13 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
           <div className="absolute inset-0 bg-black bg-opacity-50 flex items-center justify-center">
             <div className="bg-white rounded-2xl p-8 max-w-md w-full">
               <h2 className="text-3xl font-bold text-center mb-4">
-                {winner === playerColor ? "You Won! 🎉" : "You Lost 😢"}
+                {winner === (game.player1_id === (socket as any).userId ? game.player1_id : game.player2_id)
+                  ? "You Won! 🎉"
+                  : "You Lost 😢"}
               </h2>
               <p className="text-center text-gray-600 mb-6">
-                {winner === playerColor
-                  ? "Congratulations! You won 19.9 USDC"
+                {winner === (game.player1_id === (socket as any).userId ? game.player1_id : game.player2_id)
+                  ? `Congratulations! You won ${((Number(game.stake) * 2 * 0.995) / 1_000_000).toFixed(2)} USDC`
                   : "Better luck next time!"}
               </p>
               <button
