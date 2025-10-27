@@ -73,28 +73,50 @@ export class MatchmakingService {
     }
 
     // Take the first two games
-    const game1 = queue.shift()!;
-    const game2 = queue.shift()!;
+    const game1Entry = queue.shift()!;
+    const game2Entry = queue.shift()!;
 
     try {
-      // TODO: Implement actual matching logic
-      // This would typically involve verifying both games are still waiting
-      // and then joining player2 from game2 to game1
+      // Get both games from database to verify they're still waiting
+      const game1 = await this.gameService.getGame(game1Entry.gameId);
+      const game2 = await this.gameService.getGame(game2Entry.gameId);
+
+      // Verify both games exist and are still waiting
+      if (!game1 || game1.status !== "waiting") {
+        logger.warn(`Game ${game1Entry.gameId} is no longer available for matching`);
+        // Re-add game2 to queue since it's still valid
+        if (game2 && game2.status === "waiting") {
+          queue.unshift(game2Entry);
+        }
+        return;
+      }
+
+      if (!game2 || game2.status !== "waiting") {
+        logger.warn(`Game ${game2Entry.gameId} is no longer available for matching`);
+        // Re-add game1 to queue since it's still valid
+        queue.unshift(game1Entry);
+        return;
+      }
+
+      // Perform the match: player1 from game2 joins game1
+      logger.info(`Matching games: ${game1.id} and ${game2.id}`);
+
+      // Join player1 of game2 to game1
+      await this.gameService.joinGame(game2.player1_id, {
+        game_id: game1.id,
+      });
+
+      // Cancel game2 since its player joined game1
+      await this.gameService.cancelGame(game2.id);
 
       logger.info(
-        `Potential match found: ${game1.gameId} and ${game2.gameId}`
+        `Match completed: Player ${game2.player1_id} joined game ${game1.id}, game ${game2.id} cancelled`
       );
-
-      // For now, just log. In production, you'd:
-      // 1. Verify both games are still in "waiting" status
-      // 2. Get player IDs from both games
-      // 3. Cancel one game and join its player to the other game
-      // 4. Emit events to notify both players
     } catch (error) {
       logger.error("Error during matchmaking:", error);
       // Re-add games to queue if matching failed
-      queue.unshift(game2);
-      queue.unshift(game1);
+      queue.unshift(game2Entry);
+      queue.unshift(game1Entry);
     }
   }
 

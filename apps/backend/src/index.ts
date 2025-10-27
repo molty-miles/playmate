@@ -21,6 +21,10 @@ const io = new Server(httpServer, {
   },
 });
 
+// Socket.IO authentication middleware
+import { socketAuthMiddleware } from "./middleware/socketAuth";
+io.use(socketAuthMiddleware);
+
 // Middleware
 app.use(
   cors({

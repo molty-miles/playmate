@@ -334,6 +334,27 @@ export class GameService {
   }
 
   /**
+   * Cancel a game
+   */
+  async cancelGame(gameId: string): Promise<Game> {
+    const [game] = await db
+      .update(games)
+      .set({
+        status: "cancelled",
+        ended_at: new Date(),
+      })
+      .where(eq(games.id, gameId))
+      .returning();
+
+    // Clean up engine
+    this.gameEngines.delete(gameId);
+
+    logger.info(`Game cancelled: ${gameId}`);
+
+    return game as Game;
+  }
+
+  /**
    * Generate a random invite code
    */
   private generateInviteCode(): string {

@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { RuleType } from "@skillpot/shared-types";
+import { useExistingSocket } from "../lib/useSocket";
 
 interface LobbyProps {
   onGameCreated: (gameId: string) => void;
@@ -9,34 +10,110 @@ interface LobbyProps {
 }
 
 export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
+  const { socket, isConnected } = useExistingSocket();
   const [ruleType, setRuleType] = useState<RuleType>(RuleType.AMERICAN);
   const [stake, setStake] = useState("10");
   const [matchmakingType, setMatchmakingType] = useState<"auto" | "invite">("auto");
   const [inviteCode, setInviteCode] = useState("");
+  const [isCreating, setIsCreating] = useState(false);
+  const [isJoining, setIsJoining] = useState(false);
+  const [error, setError] = useState<string>("");
+
+  // Listen for socket events
+  useEffect(() => {
+    if (!socket) return;
+
+    // Game created - join game room and notify parent
+    socket.on("game_created", (game) => {
+      console.log("Game created:", game);
+      setIsCreating(false);
+      onGameCreated(game.id);
+    });
+
+    // Game matched - notify parent to start game
+    socket.on("game_matched", (game) => {
+      console.log("Game matched:", game);
+      setIsCreating(false);
+      setIsJoining(false);
+      onGameJoined(game.id);
+    });
+
+    // Error handling
+    socket.on("error", (error) => {
+      console.error("Socket error:", error);
+      setError(error.message || "An error occurred");
+      setIsCreating(false);
+      setIsJoining(false);
+    });
+
+    return () => {
+      socket.off("game_created");
+      socket.off("game_matched");
+      socket.off("error");
+    };
+  }, [socket, onGameCreated, onGameJoined]);
 
   const handleCreateGame = async () => {
+    if (!socket || !isConnected) {
+      setError("Not connected to server");
+      return;
+    }
+
     try {
-      // TODO: Implement game creation via Socket.IO
-      console.log("Creating game:", { ruleType, stake, matchmakingType });
-      // Mock game ID for now
-      onGameCreated("mock-game-id");
+      setError("");
+      setIsCreating(true);
+
+      // Convert stake to smallest unit (6 decimals for USDC)
+      const stakeInSmallestUnit = (parseFloat(stake) * 1_000_000).toString();
+
+      socket.emit("create_game", {
+        rule_type: ruleType,
+        stake: stakeInSmallestUnit,
+        matchmaking_type: matchmakingType,
+      });
     } catch (error) {
       console.error("Error creating game:", error);
+      setError("Failed to create game");
+      setIsCreating(false);
     }
   };
 
   const handleJoinWithCode = async () => {
+    if (!socket || !isConnected) {
+      setError("Not connected to server");
+      return;
+    }
+
     try {
-      // TODO: Implement join via invite code
-      console.log("Joining with code:", inviteCode);
-      onGameJoined("mock-game-id");
+      setError("");
+      setIsJoining(true);
+
+      socket.emit("join_game", {
+        invite_code: inviteCode,
+      });
     } catch (error) {
       console.error("Error joining game:", error);
+      setError("Failed to join game");
+      setIsJoining(false);
     }
   };
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
+      {/* Connection Status */}
+      {!isConnected && (
+        <div className="bg-yellow-50 border border-yellow-200 rounded-lg p-4 text-yellow-800">
+          ⚠️ Connecting to server...
+        </div>
+      )}
+
+      {/* Error Display */}
+      {error && (
+        <div className="bg-red-50 border border-red-200 rounded-lg p-4 text-red-800">
+          {error}
+        </div>
+      )}
+
       {/* Create Game Section */}
       <div className="bg-white rounded-2xl shadow-xl p-6">
         <h2 className="text-2xl font-bold mb-6 text-gray-800">Create Game</h2>
@@ -108,9 +185,10 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
 
           <button
             onClick={handleCreateGame}
-            className="w-full bg-primary-600 hover:bg-primary-700 text-white font-semibold py-3 px-6 rounded-lg transition-colors"
+            disabled={!isConnected || isCreating}
+            className="w-full bg-primary-600 hover:bg-primary-700 text-white font-semibold py-3 px-6 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Create Game & Stake {stake} USDC
+            {isCreating ? "Creating..." : `Create Game & Stake ${stake} USDC`}
           </button>
         </div>
       </div>
@@ -133,10 +211,10 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
 
           <button
             onClick={handleJoinWithCode}
-            disabled={inviteCode.length !== 8}
+            disabled={!isConnected || inviteCode.length !== 8 || isJoining}
             className="w-full bg-green-600 hover:bg-green-700 text-white font-semibold py-3 px-6 rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Join Game
+            {isJoining ? "Joining..." : "Join Game"}
           </button>
         </div>
       </div>
