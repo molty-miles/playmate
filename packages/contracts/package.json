@@ -1,7 +1,7 @@
 {
-  "name": "@skillpot/contracts",
+  "name": "@onchain-checkers/contracts",
   "version": "1.0.0",
-  "description": "Smart contracts for SkillPot Checkers",
+  "description": "Smart contracts for Onchain Checkers",
   "scripts": {
     "build": "hardhat compile",
     "test": "hardhat test",

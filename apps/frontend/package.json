@@ -1,7 +1,7 @@
 {
-  "name": "@skillpot/frontend",
+  "name": "@onchain-checkers/frontend",
   "version": "1.0.0",
-  "description": "Farcaster Mini App for SkillPot Checkers",
+  "description": "Farcaster Mini App for Onchain Checkers",
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -10,8 +10,8 @@
     "clean": "rm -rf .next"
   },
   "dependencies": {
-    "@skillpot/shared-types": "workspace:*",
-    "@skillpot/game-engine": "workspace:*",
+    "@onchain-checkers/shared-types": "workspace:*",
+    "@onchain-checkers/game-engine": "workspace:*",
     "next": "^14.1.0",
     "react": "^18.2.0",
     "react-dom": "^18.2.0",

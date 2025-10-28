@@ -1,12 +1,12 @@
 "use client";
 
-import { BoardState, Position, Move, PlayerColor, PieceType } from "@skillpot/shared-types";
-import { getPieceAt } from "@skillpot/game-engine";
+import { BoardState, Position, Move, PlayerColor, PieceType } from "@onchain-checkers/shared-types";
+import { getPieceAt } from "@onchain-checkers/game-engine";
 import { useState } from "react";
 
 interface CheckersBoardProps {
   boardState: BoardState;
-  currentTurn: PlayerColor;
+  currentTurn: PlayerColor | null;
   playerColor: PlayerColor;
   onMove: (move: Move) => void;
   disabled?: boolean;

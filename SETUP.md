@@ -1,4 +1,4 @@
-# SkillPot Checkers - Complete Setup Guide
+# Onchain Checkers - Complete Setup Guide
 
 ## 📋 Prerequisites
 

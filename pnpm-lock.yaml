@@ -23,10 +23,10 @@ importers:
 
   apps/backend:
     dependencies:
-      '@skillpot/game-engine':
+      '@onchain-checkers/game-engine':
         specifier: workspace:*
         version: link:../../packages/game-engine
-      '@skillpot/shared-types':
+      '@onchain-checkers/shared-types':
         specifier: workspace:*
         version: link:../../packages/shared-types
       cors:
@@ -87,10 +87,10 @@ importers:
 
   apps/frontend:
     dependencies:
-      '@skillpot/game-engine':
+      '@onchain-checkers/game-engine':
         specifier: workspace:*
         version: link:../../packages/game-engine
-      '@skillpot/shared-types':
+      '@onchain-checkers/shared-types':
         specifier: workspace:*
         version: link:../../packages/shared-types
       '@tanstack/react-query':
@@ -203,7 +203,7 @@ importers:
 
   packages/game-engine:
     dependencies:
-      '@skillpot/shared-types':
+      '@onchain-checkers/shared-types':
         specifier: workspace:*
         version: link:../shared-types
     devDependencies:
