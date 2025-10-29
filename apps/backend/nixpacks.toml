@@ -1,0 +1,19 @@
+[phases.setup]
+nixPkgs = ["nodejs-18_x", "pnpm"]
+
+[phases.install]
+cmds = [
+  "cd ../..",
+  "pnpm install --frozen-lockfile"
+]
+
+[phases.build]
+cmds = [
+  "cd ../..",
+  "pnpm --filter @onchain-checkers/shared-types build",
+  "pnpm --filter @onchain-checkers/game-engine build",
+  "pnpm --filter @onchain-checkers/backend build"
+]
+
+[start]
+cmd = "cd ../.. && node apps/backend/dist/index.js"
