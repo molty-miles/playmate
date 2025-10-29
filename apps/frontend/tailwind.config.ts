@@ -48,10 +48,10 @@ const config: Config = {
         },
       },
       fontFamily: {
-        display: ['Chewy', 'cursive'],
-        heading: ['Fredoka', 'sans-serif'],
-        body: ['Space Grotesk', 'sans-serif'],
-        mono: ['Space Mono', 'monospace'],
+        sans: ['Inter', 'sans-serif'],
+        display: ['Poppins', 'sans-serif'],
+        body: ['Inter', 'sans-serif'],
+        mono: ['monospace'],
       },
       animation: {
         "pulse-slow": "pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite",

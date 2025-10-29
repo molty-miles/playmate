@@ -1,4 +1,4 @@
-@import url('https://fonts.googleapis.com/css2?family=Chewy&family=Fredoka:wght@300;400;500;600;700&family=Space+Grotesk:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Poppins:wght@400;500;600;700&display=swap');
 
 @tailwind base;
 @tailwind components;
@@ -7,37 +7,211 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
-
-  /* Vibrant game colors */
-  --board-light: linear-gradient(135deg, #ffd6ff 0%, #e7c6ff 100%);
-  --board-dark: linear-gradient(135deg, #c084fc 0%, #a855f7 100%);
-  --board-selected: linear-gradient(135deg, #06b6d4 0%, #0891b2 100%);
-  --board-valid: linear-gradient(135deg, #34d399 0%, #10b981 100%);
-
-  /* Piece colors */
-  --piece-red: radial-gradient(circle at 30% 30%, #ff6b9d, #ff1744);
-  --piece-red-glow: 0 0 20px rgba(255, 23, 68, 0.6), 0 0 40px rgba(255, 23, 68, 0.3);
-  --piece-black: radial-gradient(circle at 30% 30%, #5c5c8a, #2d2d5f);
-  --piece-black-glow: 0 0 20px rgba(45, 45, 95, 0.6), 0 0 40px rgba(45, 45, 95, 0.3);
-  --piece-king: linear-gradient(135deg, #ffd700 0%, #ffed4e 100%);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+/* Maple Wood Theme - Rich brown gradient background */
+[data-theme="maple"] {
+  /* Background - Beautiful brown gradient like in the image */
+  --bg-primary: linear-gradient(135deg, #5C4033 0%, #8B4513 25%, #A0522D 50%, #654321 100%);
+  --bg-overlay: rgba(92, 64, 51, 0.85);
+
+  /* Glass cards */
+  --glass-bg: rgba(255, 255, 255, 0.08);
+  --glass-border: rgba(255, 255, 255, 0.15);
+  --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+
+  /* Cards and surfaces */
+  --card-bg: rgba(255, 255, 255, 0.05);
+  --card-hover: rgba(255, 255, 255, 0.1);
+  --card-border: rgba(255, 255, 255, 0.1);
+
+  /* Board colors */
+  --board-light: #F5DEB3;
+  --board-dark: #8B4513;
+  --board-selected: #FFD700;
+  --board-valid: #90EE90;
+
+  /* Piece colors */
+  --piece-red: radial-gradient(circle at 30% 30%, #ff6b9d, #E91E63);
+  --piece-black: radial-gradient(circle at 30% 30%, #5c6bc0, #283593);
+  --piece-king: linear-gradient(135deg, #ffd700 0%, #ffed4e 100%);
+
+  /* Text colors */
+  --text-primary: #FFFFFF;
+  --text-secondary: rgba(255, 255, 255, 0.7);
+  --text-muted: rgba(255, 255, 255, 0.5);
+  --text-accent: #FFB74D;
+
+  /* Buttons */
+  --btn-primary-bg: linear-gradient(135deg, #FF9800 0%, #F57C00 100%);
+  --btn-primary-hover: linear-gradient(135deg, #FFB74D 0%, #FF9800 100%);
+  --btn-secondary-bg: rgba(255, 255, 255, 0.1);
+  --btn-secondary-hover: rgba(255, 255, 255, 0.15);
+
+  /* Status colors */
+  --success: #4CAF50;
+  --warning: #FFC107;
+  --error: #F44336;
+  --info: #2196F3;
+}
+
+/* Light Purple Theme - Clean purple gradient */
+[data-theme="purple"] {
+  /* Background - Beautiful purple gradient */
+  --bg-primary: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
+  --bg-overlay: rgba(102, 126, 234, 0.85);
+
+  /* Glass cards */
+  --glass-bg: rgba(255, 255, 255, 0.1);
+  --glass-border: rgba(255, 255, 255, 0.2);
+  --glass-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+
+  /* Cards and surfaces */
+  --card-bg: rgba(255, 255, 255, 0.08);
+  --card-hover: rgba(255, 255, 255, 0.12);
+  --card-border: rgba(255, 255, 255, 0.15);
+
+  /* Board colors */
+  --board-light: #E1BEE7;
+  --board-dark: #8E24AA;
+  --board-selected: #00BCD4;
+  --board-valid: #4CAF50;
+
+  /* Piece colors */
+  --piece-red: radial-gradient(circle at 30% 30%, #ff6b9d, #E91E63);
+  --piece-black: radial-gradient(circle at 30% 30%, #5c6bc0, #283593);
+  --piece-king: linear-gradient(135deg, #ffd700 0%, #ffed4e 100%);
+
+  /* Text colors */
+  --text-primary: #FFFFFF;
+  --text-secondary: rgba(255, 255, 255, 0.8);
+  --text-muted: rgba(255, 255, 255, 0.6);
+  --text-accent: #F8BBD0;
+
+  /* Buttons */
+  --btn-primary-bg: linear-gradient(135deg, #EC4899 0%, #8B5CF6 100%);
+  --btn-primary-hover: linear-gradient(135deg, #F472B6 0%, #A78BFA 100%);
+  --btn-secondary-bg: rgba(255, 255, 255, 0.15);
+  --btn-secondary-hover: rgba(255, 255, 255, 0.2);
+
+  /* Status colors */
+  --success: #4CAF50;
+  --warning: #FFC107;
+  --error: #F44336;
+  --info: #2196F3;
 }
 
 body {
-  color: var(--foreground);
-  background: var(--background);
-  font-family: 'Space Grotesk', sans-serif;
+  margin: 0;
+  padding: 0;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
 @layer utilities {
   .text-balance {
     text-wrap: balance;
+  }
+
+  /* Glass morphism utility */
+  .glass {
+    background: var(--glass-bg);
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow);
+  }
+
+  /* Card styles */
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--card-border);
+    border-radius: 16px;
+    transition: all 0.3s ease;
+  }
+
+  .card:hover {
+    background: var(--card-hover);
+    transform: translateY(-2px);
+  }
+
+  /* Button styles */
+  .btn-primary {
+    background: var(--btn-primary-bg);
+    color: var(--text-primary);
+    border: none;
+    padding: 12px 24px;
+    border-radius: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.3s ease;
+  }
+
+  .btn-primary:hover {
+    background: var(--btn-primary-hover);
+    transform: translateY(-2px);
+    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2);
+  }
+
+  .btn-secondary {
+    background: var(--btn-secondary-bg);
+    color: var(--text-primary);
+    border: 1px solid var(--glass-border);
+    padding: 12px 24px;
+    border-radius: 12px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.3s ease;
+  }
+
+  .btn-secondary:hover {
+    background: var(--btn-secondary-hover);
+  }
+
+  /* Select dropdown styling */
+  select {
+    background-image: none;
+  }
+
+  select option {
+    background-color: #1a1a2e !important;
+    background: #1a1a2e !important;
+    color: #FFFFFF !important;
+    padding: 12px !important;
+  }
+
+  select option:hover {
+    background-color: #2a2a3e !important;
+    background: #2a2a3e !important;
+  }
+
+  select option:checked {
+    background-color: #3a3a4e !important;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%) !important;
+  }
+
+  /* Firefox */
+  @-moz-document url-prefix() {
+    select option {
+      background-color: #1a1a2e !important;
+      color: #FFFFFF !important;
+    }
+  }
+
+  /* Webkit browsers (Chrome, Safari, Edge) */
+  select option {
+    background: #1a1a2e;
+  }
+
+  [data-theme="purple"] select option {
+    background-color: #2a1a4e !important;
+    background: #2a1a4e !important;
+  }
+
+  [data-theme="maple"] select option {
+    background-color: #3a2a1e !important;
+    background: #3a2a1e !important;
   }
 }
 
