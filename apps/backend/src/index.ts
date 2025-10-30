@@ -13,6 +13,10 @@ import express from "express";
 import { createServer } from "http";
 import { Server } from "socket.io";
 import cors from "cors";
+import path from "path";
+import postgres from "postgres";
+import { drizzle as drizzleMigrate } from "drizzle-orm/postgres-js";
+import { migrate } from "drizzle-orm/postgres-js/migrator";
 import { setupSocketHandlers } from "./sockets";
 import { apiRouter } from "./routes";
 import { errorHandler } from "./middleware/errorHandler";
@@ -73,12 +77,51 @@ async function testDatabaseConnection() {
   }
 }
 
+async function runMigrations() {
+  const databaseUrl = process.env.DATABASE_URL;
+  if (!databaseUrl) {
+    logger.error("DATABASE_URL is not defined. Cannot run migrations.");
+    throw new Error("DATABASE_URL environment variable is required");
+  }
+
+  const migrationsPath = path.resolve(__dirname, "../drizzle");
+  logger.info("🗂️ Running database migrations...");
+
+  const migrationClient = postgres(databaseUrl, { max: 1 });
+
+  try {
+    await migrate(drizzleMigrate(migrationClient), {
+      migrationsFolder: migrationsPath,
+    });
+    logger.info("✅ Database migrations completed");
+  } catch (error: any) {
+    logger.error("❌ Database migration failed:", {
+      error: error.message,
+      stack: error.stack,
+    });
+    throw error;
+  } finally {
+    await migrationClient.end();
+  }
+}
+
 // Start server
 const PORT = process.env.PORT || 3001;
 
 async function startServer() {
+  try {
+    await runMigrations();
+  } catch (error: any) {
+    logger.error("🚫 Aborting server startup due to migration failure", {
+      error: error.message,
+      stack: error.stack,
+    });
+    process.exit(1);
+    return;
+  }
+
   const dbConnected = await testDatabaseConnection();
-  
+
   if (!dbConnected) {
     logger.warn("⚠️ Starting server without database connection");
   }
