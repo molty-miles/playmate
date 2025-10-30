@@ -1,10 +1,33 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { WagmiProvider } from "wagmi";
+import { WagmiProvider, useAccount } from "wagmi";
 import { config } from "@/lib/wagmi";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { ThemeProvider } from "@/lib/ThemeContext";
+import { useSocket } from "@/lib/useSocket";
+
+function SocketInitializer({ children }: { children: React.ReactNode }) {
+  const { address, isConnected } = useAccount();
+
+  // Initialize socket when wallet is connected
+  const { isConnected: socketConnected } = useSocket(
+    isConnected && address
+      ? {
+          farcaster_id: address, // Using wallet address as farcaster_id for now
+          wallet_address: address,
+        }
+      : undefined
+  );
+
+  useEffect(() => {
+    if (isConnected && address) {
+      console.log("🔌 Initializing socket for wallet:", address);
+    }
+  }, [isConnected, address]);
+
+  return <>{children}</>;
+}
 
 export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(() => new QueryClient());
@@ -13,7 +36,9 @@ export function Providers({ children }: { children: React.ReactNode }) {
     <WagmiProvider config={config}>
       <QueryClientProvider client={queryClient}>
         <ThemeProvider>
-          {children}
+          <SocketInitializer>
+            {children}
+          </SocketInitializer>
         </ThemeProvider>
       </QueryClientProvider>
     </WagmiProvider>
