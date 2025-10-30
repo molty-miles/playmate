@@ -110,12 +110,20 @@ export function setupSocketHandlers(io: Server) {
       try {
         const sessionUserId = (socket as any).userId;
         if (!sessionUserId) {
+          logger.warn("Create game attempt without authentication");
           socket.emit("error", {
             code: "UNAUTHORIZED",
             message: "User not authenticated",
           });
           return;
         }
+
+        logger.info(`Creating game for user ${sessionUserId}:`, {
+          rule_type: data.rule_type,
+          game_mode: data.game_mode,
+          matchmaking_type: data.matchmaking_type,
+          ai_difficulty: data.ai_difficulty,
+        });
 
         const game = await gameService.createGame(sessionUserId, data);
 
@@ -139,10 +147,15 @@ export function setupSocketHandlers(io: Server) {
 
         logger.info(`Game created: ${game.id} by user ${sessionUserId}`);
       } catch (error: any) {
-        logger.error("Error creating game:", error);
+        logger.error("Error creating game:", {
+          error: error.message,
+          stack: error.stack,
+          userId: (socket as any).userId,
+          data,
+        });
         socket.emit("error", {
           code: "CREATE_GAME_ERROR",
-          message: error.message,
+          message: error.message || "Failed to create game",
         });
       }
     });

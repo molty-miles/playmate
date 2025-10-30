@@ -17,6 +17,8 @@ import { setupSocketHandlers } from "./sockets";
 import { apiRouter } from "./routes";
 import { errorHandler } from "./middleware/errorHandler";
 import { logger } from "./utils/logger";
+import { db } from "./db";
+import { sql } from "drizzle-orm";
 
 const app = express();
 const httpServer = createServer(app);
@@ -56,13 +58,38 @@ app.use(errorHandler);
 // Setup Socket.IO handlers
 setupSocketHandlers(io);
 
+// Test database connection
+async function testDatabaseConnection() {
+  try {
+    await db.execute(sql`SELECT 1`);
+    logger.info("✅ Database connection successful");
+    return true;
+  } catch (error: any) {
+    logger.error("❌ Database connection failed:", {
+      error: error.message,
+      stack: error.stack,
+    });
+    return false;
+  }
+}
+
 // Start server
 const PORT = process.env.PORT || 3001;
 
-httpServer.listen(PORT, () => {
-  logger.info(`🚀 Server running on port ${PORT}`);
-  logger.info(`📡 Socket.IO server ready`);
-});
+async function startServer() {
+  const dbConnected = await testDatabaseConnection();
+  
+  if (!dbConnected) {
+    logger.warn("⚠️ Starting server without database connection");
+  }
+
+  httpServer.listen(PORT, () => {
+    logger.info(`🚀 Server running on port ${PORT}`);
+    logger.info(`📡 Socket.IO server ready`);
+  });
+}
+
+startServer();
 
 // Graceful shutdown
 process.on("SIGTERM", () => {
