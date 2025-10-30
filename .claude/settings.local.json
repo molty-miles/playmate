@@ -8,7 +8,15 @@
       "Bash(git push:*)",
       "Bash(pnpm add:*)",
       "Bash(git commit:*)",
-      "Bash(railway logs:*)"
+      "Bash(railway logs:*)",
+      "Bash(railway domain:*)",
+      "Bash(railway variables set:*)",
+      "Bash(railway variables --help:*)",
+      "Bash(railway variables:*)",
+      "Bash(curl:*)",
+      "Bash(pnpm --filter @onchain-checkers/backend build:*)",
+      "Bash(vercel --prod:*)",
+      "Bash(cat:*)"
     ],
     "deny": [],
     "ask": []
