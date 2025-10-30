@@ -1,4 +1,5 @@
 import { RuleType } from "@onchain-checkers/shared-types";
+import { Server } from "socket.io";
 import { GameService } from "./GameService";
 import { createLogger } from "../utils/logger";
 
@@ -9,17 +10,18 @@ interface QueueEntry {
   ruleType: RuleType;
   stake: string;
   timestamp: number;
+  socketId: string;
+  userId: string;
 }
 
 export class MatchmakingService {
   private queue: Map<string, QueueEntry[]> = new Map();
   private matchingInterval: NodeJS.Timeout | null = null;
   private readonly STAKE_TOLERANCE = 0.1; // ±10%
-  private readonly CLEANUP_INTERVAL = 60000; // 1 minute
-  private readonly MATCHING_INTERVAL = 5000; // 5 seconds
+  private readonly CLEANUP_INTERVAL = 60_000; // 1 minute
+  private readonly MATCHING_INTERVAL = 5_000; // 5 seconds
 
-  constructor(private gameService: GameService) {
-    // Start periodic matching and cleanup
+  constructor(private readonly gameService: GameService, private readonly io: Server) {
     this.startPeriodicProcessing();
   }
 
@@ -29,9 +31,10 @@ export class MatchmakingService {
   async addToQueue(
     gameId: string,
     ruleType: RuleType,
-    stake: string
+    stake: string,
+    socketId: string,
+    userId: string
   ): Promise<void> {
-    // Use rule type as the primary queue key (stake-agnostic)
     const queueKey = ruleType;
 
     if (!this.queue.has(queueKey)) {
@@ -43,6 +46,8 @@ export class MatchmakingService {
       ruleType,
       stake,
       timestamp: Date.now(),
+      socketId,
+      userId,
     };
 
     const queue = this.queue.get(queueKey)!;
@@ -52,7 +57,6 @@ export class MatchmakingService {
       `Game ${gameId} added to queue. Rule: ${ruleType}, Stake: ${stake}, Queue size: ${queue.length}`
     );
 
-    // Try to match immediately
     await this.tryMatchInQueue(queueKey);
   }
 
@@ -71,20 +75,45 @@ export class MatchmakingService {
   }
 
   /**
+   * Remove all queue entries for a disconnected socket
+   */
+  removeEntriesForSocket(socketId: string): void {
+    for (const [key, queue] of this.queue.entries()) {
+      const removedEntries = queue.filter((entry) => entry.socketId === socketId);
+      if (removedEntries.length === 0) {
+        continue;
+      }
+
+      const filtered = queue.filter((entry) => entry.socketId !== socketId);
+      this.queue.set(key, filtered);
+
+      logger.info(
+        `Removed ${removedEntries.length} queue entries for socket ${socketId} (queue ${key})`
+      );
+
+      for (const entry of removedEntries) {
+        this.gameService
+          .cancelGame(entry.gameId)
+          .then(() => logger.info(`Cancelled queued game ${entry.gameId} after disconnect`))
+          .catch((err) =>
+            logger.warn(`Failed to cancel queued game ${entry.gameId} after disconnect:`, err)
+          );
+      }
+    }
+  }
+
+  /**
    * Calculate if two stakes are within acceptable range (±10%)
    */
   private isStakeCompatible(stake1Str: string, stake2Str: string): boolean {
     const stake1 = BigInt(stake1Str);
     const stake2 = BigInt(stake2Str);
 
-    // Calculate the tolerance (10% of the smaller stake)
     const minStake = stake1 < stake2 ? stake1 : stake2;
     const maxStake = stake1 > stake2 ? stake1 : stake2;
 
-    // Calculate 10% tolerance
     const tolerance = (minStake * BigInt(Math.floor(this.STAKE_TOLERANCE * 100))) / BigInt(100);
 
-    // Check if difference is within tolerance
     const difference = maxStake - minStake;
     return difference <= tolerance;
   }
@@ -105,28 +134,22 @@ export class MatchmakingService {
     const queue = this.queue.get(queueKey);
 
     if (!queue || queue.length < 2) {
-      return; // Need at least 2 games to match
+      return;
     }
 
-    // Sort queue by timestamp (FIFO)
     queue.sort((a, b) => a.timestamp - b.timestamp);
 
-    // Try to find compatible matches
     for (let i = 0; i < queue.length; i++) {
-      const game1Entry = queue[i];
-
-      // Find best compatible match for this game
+      const primaryEntry = queue[i];
       let bestMatchIndex = -1;
       let bestMatchDifference = BigInt(Number.MAX_SAFE_INTEGER);
 
       for (let j = i + 1; j < queue.length; j++) {
-        const game2Entry = queue[j];
+        const candidateEntry = queue[j];
 
-        // Check if stakes are compatible
-        if (this.isStakeCompatible(game1Entry.stake, game2Entry.stake)) {
-          const difference = this.getStakeDifference(game1Entry.stake, game2Entry.stake);
+        if (this.isStakeCompatible(primaryEntry.stake, candidateEntry.stake)) {
+          const difference = this.getStakeDifference(primaryEntry.stake, candidateEntry.stake);
 
-          // Prefer closer stake matches
           if (difference < bestMatchDifference) {
             bestMatchIndex = j;
             bestMatchDifference = difference;
@@ -134,18 +157,14 @@ export class MatchmakingService {
         }
       }
 
-      // If we found a compatible match, perform the matching
       if (bestMatchIndex !== -1) {
-        const game2Entry = queue[bestMatchIndex];
+        const matchEntry = queue[bestMatchIndex];
 
-        // Remove both entries from queue
-        queue.splice(bestMatchIndex, 1); // Remove game2 first (higher index)
-        queue.splice(i, 1); // Then remove game1
+        queue.splice(bestMatchIndex, 1);
+        queue.splice(i, 1);
 
-        // Perform the actual match
-        await this.performMatch(game1Entry, game2Entry);
+        await this.performMatch(primaryEntry, matchEntry);
 
-        // Recursively try to match remaining games
         if (queue.length >= 2) {
           await this.tryMatchInQueue(queueKey);
         }
@@ -161,61 +180,109 @@ export class MatchmakingService {
    */
   private async performMatch(game1Entry: QueueEntry, game2Entry: QueueEntry): Promise<void> {
     try {
-      // Get both games from database to verify they're still waiting
-      const game1 = await this.gameService.getGame(game1Entry.gameId);
-      const game2 = await this.gameService.getGame(game2Entry.gameId);
+      const [game1, game2] = await Promise.all([
+        this.gameService.getGame(game1Entry.gameId),
+        this.gameService.getGame(game2Entry.gameId),
+      ]);
 
-      // Verify both games exist and are still waiting
       if (!game1 || game1.status !== "waiting") {
         logger.warn(`Game ${game1Entry.gameId} is no longer available for matching`);
-        // Re-add game2 to queue since it's still valid
-        if (game2 && game2.status === "waiting") {
-          const queue = this.queue.get(game2Entry.ruleType)!;
-          queue.push(game2Entry);
-        }
+        await this.handleStaleEntry(game2Entry, game2);
         return;
       }
 
       if (!game2 || game2.status !== "waiting") {
         logger.warn(`Game ${game2Entry.gameId} is no longer available for matching`);
-        // Re-add game1 to queue since it's still valid
-        const queue = this.queue.get(game1Entry.ruleType)!;
-        queue.push(game1Entry);
+        await this.handleStaleEntry(game1Entry, game1);
         return;
       }
 
-      // Perform the match: player1 from game2 joins game1
+      const player1Socket = this.io.sockets.sockets.get(game1Entry.socketId);
+      const player2Socket = this.io.sockets.sockets.get(game2Entry.socketId);
+
+      if (!player1Socket || !player2Socket) {
+        logger.warn(
+          `Unable to complete match. Missing sockets - player1: ${!!player1Socket}, player2: ${!!player2Socket}`
+        );
+
+        if (!player1Socket) {
+          await this.handleDisconnectedPlayer(game1Entry, game1);
+        } else {
+          this.requeueEntry({ ...game1Entry, timestamp: Date.now() });
+        }
+
+        if (!player2Socket) {
+          await this.handleDisconnectedPlayer(game2Entry, game2);
+        } else {
+          this.requeueEntry({ ...game2Entry, timestamp: Date.now() });
+        }
+
+        return;
+      }
+
       logger.info(
         `Matching games: ${game1.id} (stake: ${game1Entry.stake}) and ${game2.id} (stake: ${game2Entry.stake})`
       );
 
-      // Join player1 of game2 to game1
-      await this.gameService.joinGame(game2.player1_id, {
+      const matchedGame = await this.gameService.joinGame(game2Entry.userId, {
         game_id: game1.id,
       });
 
-      // Cancel game2 since its player joined game1
+      await player1Socket.join(`game:${matchedGame.id}`);
+      await player2Socket.leave(`game:${game2.id}`);
+      await player2Socket.join(`game:${matchedGame.id}`);
+
+      this.removeFromQueue(matchedGame.id);
+
+      player1Socket.emit("game_matched", matchedGame);
+      player2Socket.emit("game_matched", matchedGame);
+
+      const startedGame = await this.gameService.startGame(matchedGame.id);
+      this.io.to(`game:${matchedGame.id}`).emit("game_started", startedGame);
+
       await this.gameService.cancelGame(game2.id);
 
       logger.info(
-        `Match completed: Player ${game2.player1_id} joined game ${game1.id}, game ${game2.id} cancelled`
+        `Match completed: Player ${game2.player1_id} joined game ${matchedGame.id}, game ${game2.id} cancelled`
       );
     } catch (error) {
       logger.error("Error during matchmaking:", error);
-      // Re-add both games to queue if matching failed
-      const queue1 = this.queue.get(game1Entry.ruleType);
-      const queue2 = this.queue.get(game2Entry.ruleType);
-
-      if (queue1) queue1.push(game1Entry);
-      if (queue2 && queue1 !== queue2) queue2.push(game2Entry);
+      this.requeueEntry({ ...game1Entry, timestamp: Date.now() });
+      this.requeueEntry({ ...game2Entry, timestamp: Date.now() });
     }
+  }
+
+  private async handleStaleEntry(entry: QueueEntry, game: any | null): Promise<void> {
+    if (game && game.status === "waiting") {
+      this.requeueEntry({ ...entry, timestamp: Date.now() });
+    } else {
+      await this.gameService.cancelGame(entry.gameId).catch((err) =>
+        logger.warn(`Failed to cancel stale game ${entry.gameId}:`, err)
+      );
+    }
+  }
+
+  private async handleDisconnectedPlayer(entry: QueueEntry, game: any | null): Promise<void> {
+    if (game) {
+      await this.gameService.cancelGame(entry.gameId).catch((err) =>
+        logger.warn(`Failed to cancel game ${entry.gameId} after disconnect:`, err)
+      );
+    }
+  }
+
+  private requeueEntry(entry: QueueEntry): void {
+    const queue = this.queue.get(entry.ruleType);
+    if (!queue) {
+      this.queue.set(entry.ruleType, [entry]);
+      return;
+    }
+    queue.push(entry);
   }
 
   /**
    * Start periodic matching and cleanup processes
    */
   private startPeriodicProcessing(): void {
-    // Periodic matching attempt (every 5 seconds)
     this.matchingInterval = setInterval(async () => {
       try {
         await this.processAllQueues();
@@ -244,20 +311,29 @@ export class MatchmakingService {
   /**
    * Clean up old entries from the queue
    */
-  cleanupOldEntries(maxAgeMs: number = 300000): void {
+  cleanupOldEntries(maxAgeMs: number = 300_000): void {
     const now = Date.now();
 
     for (const [key, queue] of this.queue.entries()) {
-      const originalLength = queue.length;
-      const filtered = queue.filter(
-        (entry) => now - entry.timestamp < maxAgeMs
+      const expiredEntries = queue.filter((entry) => now - entry.timestamp >= maxAgeMs);
+      if (expiredEntries.length === 0) {
+        continue;
+      }
+
+      const filtered = queue.filter((entry) => now - entry.timestamp < maxAgeMs);
+      this.queue.set(key, filtered);
+
+      logger.info(
+        `Cleaned up ${expiredEntries.length} old entries from queue ${key}`
       );
 
-      if (filtered.length !== originalLength) {
-        this.queue.set(key, filtered);
-        logger.info(
-          `Cleaned up ${originalLength - filtered.length} old entries from queue ${key}`
-        );
+      for (const entry of expiredEntries) {
+        this.gameService
+          .cancelGame(entry.gameId)
+          .then(() => logger.info(`Cancelled stale queued game ${entry.gameId}`))
+          .catch((err) =>
+            logger.warn(`Failed to cancel stale queued game ${entry.gameId}:`, err)
+          );
       }
     }
   }

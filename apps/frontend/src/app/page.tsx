@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Lobby } from "@/components/Lobby";
 import { GameRoom } from "@/components/GameRoom";
 import { Dashboard } from "@/components/Dashboard";
@@ -8,14 +8,32 @@ import { ActiveGames } from "@/components/ActiveGames";
 import { useAccount } from "wagmi";
 import { ConnectWallet } from "@/components/ConnectWallet";
 import { useTheme } from "@/lib/ThemeContext";
+import { useExistingSocket } from "@/lib/useSocket";
+import type { Game } from "@onchain-checkers/shared-types";
 
 type View = "play" | "active" | "stats" | "game";
 
 export default function Home() {
   const { address, isConnected } = useAccount();
   const { theme, toggleTheme } = useTheme();
+  const { socket } = useExistingSocket();
   const [currentView, setCurrentView] = useState<View>("play");
   const [currentGameId, setCurrentGameId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleGameMatched = (game: Game) => {
+      setCurrentGameId(game.id);
+      setCurrentView("game");
+    };
+
+    socket.on("game_matched", handleGameMatched);
+
+    return () => {
+      socket.off("game_matched", handleGameMatched);
+    };
+  }, [socket]);
 
   if (!isConnected) {
     return (
@@ -148,7 +166,7 @@ export default function Home() {
         )}
         {currentView === "stats" && <Dashboard />}
         {currentView === "game" && currentGameId && (
-          <GameRoom gameId={currentGameId} onBack={handleBackToLobby} />
+          <GameRoom key={currentGameId} gameId={currentGameId} onBack={handleBackToLobby} />
         )}
       </main>
     </div>

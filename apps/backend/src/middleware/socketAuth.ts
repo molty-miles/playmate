@@ -27,6 +27,8 @@ export async function socketAuthMiddleware(
       return next(new Error("Authentication required"));
     }
 
+    const walletAddress = auth.wallet_address.toLowerCase();
+
     // Find or create user in database
     let [user] = await db
       .select()
@@ -39,18 +41,18 @@ export async function socketAuthMiddleware(
         .insert(users)
         .values({
           farcaster_id: auth.farcaster_id,
-          wallet_address: auth.wallet_address,
+          wallet_address: walletAddress,
         })
         .returning();
 
       logger.info(`New user created: ${user.id} (Farcaster: ${auth.farcaster_id})`);
     } else {
       // Update wallet address if changed
-      if (user.wallet_address !== auth.wallet_address) {
+      if (user.wallet_address !== walletAddress) {
         [user] = await db
           .update(users)
           .set({
-            wallet_address: auth.wallet_address,
+            wallet_address: walletAddress,
             updated_at: new Date(),
           })
           .where(eq(users.id, user.id))
@@ -63,7 +65,7 @@ export async function socketAuthMiddleware(
     // Attach user data to socket
     (socket as any).userId = user.id;
     (socket as any).farcasterID = user.farcaster_id;
-    (socket as any).walletAddress = user.wallet_address;
+    (socket as any).walletAddress = walletAddress;
 
     logger.info(`Socket authenticated: ${socket.id} (User: ${user.id})`);
     next();

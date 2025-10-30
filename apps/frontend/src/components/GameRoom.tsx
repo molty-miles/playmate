@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
+import { useAccount } from "wagmi";
 import { CheckersBoard } from "./CheckersBoard";
-import { BoardState, Move, PlayerColor, GameStatus, Game } from "@onchain-checkers/shared-types";
+import { BoardState, Move, MoveData, PlayerColor, GameStatus, Game } from "@onchain-checkers/shared-types";
 import { useExistingSocket } from "../lib/useSocket";
 
 interface GameRoomProps {
@@ -10,9 +11,24 @@ interface GameRoomProps {
   onBack: () => void;
 }
 
+type GameWithPlayers = Game & {
+  player1_wallet_address?: string | null;
+  player2_wallet_address?: string | null;
+  player1_farcaster_id?: string | null;
+  player2_farcaster_id?: string | null;
+};
+
+const formatIdentifier = (value?: string | null, fallbackText = "Waiting...") => {
+  if (!value || value.length < 10) {
+    return fallbackText;
+  }
+  return `${value.slice(0, 6)}...${value.slice(-4)}`;
+};
+
 export function GameRoom({ gameId, onBack }: GameRoomProps) {
   const { socket, isConnected } = useExistingSocket();
-  const [game, setGame] = useState<Game | null>(null);
+  const { address } = useAccount();
+  const [game, setGame] = useState<GameWithPlayers | null>(null);
   const [boardState, setBoardState] = useState<BoardState | null>(null);
   const [currentTurn, setCurrentTurn] = useState<PlayerColor | null>(null);
   const [playerColor, setPlayerColor] = useState<PlayerColor | null>(null);
@@ -20,100 +36,215 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
   const [winner, setWinner] = useState<string | null>(null);
   const [error, setError] = useState<string>("");
 
-  // Fetch game state on mount
+  const gameRef = useRef<GameWithPlayers | null>(null);
+
+  const applyGameSnapshot = useCallback(
+    (snapshot: GameWithPlayers) => {
+      setGame((prev) => {
+        const merged: GameWithPlayers = {
+          ...(prev ?? {}),
+          ...snapshot,
+          player1_wallet_address:
+            snapshot.player1_wallet_address ?? prev?.player1_wallet_address ?? null,
+          player2_wallet_address:
+            snapshot.player2_wallet_address ?? prev?.player2_wallet_address ?? null,
+          player1_farcaster_id:
+            snapshot.player1_farcaster_id ?? prev?.player1_farcaster_id ?? null,
+          player2_farcaster_id:
+            snapshot.player2_farcaster_id ?? prev?.player2_farcaster_id ?? null,
+        };
+
+        gameRef.current = merged;
+        return merged;
+      });
+
+      if (snapshot.board_state) {
+        setBoardState(snapshot.board_state as BoardState);
+      }
+
+      if (snapshot.current_turn) {
+        setCurrentTurn(snapshot.current_turn as PlayerColor);
+      }
+
+      if (snapshot.status) {
+        setGameStatus(snapshot.status as GameStatus);
+      }
+
+      setWinner(snapshot.winner_id || null);
+    },
+    []
+  );
+
+  const fetchGame = useCallback(async () => {
+    if (!gameId) return;
+
+    try {
+      const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
+      const response = await fetch(`${baseUrl}/api/games/${gameId}`);
+      if (!response.ok) {
+        throw new Error("Failed to fetch game");
+      }
+
+      const result = await response.json();
+      const rawData = (result?.data ?? result) as GameWithPlayers;
+
+      applyGameSnapshot(rawData);
+      setError("");
+    } catch (err) {
+      console.error("Error fetching game:", err);
+      setError("Failed to load game");
+    }
+  }, [gameId, applyGameSnapshot]);
+
+  useEffect(() => {
+    fetchGame();
+  }, [fetchGame]);
+
+  useEffect(() => {
+    if (!game || !address) {
+      setPlayerColor(null);
+      return;
+    }
+
+    const normalizedAddress = address.toLowerCase();
+    const player1Wallet = game.player1_wallet_address?.toLowerCase() ?? null;
+    const player2Wallet = game.player2_wallet_address?.toLowerCase() ?? null;
+
+    if (player1Wallet === normalizedAddress) {
+      setPlayerColor(PlayerColor.RED);
+    } else if (player2Wallet === normalizedAddress) {
+      setPlayerColor(PlayerColor.BLACK);
+    } else {
+      setPlayerColor(null);
+    }
+  }, [address, game]);
+
   useEffect(() => {
     if (!socket || !isConnected) return;
 
-    const fetchGame = async () => {
-      try {
-        const response = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/api/games/${gameId}`
-        );
-        if (!response.ok) throw new Error("Failed to fetch game");
-
-        const result = await response.json();
-        const gameData: Game = result.data || result; // Handle both formats
-        setGame(gameData);
-        setBoardState(gameData.board_state as BoardState);
-        setCurrentTurn(gameData.current_turn as PlayerColor);
-        setGameStatus(gameData.status as GameStatus);
-
-        const userId = (socket as any).userId;
-        if (gameData.player1_id === userId) {
-          setPlayerColor(PlayerColor.RED);
-        } else if (gameData.player2_id === userId) {
-          setPlayerColor(PlayerColor.BLACK);
-        }
-      } catch (error) {
-        console.error("Error fetching game:", error);
-        setError("Failed to load game");
-      }
-    };
-
-    fetchGame();
-  }, [gameId, socket, isConnected]);
-
-  // Listen for socket events
-  useEffect(() => {
-    if (!socket) return;
-
     socket.emit("join_game", { game_id: gameId });
 
-    socket.on("game_started", (game: Game) => {
-      console.log("Game started:", game);
-      setGame(game);
-      setGameStatus(GameStatus.PLAYING);
-    });
+    const mergeWithSnapshot = (incoming: Game) => {
+      const current = gameRef.current;
+      const incomingWithExtras = incoming as GameWithPlayers;
+      const snapshot: GameWithPlayers = {
+        ...incomingWithExtras,
+        player1_wallet_address:
+          incomingWithExtras.player1_wallet_address ??
+          current?.player1_wallet_address ??
+          null,
+        player2_wallet_address:
+          incomingWithExtras.player2_wallet_address ??
+          current?.player2_wallet_address ??
+          null,
+        player1_farcaster_id:
+          incomingWithExtras.player1_farcaster_id ??
+          current?.player1_farcaster_id ??
+          null,
+        player2_farcaster_id:
+          incomingWithExtras.player2_farcaster_id ??
+          current?.player2_farcaster_id ??
+          null,
+      };
 
-    socket.on("move_made", (moveData: any) => {
-      console.log("Move made:", moveData);
+      applyGameSnapshot(snapshot);
+    };
+
+    const handleGameJoined = (incoming: Game) => {
+      mergeWithSnapshot(incoming);
+    };
+
+    const handleGameMatched = (incoming: Game) => {
+      mergeWithSnapshot(incoming);
+    };
+
+    const handleGameStarted = (incoming: Game) => {
+      mergeWithSnapshot(incoming);
+      setGameStatus(GameStatus.PLAYING);
+      setError("");
+    };
+
+    const handleMoveMade = (moveData: MoveData) => {
       if (moveData.board_state_after) {
         setBoardState(moveData.board_state_after as BoardState);
+        setGame((prev) =>
+          prev
+            ? {
+                ...prev,
+                board_state: moveData.board_state_after as BoardState,
+                current_turn:
+                  moveData.player_color === PlayerColor.RED
+                    ? PlayerColor.BLACK
+                    : PlayerColor.RED,
+              }
+            : prev
+        );
+        if (gameRef.current) {
+          gameRef.current = {
+            ...gameRef.current,
+            board_state: moveData.board_state_after as BoardState,
+            current_turn:
+              moveData.player_color === PlayerColor.RED
+                ? PlayerColor.BLACK
+                : PlayerColor.RED,
+          };
+        }
       }
-      setCurrentTurn((prev) =>
-        prev === PlayerColor.RED ? PlayerColor.BLACK : PlayerColor.RED
+      setCurrentTurn(
+        moveData.player_color === PlayerColor.RED ? PlayerColor.BLACK : PlayerColor.RED
       );
-    });
+      setError("");
+    };
 
-    socket.on("invalid_move", (reason: string) => {
+    const handleInvalidMove = (reason: string) => {
       console.error("Invalid move:", reason);
       setError(`Invalid move: ${reason}`);
-    });
+    };
 
-    socket.on("game_ended", (game: Game) => {
-      console.log("Game ended:", game);
+    const handleGameEnded = (incoming: Game) => {
+      mergeWithSnapshot(incoming);
       setGameStatus(GameStatus.COMPLETED);
-      setWinner(game.winner_id || null);
-    });
+      setWinner(incoming.winner_id || null);
+    };
 
-    socket.on("error", (error) => {
-      console.error("Socket error:", error);
-      setError(error.message || "An error occurred");
-    });
+    const handleSocketError = (err: any) => {
+      console.error("Socket error:", err);
+      setError(err.message || "An error occurred");
+    };
+
+    socket.on("game_joined", handleGameJoined);
+    socket.on("game_matched", handleGameMatched);
+    socket.on("game_started", handleGameStarted);
+    socket.on("move_made", handleMoveMade);
+    socket.on("invalid_move", handleInvalidMove);
+    socket.on("game_ended", handleGameEnded);
+    socket.on("error", handleSocketError);
 
     return () => {
       socket.emit("leave_game", { game_id: gameId });
-      socket.off("game_started");
-      socket.off("move_made");
-      socket.off("invalid_move");
-      socket.off("game_ended");
-      socket.off("error");
+      socket.off("game_joined", handleGameJoined);
+      socket.off("game_matched", handleGameMatched);
+      socket.off("game_started", handleGameStarted);
+      socket.off("move_made", handleMoveMade);
+      socket.off("invalid_move", handleInvalidMove);
+      socket.off("game_ended", handleGameEnded);
+      socket.off("error", handleSocketError);
     };
-  }, [socket, gameId]);
+  }, [socket, isConnected, gameId, applyGameSnapshot]);
 
   const handleMove = (move: Move) => {
-    if (!socket || !isConnected) {
+    if (!socket || !isConnected || !playerColor) {
       setError("Not connected to server");
       return;
     }
+
+    setError("");
 
     socket.emit("make_move", {
       game_id: gameId,
       move,
     });
   };
-
-  const isMyTurn = currentTurn === playerColor;
 
   // Loading state
   if (!game || !boardState || !playerColor) {
@@ -131,7 +262,46 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
     );
   }
 
-  const didIWin = winner === (playerColor === PlayerColor.RED ? game.player1_id : game.player2_id);
+  const isMyTurn = currentTurn === playerColor;
+  const playerUserId = playerColor === PlayerColor.RED ? game.player1_id : game.player2_id;
+  const opponentUserId = playerColor === PlayerColor.RED ? game.player2_id : game.player1_id;
+  const didIWin = playerUserId ? winner === playerUserId : false;
+
+  const isRedPlayer = playerColor === PlayerColor.RED;
+  const opponentColor = isRedPlayer ? PlayerColor.BLACK : PlayerColor.RED;
+
+  const myWalletAddress = isRedPlayer ? game.player1_wallet_address : game.player2_wallet_address;
+  const opponentWalletAddress = isRedPlayer ? game.player2_wallet_address : game.player1_wallet_address;
+
+  const myIdentifier = formatIdentifier(myWalletAddress ?? playerUserId ?? undefined, "Unknown player");
+  const opponentIdentifier = formatIdentifier(opponentWalletAddress ?? opponentUserId ?? undefined, "Waiting...");
+
+  const myColorLabel = isRedPlayer ? "Red" : "Black";
+  const opponentColorLabel = opponentColor === PlayerColor.RED ? "Red" : "Black";
+
+  const myAvatarGradient =
+    playerColor === PlayerColor.RED
+      ? "bg-gradient-to-br from-red-400 to-pink-500"
+      : "bg-gradient-to-br from-gray-600 to-black";
+  const opponentAvatarGradient =
+    opponentColor === PlayerColor.RED
+      ? "bg-gradient-to-br from-red-400 to-pink-500"
+      : "bg-gradient-to-br from-gray-600 to-black";
+
+  const myBadgeGradient =
+    playerColor === PlayerColor.RED
+      ? "bg-gradient-to-br from-red-400 to-pink-500"
+      : "bg-gradient-to-br from-gray-600 to-black";
+  const opponentBadgeGradient =
+    opponentColor === PlayerColor.RED
+      ? "bg-gradient-to-br from-red-400 to-pink-500"
+      : "bg-gradient-to-br from-gray-600 to-black";
+
+  const rawStake = Number(game.stake);
+  const stakeAmount = Number.isFinite(rawStake) ? rawStake / 1_000_000 : 0;
+  const prizeAmount = Number.isFinite(rawStake)
+    ? (rawStake * 2 * 0.995) / 1_000_000
+    : 0;
 
   return (
     <div className="min-h-screen bg-animated-gradient px-2 sm:px-4 md:px-6 lg:px-8 py-3 sm:py-4 md:py-6 lg:py-8">
@@ -165,7 +335,7 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
                 <span>Battle in Progress</span>
               </h1>
               <p className="text-purple-200 font-heading text-sm sm:text-base">
-                Prize Pool: {((Number(game.stake) * 2 * 0.995) / 1_000_000).toFixed(2)} USDC 💰
+                Prize Pool: {prizeAmount.toFixed(2)} USDC 💰
               </p>
             </div>
             <button
@@ -184,16 +354,16 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
             {/* Opponent Card */}
             <div className="glass-card rounded-2xl sm:rounded-3xl p-4 sm:p-5 md:p-6 border-2 border-white border-opacity-20">
               <div className="text-center">
-                <div className="w-16 sm:w-20 md:w-24 h-16 sm:h-20 md:h-24 mx-auto mb-3 sm:mb-4 rounded-full bg-gradient-to-br from-gray-600 to-black shadow-2xl border-2 sm:border-4 border-white animate-float"></div>
+                <div className={`w-16 sm:w-20 md:w-24 h-16 sm:h-20 md:h-24 mx-auto mb-3 sm:mb-4 rounded-full ${opponentAvatarGradient} shadow-2xl border-2 sm:border-4 border-white animate-float`}></div>
                 <h3 className="font-heading text-base sm:text-lg font-bold text-white mb-1">
                   Opponent
                 </h3>
                 <p className="text-xs sm:text-sm text-purple-200 font-mono mb-3 sm:mb-4 break-all px-2">
-                  {game.player2_id?.slice(0, 6)}...{game.player2_id?.slice(-4)}
+                  {opponentIdentifier}
                 </p>
                 <div className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-black bg-opacity-30 border border-white border-opacity-20">
-                  <div className="w-3 h-3 sm:w-4 sm:h-4 bg-gradient-to-br from-gray-600 to-black rounded-full shadow-lg"></div>
-                  <span className="text-white font-heading text-xs sm:text-sm font-semibold">Black</span>
+                  <div className={`w-3 h-3 sm:w-4 sm:h-4 rounded-full shadow-lg ${opponentBadgeGradient}`}></div>
+                  <span className="text-white font-heading text-xs sm:text-sm font-semibold">{opponentColorLabel}</span>
                 </div>
               </div>
             </div>
@@ -208,13 +378,13 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
                 <div className="flex justify-between items-center p-3 rounded-xl bg-white bg-opacity-10">
                   <span className="text-purple-200 font-heading">💰 Stake</span>
                   <span className="font-heading font-bold text-white">
-                    {(Number(game.stake) / 1_000_000).toFixed(2)} USDC
+                    {stakeAmount.toFixed(2)} USDC
                   </span>
                 </div>
                 <div className="flex justify-between items-center p-3 rounded-xl bg-gradient-to-r from-green-400 to-emerald-500 bg-opacity-20">
                   <span className="text-green-200 font-heading">🏆 Prize</span>
                   <span className="font-heading font-bold text-green-300">
-                    {((Number(game.stake) * 2 * 0.995) / 1_000_000).toFixed(2)} USDC
+                    {prizeAmount.toFixed(2)} USDC
                   </span>
                 </div>
                 <div className="flex justify-between items-center p-3 rounded-xl bg-white bg-opacity-10">
@@ -275,16 +445,16 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
               <div className="absolute top-0 left-1/2 -translate-x-1/2 w-32 sm:w-40 h-32 sm:h-40 bg-game-purple-400 rounded-full blur-2xl sm:blur-3xl opacity-30 animate-pulse"></div>
 
               <div className="relative text-center">
-                <div className="w-16 sm:w-20 md:w-24 h-16 sm:h-20 md:h-24 mx-auto mb-3 sm:mb-4 rounded-full bg-gradient-to-br from-red-400 to-pink-500 shadow-2xl border-2 sm:border-4 border-white animate-float" style={{ animationDelay: '0.5s' }}></div>
+                <div className={`w-16 sm:w-20 md:w-24 h-16 sm:h-20 md:h-24 mx-auto mb-3 sm:mb-4 rounded-full ${myAvatarGradient} shadow-2xl border-2 sm:border-4 border-white animate-float`} style={{ animationDelay: '0.5s' }}></div>
                 <h3 className="font-heading text-base sm:text-lg font-bold text-white mb-1">
                   You
                 </h3>
                 <p className="text-xs sm:text-sm text-purple-200 font-mono mb-3 sm:mb-4 break-all px-2">
-                  {game.player1_id?.slice(0, 6)}...{game.player1_id?.slice(-4)}
+                  {myIdentifier}
                 </p>
                 <div className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-white bg-opacity-20 border border-white border-opacity-30">
-                  <div className="w-3 h-3 sm:w-4 sm:h-4 bg-gradient-to-br from-red-400 to-pink-500 rounded-full shadow-lg animate-pulse"></div>
-                  <span className="text-white font-heading text-xs sm:text-sm font-semibold">Red</span>
+                  <div className={`w-3 h-3 sm:w-4 sm:h-4 rounded-full shadow-lg animate-pulse ${myBadgeGradient}`}></div>
+                  <span className="text-white font-heading text-xs sm:text-sm font-semibold">{myColorLabel}</span>
                 </div>
               </div>
             </div>
@@ -333,7 +503,7 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
                 </h2>
                 <p className="text-white text-sm sm:text-base md:text-lg font-heading mb-4 sm:mb-6 bg-black bg-opacity-20 rounded-xl sm:rounded-2xl p-3 sm:p-4">
                   {didIWin
-                    ? `Congratulations! You won ${((Number(game.stake) * 2 * 0.995) / 1_000_000).toFixed(2)} USDC! 💰`
+                    ? `Congratulations! You won ${prizeAmount.toFixed(2)} USDC! 💰`
                     : "Better luck next time, champion!"}
                 </p>
                 <button
