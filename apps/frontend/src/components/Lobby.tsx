@@ -126,14 +126,14 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
   };
 
   return (
-    <div className="max-w-4xl mx-auto space-y-6">
+    <div className="w-full max-w-7xl mx-auto px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
       {/* Connection Status */}
       {!isConnected && (
-        <div className="glass rounded-xl p-4"
+        <div className="glass rounded-xl sm:rounded-2xl p-3 sm:p-4"
           style={{ borderColor: 'var(--warning)' }}>
-          <div className="flex items-center gap-3">
-            <div className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse"></div>
-            <span className="font-medium" style={{ color: 'var(--text-primary)' }}>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <div className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse flex-shrink-0"></div>
+            <span className="font-medium text-sm sm:text-base" style={{ color: 'var(--text-primary)' }}>
               Connecting to server...
             </span>
           </div>
@@ -142,13 +142,13 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
 
       {/* Error Display */}
       {error && (
-        <div className="glass rounded-xl p-4"
+        <div className="glass rounded-xl sm:rounded-2xl p-3 sm:p-4"
           style={{ borderColor: 'var(--error)' }}>
-          <div className="flex items-center gap-3">
-            <svg className="w-5 h-5 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <div className="flex items-center gap-2 sm:gap-3">
+            <svg className="w-4 h-4 sm:w-5 sm:h-5 text-red-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
-            <span className="font-medium" style={{ color: 'var(--text-primary)' }}>
+            <span className="font-medium text-sm sm:text-base" style={{ color: 'var(--text-primary)' }}>
               {error}
             </span>
           </div>
@@ -157,7 +157,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
 
       {/* Invite Code Display */}
       {createdGame && createdGame.invite_code && (
-        <div className="mb-6">
+        <div className="mb-4 sm:mb-6">
           <InviteCodeDisplay
             inviteCode={createdGame.invite_code}
             gameId={createdGame.id}
@@ -166,15 +166,15 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
       )}
 
       {/* Main Grid - Create Game and Join with Code */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
         {/* Create Game Section */}
-        <div className="glass rounded-2xl p-6">
-          <h2 className="text-2xl font-display font-bold mb-6"
+        <div className="glass rounded-xl sm:rounded-2xl p-4 sm:p-5 md:p-6">
+          <h2 className="text-xl sm:text-2xl font-display font-bold mb-4 sm:mb-6"
             style={{ color: 'var(--text-primary)' }}>
             Create New Game
           </h2>
 
-          <div className="space-y-5">
+          <div className="space-y-4 sm:space-y-5">
             {/* Game Rules */}
             <div>
               <label className="block text-sm font-medium mb-2"
@@ -237,7 +237,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
               </div>
 
               {/* Quick stake buttons */}
-              <div className="grid grid-cols-5 gap-2 mt-3">
+              <div className="grid grid-cols-5 gap-1.5 sm:gap-2 mt-3">
                 {QUICK_STAKES.map((amount) => (
                   <button
                     key={amount}
@@ -245,7 +245,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
                       setStake(amount.toString());
                       setIsCustomStake(false);
                     }}
-                    className={`py-2 px-3 rounded-lg text-sm font-semibold transition-all ${
+                    className={`py-1.5 sm:py-2 px-2 sm:px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all ${
                       stake === amount.toString() && !isCustomStake ? 'ring-2 ring-white/50' : ''
                     }`}
                     style={{
@@ -266,7 +266,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
                     const input = document.querySelector('input[type="number"]') as HTMLInputElement;
                     if (input) input.focus();
                   }}
-                  className={`py-2 px-3 rounded-lg text-sm font-semibold transition-all ${
+                  className={`py-1.5 sm:py-2 px-2 sm:px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all ${
                     isCustomStake ? 'ring-2 ring-white/50' : ''
                   }`}
                   style={{
@@ -288,10 +288,10 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
                 style={{ color: 'var(--text-secondary)' }}>
                 Choose Opponent
               </label>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
                 <button
                   onClick={() => setMatchmakingType(MatchmakingType.AUTO)}
-                  className={`p-4 rounded-xl transition-all ${
+                  className={`p-3 sm:p-4 rounded-xl transition-all ${
                     matchmakingType === MatchmakingType.AUTO ? "ring-2 ring-white/50" : ""
                   }`}
                   style={{
@@ -301,7 +301,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
                     border: '1px solid var(--card-border)',
                   }}
                 >
-                  <div className="text-sm font-semibold mb-1"
+                  <div className="text-sm font-semibold mb-0.5 sm:mb-1"
                     style={{ color: 'var(--text-primary)' }}>
                     Anyone Can Join
                   </div>
@@ -313,7 +313,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
 
                 <button
                   onClick={() => setMatchmakingType(MatchmakingType.INVITE)}
-                  className={`p-4 rounded-xl transition-all ${
+                  className={`p-3 sm:p-4 rounded-xl transition-all ${
                     matchmakingType === MatchmakingType.INVITE ? "ring-2 ring-white/50" : ""
                   }`}
                   style={{
@@ -323,7 +323,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
                     border: '1px solid var(--card-border)',
                   }}
                 >
-                  <div className="text-sm font-semibold mb-1"
+                  <div className="text-sm font-semibold mb-0.5 sm:mb-1"
                     style={{ color: 'var(--text-primary)' }}>
                     Invite a Friend
                   </div>
@@ -339,7 +339,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
             <button
               onClick={handleCreateGame}
               disabled={!isConnected || isCreating}
-              className="btn-primary w-full py-4 rounded-xl text-base font-bold disabled:opacity-50 disabled:cursor-not-allowed"
+              className="btn-primary w-full py-3 sm:py-4 rounded-xl text-sm sm:text-base font-bold disabled:opacity-50 disabled:cursor-not-allowed"
             >
               {isCreating ? "Creating Game..." : "Connect Wallet to Start"}
             </button>
@@ -347,13 +347,13 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
         </div>
 
         {/* Join with Code Section */}
-        <div className="glass rounded-2xl p-6">
-          <h2 className="text-2xl font-display font-bold mb-6"
+        <div className="glass rounded-xl sm:rounded-2xl p-4 sm:p-5 md:p-6">
+          <h2 className="text-xl sm:text-2xl font-display font-bold mb-4 sm:mb-6"
             style={{ color: 'var(--text-primary)' }}>
             Join with Code
           </h2>
 
-          <div className="space-y-5">
+          <div className="space-y-4 sm:space-y-5">
             <div>
               <label className="block text-sm font-medium mb-2"
                 style={{ color: 'var(--text-secondary)' }}>
@@ -365,7 +365,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
                 onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
                 placeholder="ABCD1234"
                 maxLength={8}
-                className="w-full px-4 py-3 text-2xl font-mono font-bold text-center rounded-xl focus:outline-none focus:ring-2 transition-all uppercase tracking-wider"
+                className="w-full px-3 sm:px-4 py-2.5 sm:py-3 text-xl sm:text-2xl font-mono font-bold text-center rounded-xl focus:outline-none focus:ring-2 transition-all uppercase tracking-wider"
                 style={{
                   background: 'var(--card-bg)',
                   color: 'var(--text-primary)',
@@ -386,7 +386,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
             <button
               onClick={handleJoinWithCode}
               disabled={!isConnected || inviteCode.length !== 8 || isJoining}
-              className="w-full py-4 rounded-xl text-base font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+              className="w-full py-3 sm:py-4 rounded-xl text-sm sm:text-base font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
               style={{
                 background: 'var(--success)',
                 color: 'white',

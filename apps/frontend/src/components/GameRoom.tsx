@@ -134,43 +134,43 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
   const didIWin = winner === (playerColor === PlayerColor.RED ? game.player1_id : game.player2_id);
 
   return (
-    <div className="min-h-screen bg-animated-gradient p-4 md:p-8">
+    <div className="min-h-screen bg-animated-gradient px-2 sm:px-4 md:px-6 lg:px-8 py-3 sm:py-4 md:py-6 lg:py-8">
       <div className="max-w-7xl mx-auto">
         {/* Error Display */}
         {error && (
-          <div className="mb-4 glass-card border-2 border-red-300 rounded-2xl p-4 animate-pulse">
-            <div className="flex items-center gap-3">
-              <span className="text-3xl">❌</span>
-              <span className="font-heading font-semibold text-red-800">{error}</span>
+          <div className="mb-3 sm:mb-4 glass-card border-2 border-red-300 rounded-xl sm:rounded-2xl p-3 sm:p-4 animate-pulse">
+            <div className="flex items-center gap-2 sm:gap-3">
+              <span className="text-2xl sm:text-3xl flex-shrink-0">❌</span>
+              <span className="font-heading font-semibold text-red-800 text-sm sm:text-base">{error}</span>
             </div>
           </div>
         )}
 
         {/* Connection Status */}
         {!isConnected && (
-          <div className="mb-4 glass-card border-2 border-yellow-300 rounded-2xl p-4 animate-pulse">
-            <div className="flex items-center gap-3">
-              <span className="text-3xl animate-spin-slow">⚠️</span>
-              <span className="font-heading font-semibold text-yellow-800">Connection lost. Reconnecting...</span>
+          <div className="mb-3 sm:mb-4 glass-card border-2 border-yellow-300 rounded-xl sm:rounded-2xl p-3 sm:p-4 animate-pulse">
+            <div className="flex items-center gap-2 sm:gap-3">
+              <span className="text-2xl sm:text-3xl animate-spin-slow flex-shrink-0">⚠️</span>
+              <span className="font-heading font-semibold text-yellow-800 text-sm sm:text-base">Connection lost. Reconnecting...</span>
             </div>
           </div>
         )}
 
         {/* Header */}
-        <div className="glass-card rounded-3xl p-6 mb-6">
-          <div className="flex justify-between items-center">
-            <div>
-              <h1 className="text-3xl font-display text-white mb-1 flex items-center gap-3">
-                <span className="text-4xl animate-bounce-slow">⚔️</span>
+        <div className="glass-card rounded-2xl sm:rounded-3xl p-4 sm:p-5 md:p-6 mb-4 sm:mb-6">
+          <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-0">
+            <div className="flex-1">
+              <h1 className="text-xl sm:text-2xl md:text-3xl font-display text-white mb-1 flex items-center gap-2 sm:gap-3">
+                <span className="text-2xl sm:text-3xl md:text-4xl animate-bounce-slow">⚔️</span>
                 <span>Battle in Progress</span>
               </h1>
-              <p className="text-purple-200 font-heading">
+              <p className="text-purple-200 font-heading text-sm sm:text-base">
                 Prize Pool: {((Number(game.stake) * 2 * 0.995) / 1_000_000).toFixed(2)} USDC 💰
               </p>
             </div>
             <button
               onClick={onBack}
-              className="px-6 py-3 rounded-xl bg-white bg-opacity-20 hover:bg-opacity-30 text-white font-heading font-semibold transition-all transform hover:scale-105 backdrop-blur-sm"
+              className="w-full sm:w-auto px-4 sm:px-6 py-2 sm:py-3 rounded-xl bg-white bg-opacity-20 hover:bg-opacity-30 text-white font-heading font-semibold text-sm sm:text-base transition-all transform hover:scale-105 backdrop-blur-sm"
             >
               Leave Game
             </button>
@@ -178,33 +178,33 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
         </div>
 
         {/* 3-Panel Layout */}
-        <div className="grid lg:grid-cols-12 gap-6">
-          {/* Left Panel - Opponent (3 cols) */}
-          <div className="lg:col-span-3 space-y-4">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-3 sm:gap-4 md:gap-6">
+          {/* Left Panel - Opponent (3 cols) - Hidden on mobile, visible on lg */}
+          <div className="hidden lg:block lg:col-span-3 space-y-3 md:space-y-4">
             {/* Opponent Card */}
-            <div className="glass-card rounded-3xl p-6 border-2 border-white border-opacity-20">
+            <div className="glass-card rounded-2xl sm:rounded-3xl p-4 sm:p-5 md:p-6 border-2 border-white border-opacity-20">
               <div className="text-center">
-                <div className="w-24 h-24 mx-auto mb-4 rounded-full bg-gradient-to-br from-gray-600 to-black shadow-2xl border-4 border-white animate-float"></div>
-                <h3 className="font-heading text-lg font-bold text-white mb-1">
+                <div className="w-16 sm:w-20 md:w-24 h-16 sm:h-20 md:h-24 mx-auto mb-3 sm:mb-4 rounded-full bg-gradient-to-br from-gray-600 to-black shadow-2xl border-2 sm:border-4 border-white animate-float"></div>
+                <h3 className="font-heading text-base sm:text-lg font-bold text-white mb-1">
                   Opponent
                 </h3>
-                <p className="text-sm text-purple-200 font-mono mb-4">
+                <p className="text-xs sm:text-sm text-purple-200 font-mono mb-3 sm:mb-4 break-all px-2">
                   {game.player2_id?.slice(0, 6)}...{game.player2_id?.slice(-4)}
                 </p>
-                <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-black bg-opacity-30 border border-white border-opacity-20">
-                  <div className="w-4 h-4 bg-gradient-to-br from-gray-600 to-black rounded-full shadow-lg"></div>
-                  <span className="text-white font-heading text-sm font-semibold">Black</span>
+                <div className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-black bg-opacity-30 border border-white border-opacity-20">
+                  <div className="w-3 h-3 sm:w-4 sm:h-4 bg-gradient-to-br from-gray-600 to-black rounded-full shadow-lg"></div>
+                  <span className="text-white font-heading text-xs sm:text-sm font-semibold">Black</span>
                 </div>
               </div>
             </div>
 
             {/* Game Stats */}
-            <div className="glass-card rounded-3xl p-6">
-              <h4 className="font-heading font-bold text-white mb-4 flex items-center gap-2">
-                <span className="text-xl">📊</span>
-                <span>Game Info</span>
+            <div className="glass-card rounded-2xl sm:rounded-3xl p-4 sm:p-5 md:p-6">
+              <h4 className="font-heading font-bold text-white mb-3 sm:mb-4 flex items-center gap-2">
+                <span className="text-lg sm:text-xl">📊</span>
+                <span className="text-sm sm:text-base">Game Info</span>
               </h4>
-              <div className="space-y-3 text-sm">
+              <div className="space-y-2 sm:space-y-3 text-xs sm:text-sm">
                 <div className="flex justify-between items-center p-3 rounded-xl bg-white bg-opacity-10">
                   <span className="text-purple-200 font-heading">💰 Stake</span>
                   <span className="font-heading font-bold text-white">
@@ -228,30 +228,30 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
           </div>
 
           {/* Center Panel - Game Board (6 cols) */}
-          <div className="lg:col-span-6 space-y-4">
+          <div className="lg:col-span-6 space-y-3 sm:space-y-4">
             {/* Turn Indicator */}
-            <div className="glass-card rounded-3xl p-5 text-center">
-              <div className={`inline-flex items-center gap-4 px-8 py-4 rounded-2xl transition-all duration-500 transform ${
+            <div className="glass-card rounded-2xl sm:rounded-3xl p-3 sm:p-4 md:p-5 text-center">
+              <div className={`inline-flex items-center gap-2 sm:gap-3 md:gap-4 px-4 sm:px-6 md:px-8 py-2 sm:py-3 md:py-4 rounded-xl sm:rounded-2xl transition-all duration-500 transform ${
                 isMyTurn
                   ? 'bg-gradient-to-r from-green-400 to-emerald-500 scale-105 shadow-2xl'
                   : 'bg-white bg-opacity-20'
               }`}>
-                <div className={`w-5 h-5 rounded-full ${
+                <div className={`w-4 h-4 sm:w-5 sm:h-5 rounded-full ${
                   currentTurn === PlayerColor.RED
                     ? 'bg-gradient-to-br from-red-400 to-pink-500'
                     : 'bg-gradient-to-br from-gray-600 to-black'
-                } animate-pulse shadow-lg`}></div>
-                <span className="font-heading font-bold text-white text-xl">
+                } animate-pulse shadow-lg flex-shrink-0`}></div>
+                <span className="font-heading font-bold text-white text-sm sm:text-base md:text-xl">
                   {isMyTurn ? '✨ Your Turn!' : '⏳ Opponent Thinking...'}
                 </span>
               </div>
             </div>
 
             {/* Board with enhanced visual */}
-            <div className="glass-card rounded-3xl p-6 shadow-2xl">
+            <div className="glass-card rounded-2xl sm:rounded-3xl p-3 sm:p-4 md:p-6 shadow-2xl">
               <div className="relative">
                 {/* Board background glow */}
-                <div className="absolute inset-0 bg-gradient-to-br from-game-purple-500 to-game-pink-500 rounded-2xl blur-2xl opacity-20 animate-pulse"></div>
+                <div className="absolute inset-0 bg-gradient-to-br from-game-purple-500 to-game-pink-500 rounded-xl sm:rounded-2xl blur-xl sm:blur-2xl opacity-20 animate-pulse"></div>
 
                 {/* Actual board */}
                 <div className="relative">
@@ -267,38 +267,38 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
             </div>
           </div>
 
-          {/* Right Panel - Player Info (3 cols) */}
-          <div className="lg:col-span-3 space-y-4">
+          {/* Right Panel - Player Info (3 cols) - Hidden on mobile, visible on lg */}
+          <div className="hidden lg:block lg:col-span-3 space-y-3 md:space-y-4">
             {/* Your Card - Highlighted */}
-            <div className="relative overflow-hidden glass-card rounded-3xl p-6 border-2 border-game-purple-400">
+            <div className="relative overflow-hidden glass-card rounded-2xl sm:rounded-3xl p-4 sm:p-5 md:p-6 border-2 border-game-purple-400">
               {/* Spotlight effect */}
-              <div className="absolute top-0 left-1/2 -translate-x-1/2 w-40 h-40 bg-game-purple-400 rounded-full blur-3xl opacity-30 animate-pulse"></div>
+              <div className="absolute top-0 left-1/2 -translate-x-1/2 w-32 sm:w-40 h-32 sm:h-40 bg-game-purple-400 rounded-full blur-2xl sm:blur-3xl opacity-30 animate-pulse"></div>
 
               <div className="relative text-center">
-                <div className="w-24 h-24 mx-auto mb-4 rounded-full bg-gradient-to-br from-red-400 to-pink-500 shadow-2xl border-4 border-white animate-float" style={{ animationDelay: '0.5s' }}></div>
-                <h3 className="font-heading text-lg font-bold text-white mb-1">
+                <div className="w-16 sm:w-20 md:w-24 h-16 sm:h-20 md:h-24 mx-auto mb-3 sm:mb-4 rounded-full bg-gradient-to-br from-red-400 to-pink-500 shadow-2xl border-2 sm:border-4 border-white animate-float" style={{ animationDelay: '0.5s' }}></div>
+                <h3 className="font-heading text-base sm:text-lg font-bold text-white mb-1">
                   You
                 </h3>
-                <p className="text-sm text-purple-200 font-mono mb-4">
+                <p className="text-xs sm:text-sm text-purple-200 font-mono mb-3 sm:mb-4 break-all px-2">
                   {game.player1_id?.slice(0, 6)}...{game.player1_id?.slice(-4)}
                 </p>
-                <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white bg-opacity-20 border border-white border-opacity-30">
-                  <div className="w-4 h-4 bg-gradient-to-br from-red-400 to-pink-500 rounded-full shadow-lg animate-pulse"></div>
-                  <span className="text-white font-heading text-sm font-semibold">Red</span>
+                <div className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-4 py-1.5 sm:py-2 rounded-full bg-white bg-opacity-20 border border-white border-opacity-30">
+                  <div className="w-3 h-3 sm:w-4 sm:h-4 bg-gradient-to-br from-red-400 to-pink-500 rounded-full shadow-lg animate-pulse"></div>
+                  <span className="text-white font-heading text-xs sm:text-sm font-semibold">Red</span>
                 </div>
               </div>
             </div>
 
             {/* Move History */}
-            <div className="glass-card rounded-3xl p-6 max-h-96 flex flex-col">
-              <h4 className="font-heading font-bold text-white mb-4 flex items-center gap-2">
-                <span className="text-xl">📜</span>
-                <span>Move History</span>
+            <div className="glass-card rounded-2xl sm:rounded-3xl p-4 sm:p-5 md:p-6 max-h-64 sm:max-h-80 md:max-h-96 flex flex-col">
+              <h4 className="font-heading font-bold text-white mb-3 sm:mb-4 flex items-center gap-2">
+                <span className="text-lg sm:text-xl">📜</span>
+                <span className="text-sm sm:text-base">Move History</span>
               </h4>
               <div className="flex-1 overflow-y-auto space-y-2 custom-scrollbar">
-                <div className="text-center py-8">
-                  <span className="text-4xl mb-2 block opacity-50">⚡</span>
-                  <p className="text-sm text-purple-200 font-heading">No moves yet</p>
+                <div className="text-center py-6 sm:py-8">
+                  <span className="text-3xl sm:text-4xl mb-2 block opacity-50">⚡</span>
+                  <p className="text-xs sm:text-sm text-purple-200 font-heading">No moves yet</p>
                   <p className="text-xs text-purple-300 mt-1">Make your first move!</p>
                 </div>
               </div>
@@ -308,37 +308,37 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
 
         {/* Game Over Modal */}
         {gameStatus === GameStatus.COMPLETED && (
-          <div className="fixed inset-0 bg-black bg-opacity-70 backdrop-blur-sm flex items-center justify-center z-50 p-4">
+          <div className="fixed inset-0 bg-black bg-opacity-70 backdrop-blur-sm flex items-center justify-center z-50 p-3 sm:p-4">
             <div className={`relative bg-gradient-to-br ${
               didIWin
                 ? 'from-green-400 to-emerald-500'
                 : 'from-gray-400 to-gray-600'
-            } rounded-3xl p-8 max-w-md w-full shadow-2xl transform transition-all`}>
+            } rounded-2xl sm:rounded-3xl p-6 sm:p-8 max-w-md w-full shadow-2xl transform transition-all`}>
               {/* Decorative elements */}
               {didIWin && (
                 <>
-                  <div className="absolute top-4 left-4 text-4xl animate-bounce-slow">🎉</div>
-                  <div className="absolute top-4 right-4 text-4xl animate-bounce-slow" style={{ animationDelay: '0.2s' }}>🎊</div>
-                  <div className="absolute bottom-4 left-8 text-3xl animate-float">✨</div>
-                  <div className="absolute bottom-4 right-8 text-3xl animate-float" style={{ animationDelay: '0.3s' }}>💫</div>
+                  <div className="absolute top-3 sm:top-4 left-3 sm:left-4 text-2xl sm:text-3xl md:text-4xl animate-bounce-slow">🎉</div>
+                  <div className="absolute top-3 sm:top-4 right-3 sm:right-4 text-2xl sm:text-3xl md:text-4xl animate-bounce-slow" style={{ animationDelay: '0.2s' }}>🎊</div>
+                  <div className="absolute bottom-3 sm:bottom-4 left-6 sm:left-8 text-xl sm:text-2xl md:text-3xl animate-float">✨</div>
+                  <div className="absolute bottom-3 sm:bottom-4 right-6 sm:right-8 text-xl sm:text-2xl md:text-3xl animate-float" style={{ animationDelay: '0.3s' }}>💫</div>
                 </>
               )}
 
               <div className="relative z-10 text-center">
-                <div className="text-8xl mb-4 animate-bounce-slow">
+                <div className="text-5xl sm:text-6xl md:text-8xl mb-3 sm:mb-4 animate-bounce-slow">
                   {didIWin ? '🏆' : '😢'}
                 </div>
-                <h2 className="text-4xl font-display text-white mb-4">
+                <h2 className="text-2xl sm:text-3xl md:text-4xl font-display text-white mb-3 sm:mb-4">
                   {didIWin ? "Victory!" : "Defeat"}
                 </h2>
-                <p className="text-white text-lg font-heading mb-6 bg-black bg-opacity-20 rounded-2xl p-4">
+                <p className="text-white text-sm sm:text-base md:text-lg font-heading mb-4 sm:mb-6 bg-black bg-opacity-20 rounded-xl sm:rounded-2xl p-3 sm:p-4">
                   {didIWin
                     ? `Congratulations! You won ${((Number(game.stake) * 2 * 0.995) / 1_000_000).toFixed(2)} USDC! 💰`
                     : "Better luck next time, champion!"}
                 </p>
                 <button
                   onClick={onBack}
-                  className="btn-playful w-full py-4 rounded-2xl bg-white text-gray-800 font-heading text-xl font-bold shadow-xl hover:shadow-2xl transition-all"
+                  className="btn-playful w-full py-3 sm:py-4 rounded-xl sm:rounded-2xl bg-white text-gray-800 font-heading text-base sm:text-lg md:text-xl font-bold shadow-xl hover:shadow-2xl transition-all"
                 >
                   Back to Lobby
                 </button>

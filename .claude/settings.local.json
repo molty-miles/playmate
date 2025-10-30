@@ -16,7 +16,9 @@
       "Bash(curl:*)",
       "Bash(pnpm --filter @onchain-checkers/backend build:*)",
       "Bash(vercel --prod:*)",
-      "Bash(cat:*)"
+      "Bash(cat:*)",
+      "Bash(pnpm --filter @onchain-checkers/frontend build:*)",
+      "Bash(git pull:*)"
     ],
     "deny": [],
     "ask": []
