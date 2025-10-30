@@ -5,13 +5,14 @@ import { Lobby } from "@/components/Lobby";
 import { GameRoom } from "@/components/GameRoom";
 import { Dashboard } from "@/components/Dashboard";
 import { ActiveGames } from "@/components/ActiveGames";
+import { FreePlayLobby } from "@/components/FreePlayLobby";
 import { useAccount } from "wagmi";
 import { ConnectWallet } from "@/components/ConnectWallet";
 import { useTheme } from "@/lib/ThemeContext";
 import { useExistingSocket } from "@/lib/useSocket";
 import type { Game } from "@onchain-checkers/shared-types";
 
-type View = "play" | "active" | "stats" | "game";
+type View = "play" | "practice" | "active" | "stats" | "game";
 
 export default function Home() {
   const { address, isConnected } = useAccount();
@@ -106,6 +107,16 @@ export default function Home() {
                   Play
                 </button>
                 <button
+                  onClick={() => setCurrentView("practice")}
+                  className={`px-5 py-2.5 rounded-lg font-medium transition-all ${
+                    currentView === "practice"
+                      ? "bg-white/20 text-white shadow-lg"
+                      : "text-white/70 hover:text-white hover:bg-white/10"
+                  }`}
+                >
+                  Practice
+                </button>
+                <button
                   onClick={() => setCurrentView("active")}
                   className={`px-5 py-2.5 rounded-lg font-medium transition-all ${
                     currentView === "active"
@@ -113,7 +124,7 @@ export default function Home() {
                       : "text-white/70 hover:text-white hover:bg-white/10"
                   }`}
                 >
-                  Active Games
+                  Active
                 </button>
                 <button
                   onClick={() => setCurrentView("stats")}
@@ -161,6 +172,9 @@ export default function Home() {
             onGameJoined={handleGameJoined}
           />
         )}
+        {currentView === "practice" && (
+          <FreePlayLobby onGameCreated={handleGameCreated} />
+        )}
         {currentView === "active" && (
           <ActiveGames onGameJoined={handleGameJoined} />
         )}
@@ -172,16 +186,16 @@ export default function Home() {
 
       {/* Bottom Navigation - Visible only on mobile */}
       <nav className="md:hidden fixed bottom-0 left-0 right-0 glass border-t" style={{ borderColor: 'var(--glass-border)' }}>
-        <div className="flex items-center justify-around px-4 py-3">
+        <div className="flex items-center justify-around px-2 py-3">
           <button
             onClick={() => setCurrentView("play")}
-            className={`flex flex-col items-center gap-1 px-6 py-2 rounded-lg transition-all ${
+            className={`flex flex-col items-center gap-1 px-3 py-2 rounded-lg transition-all ${
               currentView === "play"
                 ? "bg-white/20"
                 : "hover:bg-white/10"
             }`}
           >
-            <svg className={`w-6 h-6 ${currentView === "play" ? "text-white" : "text-white/70"}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className={`w-5 h-5 ${currentView === "play" ? "text-white" : "text-white/70"}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
@@ -190,14 +204,29 @@ export default function Home() {
             </span>
           </button>
           <button
+            onClick={() => setCurrentView("practice")}
+            className={`flex flex-col items-center gap-1 px-3 py-2 rounded-lg transition-all ${
+              currentView === "practice"
+                ? "bg-white/20"
+                : "hover:bg-white/10"
+            }`}
+          >
+            <svg className={`w-5 h-5 ${currentView === "practice" ? "text-white" : "text-white/70"}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+            </svg>
+            <span className={`text-xs font-medium ${currentView === "practice" ? "text-white" : "text-white/70"}`}>
+              Practice
+            </span>
+          </button>
+          <button
             onClick={() => setCurrentView("active")}
-            className={`flex flex-col items-center gap-1 px-6 py-2 rounded-lg transition-all ${
+            className={`flex flex-col items-center gap-1 px-3 py-2 rounded-lg transition-all ${
               currentView === "active"
                 ? "bg-white/20"
                 : "hover:bg-white/10"
             }`}
           >
-            <svg className={`w-6 h-6 ${currentView === "active" ? "text-white" : "text-white/70"}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className={`w-5 h-5 ${currentView === "active" ? "text-white" : "text-white/70"}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
             </svg>
             <span className={`text-xs font-medium ${currentView === "active" ? "text-white" : "text-white/70"}`}>
@@ -206,13 +235,13 @@ export default function Home() {
           </button>
           <button
             onClick={() => setCurrentView("stats")}
-            className={`flex flex-col items-center gap-1 px-6 py-2 rounded-lg transition-all ${
+            className={`flex flex-col items-center gap-1 px-3 py-2 rounded-lg transition-all ${
               currentView === "stats"
                 ? "bg-white/20"
                 : "hover:bg-white/10"
             }`}
           >
-            <svg className={`w-6 h-6 ${currentView === "stats" ? "text-white" : "text-white/70"}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg className={`w-5 h-5 ${currentView === "stats" ? "text-white" : "text-white/70"}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
             </svg>
             <span className={`text-xs font-medium ${currentView === "stats" ? "text-white" : "text-white/70"}`}>

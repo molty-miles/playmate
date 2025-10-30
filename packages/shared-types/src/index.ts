@@ -39,6 +39,17 @@ export enum MatchmakingType {
   INVITE = 'invite'
 }
 
+export enum GameMode {
+  COMPETITIVE = 'competitive',
+  FREE_PLAY = 'free_play'
+}
+
+export enum AIDifficulty {
+  EASY = 'easy',
+  MEDIUM = 'medium',
+  HARD = 'hard'
+}
+
 // User Types
 export interface User {
   id: string;
@@ -74,6 +85,8 @@ export interface Game {
   contract_game_id: string | null;
   invite_code: string | null;
   matchmaking_type: MatchmakingType;
+  game_mode: GameMode;
+  ai_difficulty: AIDifficulty | null;
   created_at: Date;
   started_at: Date | null;
   ended_at: Date | null;
@@ -83,6 +96,8 @@ export interface CreateGameRequest {
   rule_type: RuleType;
   stake: string;
   matchmaking_type: MatchmakingType;
+  game_mode?: GameMode;
+  ai_difficulty?: AIDifficulty;
 }
 
 export interface JoinGameRequest {
