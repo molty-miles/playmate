@@ -1,6 +1,7 @@
 import { Server, Socket } from "socket.io";
 import { GameService } from "../services/GameService";
 import { MatchmakingService } from "../services/MatchmakingService";
+import { AIService } from "../services/AIService";
 import { logger } from "../utils/logger";
 import type {
   CreateGameRequest,
@@ -9,11 +10,84 @@ import type {
   ServerToClientEvents,
   ClientToServerEvents,
   Game,
+  PlayerColor,
+  AIDifficulty,
 } from "@onchain-checkers/shared-types";
 
 const gameService = new GameService();
+const aiService = new AIService();
 
 type TypedSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
+
+/**
+ * Helper function to make AI move after a delay
+ */
+async function makeAIMove(io: Server, gameId: string) {
+  try {
+    // Add a small delay to make it feel more natural
+    await new Promise((resolve) => setTimeout(resolve, 800));
+
+    const game = await gameService.getGame(gameId);
+    if (!game) {
+      logger.error(`Game ${gameId} not found for AI move`);
+      return;
+    }
+
+    // Check if game is still in playing state
+    if (game.status !== "playing") {
+      return;
+    }
+
+    // Check if it's the AI's turn (black player)
+    if (game.current_turn !== "black") {
+      return;
+    }
+
+    // Get AI difficulty
+    const aiDifficulty = game.ai_difficulty || "medium";
+    const engine = gameService.getGameEngine(gameId, game.rule_type);
+
+    // Get AI move
+    const aiMove = aiService.getAIMove(
+      engine,
+      game.board_state,
+      "black" as PlayerColor,
+      aiDifficulty as AIDifficulty
+    );
+
+    if (!aiMove) {
+      logger.warn(`AI has no legal moves in game ${gameId}`);
+      // End game - player wins
+      const endedGame = await gameService.endGame(gameId, game.player1_id);
+      io.to(`game:${gameId}`).emit("game_ended", endedGame);
+      return;
+    }
+
+    // Make the AI move using the special AI move method
+    const result = await gameService.makeAIMove(
+      gameId,
+      aiMove,
+      "black" as PlayerColor
+    );
+
+    if (!result.isValid) {
+      logger.error(`AI move was invalid in game ${gameId}: ${result.reason}`);
+      return;
+    }
+
+    // Emit the move
+    io.to(`game:${gameId}`).emit("move_made", result.moveData!);
+
+    // Check if game ended
+    if (result.gameEnded) {
+      const endedGame = await gameService.endGame(gameId, result.winner!);
+      io.to(`game:${gameId}`).emit("game_ended", endedGame);
+      logger.info(`Free play game ${gameId} ended. Winner: ${result.winner}`);
+    }
+  } catch (error) {
+    logger.error(`Error making AI move for game ${gameId}:`, error);
+  }
+}
 
 export function setupSocketHandlers(io: Server) {
   const matchmakingService = new MatchmakingService(gameService, io);
@@ -48,7 +122,12 @@ export function setupSocketHandlers(io: Server) {
         await socket.join(`game:${game.id}`);
         socket.emit("game_created", game);
 
-        if (data.matchmaking_type === "auto") {
+        // For free play games, immediately start the game
+        if (game.game_mode === "free_play") {
+          socket.emit("game_started", game);
+          logger.info(`Free play game created and started: ${game.id}`);
+        } else if (data.matchmaking_type === "auto") {
+          // For competitive games, add to matchmaking queue
           await matchmakingService.addToQueue(
             game.id,
             data.rule_type,
@@ -172,6 +251,15 @@ export function setupSocketHandlers(io: Server) {
           return;
         }
 
+        const game = await gameService.getGame(data.game_id);
+        if (!game) {
+          socket.emit("error", {
+            code: "MOVE_ERROR",
+            message: "Game not found",
+          });
+          return;
+        }
+
         const result = await gameService.makeMove(
           data.game_id,
           sessionUserId,
@@ -193,6 +281,9 @@ export function setupSocketHandlers(io: Server) {
           io.to(`game:${data.game_id}`).emit("game_ended", endedGame);
 
           logger.info(`Game ${data.game_id} ended. Winner: ${result.winner}`);
+        } else if (game.game_mode === "free_play") {
+          // Trigger AI move for free play games
+          makeAIMove(io, data.game_id);
         }
       } catch (error: any) {
         logger.error("Error making move:", error);

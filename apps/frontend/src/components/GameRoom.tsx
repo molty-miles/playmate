@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useAccount } from "wagmi";
 import { CheckersBoard } from "./CheckersBoard";
-import { BoardState, Move, MoveData, PlayerColor, GameStatus, Game } from "@onchain-checkers/shared-types";
+import { BoardState, Move, MoveData, PlayerColor, GameStatus, Game, GameMode } from "@onchain-checkers/shared-types";
 import { useExistingSocket } from "../lib/useSocket";
 
 interface GameRoomProps {
@@ -273,8 +273,13 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
   const myWalletAddress = isRedPlayer ? game.player1_wallet_address : game.player2_wallet_address;
   const opponentWalletAddress = isRedPlayer ? game.player2_wallet_address : game.player1_wallet_address;
 
+  const isFreePlay = game.game_mode === GameMode.FREE_PLAY;
+  const isAIOpponent = isFreePlay && playerColor === PlayerColor.RED;
+
   const myIdentifier = formatIdentifier(myWalletAddress ?? playerUserId ?? undefined, "Unknown player");
-  const opponentIdentifier = formatIdentifier(opponentWalletAddress ?? opponentUserId ?? undefined, "Waiting...");
+  const opponentIdentifier = isAIOpponent 
+    ? `AI (${game.ai_difficulty || "medium"})`
+    : formatIdentifier(opponentWalletAddress ?? opponentUserId ?? undefined, "Waiting...");
 
   const myColorLabel = isRedPlayer ? "Red" : "Black";
   const opponentColorLabel = opponentColor === PlayerColor.RED ? "Red" : "Black";
@@ -331,11 +336,17 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
           <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 sm:gap-0">
             <div className="flex-1">
               <h1 className="text-xl sm:text-2xl md:text-3xl font-display text-white mb-1 flex items-center gap-2 sm:gap-3">
-                <span className="text-2xl sm:text-3xl md:text-4xl animate-bounce-slow">⚔️</span>
-                <span>Battle in Progress</span>
+                <span className="text-2xl sm:text-3xl md:text-4xl animate-bounce-slow">
+                  {isFreePlay ? '📚' : '⚔️'}
+                </span>
+                <span>{isFreePlay ? 'Practice Mode' : 'Battle in Progress'}</span>
               </h1>
               <p className="text-purple-200 font-heading text-sm sm:text-base">
-                Prize Pool: {prizeAmount.toFixed(2)} USDC 💰
+                {isFreePlay ? (
+                  'Free Play - No Stakes 🎮'
+                ) : (
+                  `Prize Pool: ${prizeAmount.toFixed(2)} USDC 💰`
+                )}
               </p>
             </div>
             <button
@@ -354,9 +365,15 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
             {/* Opponent Card */}
             <div className="glass-card rounded-2xl sm:rounded-3xl p-4 sm:p-5 md:p-6 border-2 border-white border-opacity-20">
               <div className="text-center">
-                <div className={`w-16 sm:w-20 md:w-24 h-16 sm:h-20 md:h-24 mx-auto mb-3 sm:mb-4 rounded-full ${opponentAvatarGradient} shadow-2xl border-2 sm:border-4 border-white animate-float`}></div>
+                {isAIOpponent ? (
+                  <div className="w-16 sm:w-20 md:w-24 h-16 sm:h-20 md:h-24 mx-auto mb-3 sm:mb-4 flex items-center justify-center text-4xl sm:text-5xl md:text-6xl animate-float">
+                    🤖
+                  </div>
+                ) : (
+                  <div className={`w-16 sm:w-20 md:w-24 h-16 sm:h-20 md:h-24 mx-auto mb-3 sm:mb-4 rounded-full ${opponentAvatarGradient} shadow-2xl border-2 sm:border-4 border-white animate-float`}></div>
+                )}
                 <h3 className="font-heading text-base sm:text-lg font-bold text-white mb-1">
-                  Opponent
+                  {isAIOpponent ? 'AI Opponent' : 'Opponent'}
                 </h3>
                 <p className="text-xs sm:text-sm text-purple-200 font-mono mb-3 sm:mb-4 break-all px-2">
                   {opponentIdentifier}
@@ -375,18 +392,30 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
                 <span className="text-sm sm:text-base">Game Info</span>
               </h4>
               <div className="space-y-2 sm:space-y-3 text-xs sm:text-sm">
-                <div className="flex justify-between items-center p-3 rounded-xl bg-white bg-opacity-10">
-                  <span className="text-purple-200 font-heading">💰 Stake</span>
-                  <span className="font-heading font-bold text-white">
-                    {stakeAmount.toFixed(2)} USDC
-                  </span>
-                </div>
-                <div className="flex justify-between items-center p-3 rounded-xl bg-gradient-to-r from-green-400 to-emerald-500 bg-opacity-20">
-                  <span className="text-green-200 font-heading">🏆 Prize</span>
-                  <span className="font-heading font-bold text-green-300">
-                    {prizeAmount.toFixed(2)} USDC
-                  </span>
-                </div>
+                {!isFreePlay && (
+                  <>
+                    <div className="flex justify-between items-center p-3 rounded-xl bg-white bg-opacity-10">
+                      <span className="text-purple-200 font-heading">💰 Stake</span>
+                      <span className="font-heading font-bold text-white">
+                        {stakeAmount.toFixed(2)} USDC
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center p-3 rounded-xl bg-gradient-to-r from-green-400 to-emerald-500 bg-opacity-20">
+                      <span className="text-green-200 font-heading">🏆 Prize</span>
+                      <span className="font-heading font-bold text-green-300">
+                        {prizeAmount.toFixed(2)} USDC
+                      </span>
+                    </div>
+                  </>
+                )}
+                {isFreePlay && (
+                  <div className="flex justify-between items-center p-3 rounded-xl bg-gradient-to-r from-blue-400 to-cyan-500 bg-opacity-20">
+                    <span className="text-blue-200 font-heading">🎮 Mode</span>
+                    <span className="font-heading font-bold text-blue-300">
+                      Practice
+                    </span>
+                  </div>
+                )}
                 <div className="flex justify-between items-center p-3 rounded-xl bg-white bg-opacity-10">
                   <span className="text-purple-200 font-heading">🎯 Rules</span>
                   <span className="font-heading font-semibold text-white capitalize">
@@ -412,7 +441,7 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
                     : 'bg-gradient-to-br from-gray-600 to-black'
                 } animate-pulse shadow-lg flex-shrink-0`}></div>
                 <span className="font-heading font-bold text-white text-sm sm:text-base md:text-xl">
-                  {isMyTurn ? '✨ Your Turn!' : '⏳ Opponent Thinking...'}
+                  {isMyTurn ? '✨ Your Turn!' : isAIOpponent ? '🤖 AI Thinking...' : '⏳ Opponent Thinking...'}
                 </span>
               </div>
             </div>
