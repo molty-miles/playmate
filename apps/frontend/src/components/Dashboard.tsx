@@ -4,6 +4,8 @@ import { useState, useEffect } from "react";
 import { useAccount } from "wagmi";
 import { Game, GameStatus } from "@onchain-checkers/shared-types";
 import { useExistingSocket } from "../lib/useSocket";
+import { SwipeableSection } from "./SwipeableSection";
+import { useIsMobile } from "../hooks/useMediaQuery";
 
 interface UserStats {
   totalGames: number;
@@ -26,6 +28,7 @@ const ACHIEVEMENT_BADGES = [
 export function Dashboard() {
   const { address } = useAccount();
   const { socket, isConnected } = useExistingSocket();
+  const isMobile = useIsMobile();
   const [stats, setStats] = useState<UserStats>({
     totalGames: 0,
     totalWins: 0,
@@ -181,154 +184,307 @@ export function Dashboard() {
         </div>
       </div>
 
-      {/* Two Column Layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Achievement Badges */}
-        <div className="glass rounded-2xl p-6">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-2xl font-display font-bold" style={{ color: 'var(--text-primary)' }}>
-              Achievements
-            </h2>
-            <div className="px-3 py-1 rounded-lg" style={{ background: 'var(--card-bg)' }}>
-              <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>
-                {unlockedAchievements.length} / {ACHIEVEMENT_BADGES.length}
-              </span>
-            </div>
-          </div>
-
-          <div className="space-y-3">
-            {ACHIEVEMENT_BADGES.map((badge) => {
-              const isUnlocked = unlockedAchievements.some((a) => a.id === badge.id);
-              return (
-                <div
-                  key={badge.id}
-                  className={`p-4 rounded-xl border transition-all ${
-                    isUnlocked ? "hover:scale-102" : "opacity-50"
-                  }`}
-                  style={{
-                    background: isUnlocked ? 'var(--card-bg)' : 'transparent',
-                    borderColor: isUnlocked ? 'var(--card-border)' : 'rgba(255,255,255,0.05)',
-                  }}
-                >
-                  <div className="flex items-center gap-4">
-                    <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
-                      isUnlocked ? '' : 'grayscale'
-                    }`}
-                      style={{ background: isUnlocked ? 'var(--btn-primary-bg)' : 'var(--card-bg)' }}>
-                      <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
-                      </svg>
-                    </div>
-                    <div className="flex-1">
-                      <p className="font-semibold mb-1"
-                        style={{ color: isUnlocked ? 'var(--text-primary)' : 'var(--text-muted)' }}>
-                        {badge.name}
-                      </p>
-                      <p className="text-xs"
-                        style={{ color: 'var(--text-secondary)' }}>
-                        {badge.description}
-                      </p>
-                    </div>
-                    {isUnlocked && (
-                      <div className="w-8 h-8 rounded-full bg-green-500 flex items-center justify-center">
-                        <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
-                        </svg>
-                      </div>
-                    )}
-                  </div>
+      {/* Two Column Layout - Conditional Rendering */}
+      {isMobile ? (
+        <SwipeableSection
+          sections={[
+            // Achievement Badges Section
+            <div key="achievements" className="glass rounded-2xl p-6 h-full overflow-y-auto">
+              <div className="flex items-center justify-between mb-6">
+                <h2 className="text-2xl font-display font-bold" style={{ color: 'var(--text-primary)' }}>
+                  Achievements
+                </h2>
+                <div className="px-3 py-1 rounded-lg" style={{ background: 'var(--card-bg)' }}>
+                  <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>
+                    {unlockedAchievements.length} / {ACHIEVEMENT_BADGES.length}
+                  </span>
                 </div>
-              );
-            })}
-          </div>
-        </div>
+              </div>
 
-        {/* Recent Matches */}
-        <div className="glass rounded-2xl p-6">
-          <h2 className="text-2xl font-display font-bold mb-6" style={{ color: 'var(--text-primary)' }}>
-            Recent Matches
-          </h2>
+              <div className="space-y-3">
+                {ACHIEVEMENT_BADGES.map((badge) => {
+                  const isUnlocked = unlockedAchievements.some((a) => a.id === badge.id);
+                  return (
+                    <div
+                      key={badge.id}
+                      className={`p-4 rounded-xl border transition-all ${
+                        isUnlocked ? "hover:scale-102" : "opacity-50"
+                      }`}
+                      style={{
+                        background: isUnlocked ? 'var(--card-bg)' : 'transparent',
+                        borderColor: isUnlocked ? 'var(--card-border)' : 'rgba(255,255,255,0.05)',
+                      }}
+                    >
+                      <div className="flex items-center gap-4">
+                        <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
+                          isUnlocked ? '' : 'grayscale'
+                        }`}
+                          style={{ background: isUnlocked ? 'var(--btn-primary-bg)' : 'var(--card-bg)' }}>
+                          <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+                          </svg>
+                        </div>
+                        <div className="flex-1">
+                          <p className="font-semibold mb-1"
+                            style={{ color: isUnlocked ? 'var(--text-primary)' : 'var(--text-muted)' }}>
+                            {badge.name}
+                          </p>
+                          <p className="text-xs"
+                            style={{ color: 'var(--text-secondary)' }}>
+                            {badge.description}
+                          </p>
+                        </div>
+                        {isUnlocked && (
+                          <div className="w-8 h-8 rounded-full bg-green-500 flex items-center justify-center">
+                            <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                            </svg>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>,
 
-          {stats.recentGames.length > 0 ? (
+            // Recent Matches Section
+            <div key="matches" className="glass rounded-2xl p-6 h-full overflow-y-auto">
+              <h2 className="text-2xl font-display font-bold mb-6" style={{ color: 'var(--text-primary)' }}>
+                Recent Matches
+              </h2>
+
+              {stats.recentGames.length > 0 ? (
+                <div className="space-y-3">
+                  {stats.recentGames.slice(0, 5).map((game, index) => {
+                    const isWin = game.winner_id === address;
+                    const opponent = game.player1_id === address ? game.player2_id : game.player1_id;
+
+                    return (
+                      <div
+                        key={game.id}
+                        className="card p-4"
+                      >
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-3">
+                            <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                              isWin ? 'bg-green-500/20' : 'bg-red-500/20'
+                            }`}>
+                              {isWin ? (
+                                <svg className="w-5 h-5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
+                                </svg>
+                              ) : (
+                                <svg className="w-5 h-5 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                              )}
+                            </div>
+                            <div>
+                              <p className="font-medium text-sm" style={{ color: 'var(--text-primary)' }}>
+                                vs {opponent?.slice(0, 6)}...{opponent?.slice(-4)}
+                              </p>
+                              <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                                2 hours ago
+                              </p>
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <p className={`font-bold text-lg ${
+                              isWin ? 'text-green-400' : 'text-red-400'
+                            }`}>
+                              {isWin ? "+" : "-"}${(Number(game.stake) / 1_000_000).toFixed(0)}
+                            </p>
+                            <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                              {isWin ? "Win" : "Loss"}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="text-center py-12">
+                  <div className="w-16 h-16 rounded-2xl bg-white/5 flex items-center justify-center mx-auto mb-4">
+                    <svg className="w-8 h-8" style={{ color: 'var(--text-muted)' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                    </svg>
+                  </div>
+                  <p className="font-medium text-lg mb-2" style={{ color: 'var(--text-primary)' }}>
+                    No games yet!
+                  </p>
+                  <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+                    Start playing to see your game history
+                  </p>
+                </div>
+              )}
+
+              {/* Current Streak Card */}
+              {stats.recentGames.length > 0 && (
+                <div className="mt-6 p-5 rounded-xl text-center"
+                  style={{ background: 'var(--btn-primary-bg)' }}>
+                  <p className="text-sm font-medium mb-2 text-white/80">
+                    Current Streak
+                  </p>
+                  <p className="text-4xl font-bold text-white">
+                    5 Wins
+                  </p>
+                </div>
+              )}
+            </div>,
+          ]}
+          sectionLabels={["Achievements", "Recent Matches"]}
+        />
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Achievement Badges */}
+          <div className="glass rounded-2xl p-6">
+            <div className="flex items-center justify-between mb-6">
+              <h2 className="text-2xl font-display font-bold" style={{ color: 'var(--text-primary)' }}>
+                Achievements
+              </h2>
+              <div className="px-3 py-1 rounded-lg" style={{ background: 'var(--card-bg)' }}>
+                <span className="text-sm font-medium" style={{ color: 'var(--text-secondary)' }}>
+                  {unlockedAchievements.length} / {ACHIEVEMENT_BADGES.length}
+                </span>
+              </div>
+            </div>
+
             <div className="space-y-3">
-              {stats.recentGames.slice(0, 5).map((game, index) => {
-                const isWin = game.winner_id === address;
-                const opponent = game.player1_id === address ? game.player2_id : game.player1_id;
-
+              {ACHIEVEMENT_BADGES.map((badge) => {
+                const isUnlocked = unlockedAchievements.some((a) => a.id === badge.id);
                 return (
                   <div
-                    key={game.id}
-                    className="card p-4"
+                    key={badge.id}
+                    className={`p-4 rounded-xl border transition-all ${
+                      isUnlocked ? "hover:scale-102" : "opacity-50"
+                    }`}
+                    style={{
+                      background: isUnlocked ? 'var(--card-bg)' : 'transparent',
+                      borderColor: isUnlocked ? 'var(--card-border)' : 'rgba(255,255,255,0.05)',
+                    }}
                   >
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
-                          isWin ? 'bg-green-500/20' : 'bg-red-500/20'
-                        }`}>
-                          {isWin ? (
-                            <svg className="w-5 h-5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
-                            </svg>
-                          ) : (
-                            <svg className="w-5 h-5 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                            </svg>
-                          )}
-                        </div>
-                        <div>
-                          <p className="font-medium text-sm" style={{ color: 'var(--text-primary)' }}>
-                            vs {opponent?.slice(0, 6)}...{opponent?.slice(-4)}
-                          </p>
-                          <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                            2 hours ago
-                          </p>
-                        </div>
+                    <div className="flex items-center gap-4">
+                      <div className={`w-12 h-12 rounded-xl flex items-center justify-center ${
+                        isUnlocked ? '' : 'grayscale'
+                      }`}
+                        style={{ background: isUnlocked ? 'var(--btn-primary-bg)' : 'var(--card-bg)' }}>
+                        <svg className="w-6 h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
+                        </svg>
                       </div>
-                      <div className="text-right">
-                        <p className={`font-bold text-lg ${
-                          isWin ? 'text-green-400' : 'text-red-400'
-                        }`}>
-                          {isWin ? "+" : "-"}${(Number(game.stake) / 1_000_000).toFixed(0)}
+                      <div className="flex-1">
+                        <p className="font-semibold mb-1"
+                          style={{ color: isUnlocked ? 'var(--text-primary)' : 'var(--text-muted)' }}>
+                          {badge.name}
                         </p>
-                        <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                          {isWin ? "Win" : "Loss"}
+                        <p className="text-xs"
+                          style={{ color: 'var(--text-secondary)' }}>
+                          {badge.description}
                         </p>
                       </div>
+                      {isUnlocked && (
+                        <div className="w-8 h-8 rounded-full bg-green-500 flex items-center justify-center">
+                          <svg className="w-5 h-5 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 13l4 4L19 7" />
+                          </svg>
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
               })}
             </div>
-          ) : (
-            <div className="text-center py-12">
-              <div className="w-16 h-16 rounded-2xl bg-white/5 flex items-center justify-center mx-auto mb-4">
-                <svg className="w-8 h-8" style={{ color: 'var(--text-muted)' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-              </div>
-              <p className="font-medium text-lg mb-2" style={{ color: 'var(--text-primary)' }}>
-                No games yet!
-              </p>
-              <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-                Start playing to see your game history
-              </p>
-            </div>
-          )}
+          </div>
 
-          {/* Current Streak Card */}
-          {stats.recentGames.length > 0 && (
-            <div className="mt-6 p-5 rounded-xl text-center"
-              style={{ background: 'var(--btn-primary-bg)' }}>
-              <p className="text-sm font-medium mb-2 text-white/80">
-                Current Streak
-              </p>
-              <p className="text-4xl font-bold text-white">
-                5 Wins
-              </p>
-            </div>
-          )}
+          {/* Recent Matches */}
+          <div className="glass rounded-2xl p-6">
+            <h2 className="text-2xl font-display font-bold mb-6" style={{ color: 'var(--text-primary)' }}>
+              Recent Matches
+            </h2>
+
+            {stats.recentGames.length > 0 ? (
+              <div className="space-y-3">
+                {stats.recentGames.slice(0, 5).map((game, index) => {
+                  const isWin = game.winner_id === address;
+                  const opponent = game.player1_id === address ? game.player2_id : game.player1_id;
+
+                  return (
+                    <div
+                      key={game.id}
+                      className="card p-4"
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+                            isWin ? 'bg-green-500/20' : 'bg-red-500/20'
+                          }`}>
+                            {isWin ? (
+                              <svg className="w-5 h-5 text-green-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 12l2 2 4-4M7.835 4.697a3.42 3.42 0 001.946-.806 3.42 3.42 0 014.438 0 3.42 3.42 0 001.946.806 3.42 3.42 0 013.138 3.138 3.42 3.42 0 00.806 1.946 3.42 3.42 0 010 4.438 3.42 3.42 0 00-.806 1.946 3.42 3.42 0 01-3.138 3.138 3.42 3.42 0 00-1.946.806 3.42 3.42 0 01-4.438 0 3.42 3.42 0 00-1.946-.806 3.42 3.42 0 01-3.138-3.138 3.42 3.42 0 00-.806-1.946 3.42 3.42 0 010-4.438 3.42 3.42 0 00.806-1.946 3.42 3.42 0 013.138-3.138z" />
+                              </svg>
+                            ) : (
+                              <svg className="w-5 h-5 text-red-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                              </svg>
+                            )}
+                          </div>
+                          <div>
+                            <p className="font-medium text-sm" style={{ color: 'var(--text-primary)' }}>
+                              vs {opponent?.slice(0, 6)}...{opponent?.slice(-4)}
+                            </p>
+                            <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                              2 hours ago
+                            </p>
+                          </div>
+                        </div>
+                        <div className="text-right">
+                          <p className={`font-bold text-lg ${
+                            isWin ? 'text-green-400' : 'text-red-400'
+                          }`}>
+                            {isWin ? "+" : "-"}${(Number(game.stake) / 1_000_000).toFixed(0)}
+                          </p>
+                          <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
+                            {isWin ? "Win" : "Loss"}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="text-center py-12">
+                <div className="w-16 h-16 rounded-2xl bg-white/5 flex items-center justify-center mx-auto mb-4">
+                  <svg className="w-8 h-8" style={{ color: 'var(--text-muted)' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  </svg>
+                </div>
+                <p className="font-medium text-lg mb-2" style={{ color: 'var(--text-primary)' }}>
+                  No games yet!
+                </p>
+                <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
+                  Start playing to see your game history
+                </p>
+              </div>
+            )}
+
+            {/* Current Streak Card */}
+            {stats.recentGames.length > 0 && (
+              <div className="mt-6 p-5 rounded-xl text-center"
+                style={{ background: 'var(--btn-primary-bg)' }}>
+                <p className="text-sm font-medium mb-2 text-white/80">
+                  Current Streak
+                </p>
+                <p className="text-4xl font-bold text-white">
+                  5 Wins
+                </p>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }
