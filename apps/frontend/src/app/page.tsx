@@ -93,8 +93,8 @@ export default function Home() {
 
             {/* Navigation & Controls */}
             <div className="flex items-center gap-3">
-              {/* Navigation Tabs */}
-              <div className="flex items-center gap-2 bg-white/5 rounded-lg p-1">
+              {/* Navigation Tabs - Hidden on mobile */}
+              <div className="hidden md:flex items-center gap-2 bg-white/5 rounded-lg p-1">
                 <button
                   onClick={() => setCurrentView("play")}
                   className={`px-5 py-2.5 rounded-lg font-medium transition-all ${
@@ -154,7 +154,7 @@ export default function Home() {
       </header>
 
       {/* Main Content */}
-      <main className="max-w-7xl mx-auto px-6 py-8">
+      <main className="max-w-7xl mx-auto px-6 py-8 pb-24 md:pb-8">
         {currentView === "play" && (
           <Lobby
             onGameCreated={handleGameCreated}
@@ -169,6 +169,58 @@ export default function Home() {
           <GameRoom key={currentGameId} gameId={currentGameId} onBack={handleBackToLobby} />
         )}
       </main>
+
+      {/* Bottom Navigation - Visible only on mobile */}
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 glass border-t" style={{ borderColor: 'var(--glass-border)' }}>
+        <div className="flex items-center justify-around px-4 py-3">
+          <button
+            onClick={() => setCurrentView("play")}
+            className={`flex flex-col items-center gap-1 px-6 py-2 rounded-lg transition-all ${
+              currentView === "play"
+                ? "bg-white/20"
+                : "hover:bg-white/10"
+            }`}
+          >
+            <svg className={`w-6 h-6 ${currentView === "play" ? "text-white" : "text-white/70"}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            <span className={`text-xs font-medium ${currentView === "play" ? "text-white" : "text-white/70"}`}>
+              Play
+            </span>
+          </button>
+          <button
+            onClick={() => setCurrentView("active")}
+            className={`flex flex-col items-center gap-1 px-6 py-2 rounded-lg transition-all ${
+              currentView === "active"
+                ? "bg-white/20"
+                : "hover:bg-white/10"
+            }`}
+          >
+            <svg className={`w-6 h-6 ${currentView === "active" ? "text-white" : "text-white/70"}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+            </svg>
+            <span className={`text-xs font-medium ${currentView === "active" ? "text-white" : "text-white/70"}`}>
+              Active
+            </span>
+          </button>
+          <button
+            onClick={() => setCurrentView("stats")}
+            className={`flex flex-col items-center gap-1 px-6 py-2 rounded-lg transition-all ${
+              currentView === "stats"
+                ? "bg-white/20"
+                : "hover:bg-white/10"
+            }`}
+          >
+            <svg className={`w-6 h-6 ${currentView === "stats" ? "text-white" : "text-white/70"}`} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
+            </svg>
+            <span className={`text-xs font-medium ${currentView === "stats" ? "text-white" : "text-white/70"}`}>
+              Stats
+            </span>
+          </button>
+        </div>
+      </nav>
     </div>
   );
 }
