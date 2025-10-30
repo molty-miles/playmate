@@ -31,7 +31,8 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
         );
         if (!response.ok) throw new Error("Failed to fetch game");
 
-        const gameData: Game = await response.json();
+        const result = await response.json();
+        const gameData: Game = result.data || result; // Handle both formats
         setGame(gameData);
         setBoardState(gameData.board_state as BoardState);
         setCurrentTurn(gameData.current_turn as PlayerColor);

@@ -1,6 +1,6 @@
 import { Router, type Router as ExpressRouter } from "express";
 import { db, users, games, leaderboard } from "../db";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, or, inArray } from "drizzle-orm";
 import { SignatureService } from "../services/SignatureService";
 import { AppError } from "../middleware/errorHandler";
 
@@ -122,6 +122,31 @@ apiRouter.get("/leaderboard", async (req, res, next) => {
       .limit(limit);
 
     res.json({ success: true, data: leaderboardData });
+  } catch (error) {
+    next(error);
+  }
+});
+
+/**
+ * Get active games (waiting, matched, or playing)
+ */
+apiRouter.get("/games/active", async (req, res, next) => {
+  try {
+    // Get all games that are waiting, matched, or playing
+    const activeGames = await db
+      .select()
+      .from(games)
+      .where(
+        or(
+          eq(games.status, "waiting"),
+          eq(games.status, "matched"),
+          eq(games.status, "playing")
+        )
+      )
+      .orderBy(desc(games.created_at))
+      .limit(50); // Limit to 50 most recent active games
+
+    res.json({ success: true, data: { games: activeGames } });
   } catch (error) {
     next(error);
   }
