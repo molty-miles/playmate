@@ -9,8 +9,12 @@ interface FreePlayLobbyProps {
 }
 
 const RULE_OPTIONS = [
-  { value: RuleType.AMERICAN, label: "American", description: "8x8 board, kings move one space" },
-  { value: RuleType.INTERNATIONAL, label: "International", description: "10x10 board, flying kings" },
+  { value: RuleType.INTERNATIONAL, name: "International", flag: "🌍", description: "10x10 board, flying kings" },
+  { value: RuleType.AMERICAN, name: "American", flag: "🇺🇸", description: "8x8 board, kings move one space" },
+  { value: RuleType.FRENCH, name: "French", flag: "🇫🇷", description: "10x10 board, French rules" },
+  { value: RuleType.BRAZILIAN, name: "Brazilian", flag: "🇧🇷", description: "8x8 board, Brazilian draughts" },
+  { value: RuleType.TURKISH, name: "Turkish", flag: "🇹🇷", description: "8x8 board, Turkish dama" },
+  { value: RuleType.RUSSIAN, name: "Russian", flag: "🇷🇺", description: "8x8 board, Russian shashki" },
 ];
 
 const DIFFICULTY_OPTIONS = [
@@ -19,21 +23,18 @@ const DIFFICULTY_OPTIONS = [
     label: "Easy",
     description: "Perfect for beginners",
     icon: "😊",
-    color: "var(--success)"
   },
   {
     value: AIDifficulty.MEDIUM,
     label: "Medium",
     description: "Balanced challenge",
     icon: "🤔",
-    color: "var(--warning)"
   },
   {
     value: AIDifficulty.HARD,
     label: "Hard",
     description: "Expert level AI",
     icon: "😈",
-    color: "var(--error)"
   },
 ];
 
@@ -79,78 +80,90 @@ export function FreePlayLobby({ onGameCreated }: FreePlayLobbyProps) {
     <div className="w-full max-w-4xl mx-auto px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
       {/* Header */}
       <div className="text-center">
-        <h1 className="text-3xl sm:text-4xl font-display font-bold mb-2" style={{ color: 'var(--text-primary)' }}>
-          Free Play Mode
+        <h1 className="text-2xl sm:text-3xl md:text-4xl font-display font-bold mb-2" style={{ color: 'var(--text-primary)' }}>
+          Practice Mode
         </h1>
-        <p className="text-sm sm:text-base" style={{ color: 'var(--text-secondary)' }}>
+        <p className="text-xs sm:text-sm md:text-base" style={{ color: 'var(--text-secondary)' }}>
           Practice your skills against AI opponents. No stakes, no rewards - just pure gameplay!
         </p>
       </div>
 
       {/* Error Display */}
       {error && (
-        <div className="glass rounded-xl p-4 border-2" style={{ borderColor: 'var(--error)' }}>
-          <div className="flex items-center gap-3">
-            <svg className="w-5 h-5 flex-shrink-0" style={{ color: 'var(--error)' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div className="glass rounded-xl p-3 sm:p-4 border-2" style={{ borderColor: 'var(--error)' }}>
+          <div className="flex items-center gap-2 sm:gap-3">
+            <svg className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0" style={{ color: 'var(--error)' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
-            <p className="text-sm font-medium" style={{ color: 'var(--error)' }}>{error}</p>
+            <p className="text-xs sm:text-sm font-medium" style={{ color: 'var(--error)' }}>{error}</p>
           </div>
         </div>
       )}
 
-      <div className="glass rounded-xl sm:rounded-2xl p-4 sm:p-6 space-y-6">
-        {/* Rule Type Selection */}
+      <div className="glass rounded-xl sm:rounded-2xl p-4 sm:p-5 md:p-6 space-y-5 sm:space-y-6">
+        {/* Rule Type Selection - Dropdown */}
         <div>
-          <label className="block text-sm font-semibold mb-3" style={{ color: 'var(--text-primary)' }}>
+          <label className="block text-xs sm:text-sm font-medium mb-2"
+            style={{ color: 'var(--text-secondary)' }}>
             Game Rules
           </label>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            {RULE_OPTIONS.map((rule) => (
-              <button
-                key={rule.value}
-                onClick={() => setRuleType(rule.value)}
-                className={`p-4 rounded-xl border-2 transition-all text-left ${
-                  ruleType === rule.value
-                    ? 'border-white bg-white/10 scale-105'
-                    : 'border-white/20 hover:border-white/40 hover:bg-white/5'
-                }`}
-              >
-                <div className="font-semibold mb-1" style={{ color: 'var(--text-primary)' }}>
-                  {rule.label}
-                </div>
-                <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                  {rule.description}
-                </div>
-              </button>
-            ))}
+          <div className="relative">
+            <select
+              value={ruleType}
+              onChange={(e) => setRuleType(e.target.value as RuleType)}
+              className="w-full px-3 sm:px-4 py-2.5 sm:py-3 rounded-xl font-medium text-sm sm:text-base focus:outline-none focus:ring-2 transition-all appearance-none cursor-pointer"
+              style={{
+                background: 'var(--card-bg)',
+                color: 'var(--text-primary)',
+                border: '1px solid var(--card-border)',
+              }}
+            >
+              {RULE_OPTIONS.map((rule) => (
+                <option key={rule.value} value={rule.value} style={{ background: 'var(--bg-secondary)', color: 'var(--text-primary)' }}>
+                  {rule.flag} {rule.name}
+                </option>
+              ))}
+            </select>
+            <div className="absolute right-3 sm:right-4 top-1/2 -translate-y-1/2 pointer-events-none">
+              <svg className="w-4 h-4 sm:w-5 sm:h-5" style={{ color: 'var(--text-secondary)' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+              </svg>
+            </div>
           </div>
         </div>
 
-        {/* Difficulty Selection */}
+        {/* Difficulty Selection - Slabs */}
         <div>
-          <label className="block text-sm font-semibold mb-3" style={{ color: 'var(--text-primary)' }}>
-            AI Difficulty
+          <label className="block text-xs sm:text-sm font-medium mb-2"
+            style={{ color: 'var(--text-secondary)' }}>
+            AI Difficulty Level
           </label>
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <div className="space-y-2 sm:space-y-3">
             {DIFFICULTY_OPTIONS.map((diff) => (
               <button
                 key={diff.value}
                 onClick={() => setDifficulty(diff.value)}
-                className={`p-4 rounded-xl border-2 transition-all ${
+                className={`w-full p-3 sm:p-4 rounded-xl border-2 transition-all ${
                   difficulty === diff.value
-                    ? 'border-white bg-white/10 scale-105'
+                    ? 'border-white bg-white/10 ring-2 ring-white/50'
                     : 'border-white/20 hover:border-white/40 hover:bg-white/5'
                 }`}
               >
-                <div className="text-center">
-                  <div className="text-3xl mb-2">{diff.icon}</div>
-                  <div className="font-semibold mb-1" style={{ color: 'var(--text-primary)' }}>
-                    {diff.label}
+                <div className="flex items-center gap-3 sm:gap-4">
+                  <div className="text-2xl sm:text-3xl">{diff.icon}</div>
+                  <div className="flex-1 text-left">
+                    <div className="font-semibold text-sm sm:text-base mb-0.5" style={{ color: 'var(--text-primary)' }}>
+                      {diff.label}
+                    </div>
+                    <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                      {diff.description}
+                    </div>
                   </div>
-                  <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                    {diff.description}
-                  </div>
+                  {difficulty === diff.value && (
+                    <svg className="w-5 h-5 sm:w-6 sm:h-6 flex-shrink-0" style={{ color: 'var(--text-primary)' }} fill="currentColor" viewBox="0 0 20 20">
+                      <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+                    </svg>
+                  )}
                 </div>
               </button>
             ))}
@@ -158,13 +171,13 @@ export function FreePlayLobby({ onGameCreated }: FreePlayLobbyProps) {
         </div>
 
         {/* Info Banner */}
-        <div className="p-4 rounded-xl" style={{ background: 'var(--info-bg, rgba(59, 130, 246, 0.1))' }}>
-          <div className="flex items-start gap-3">
-            <svg className="w-5 h-5 flex-shrink-0 mt-0.5" style={{ color: 'var(--info, #3b82f6)' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div className="p-3 sm:p-4 rounded-xl" style={{ background: 'var(--info-bg, rgba(59, 130, 246, 0.1))' }}>
+          <div className="flex items-start gap-2 sm:gap-3">
+            <svg className="w-4 h-4 sm:w-5 sm:h-5 flex-shrink-0 mt-0.5" style={{ color: 'var(--info, #3b82f6)' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
             <div className="flex-1">
-              <p className="text-sm font-medium mb-1" style={{ color: 'var(--info, #3b82f6)' }}>
+              <p className="text-xs sm:text-sm font-medium mb-1" style={{ color: 'var(--info, #3b82f6)' }}>
                 Practice Mode
               </p>
               <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
@@ -175,24 +188,24 @@ export function FreePlayLobby({ onGameCreated }: FreePlayLobbyProps) {
           </div>
         </div>
 
-        {/* Start Game Button */}
+        {/* Play Button */}
         <button
           onClick={handleCreateGame}
           disabled={isCreating || !isConnected}
-          className="btn-primary w-full py-4 text-base sm:text-lg font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
+          className="btn-primary w-full py-3 sm:py-4 rounded-xl text-sm sm:text-base md:text-lg font-bold disabled:opacity-50 disabled:cursor-not-allowed transition-all"
         >
           {isCreating ? (
             <div className="flex items-center justify-center gap-2">
-              <div className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
+              <div className="w-4 h-4 sm:w-5 sm:h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></div>
               <span>Starting Game...</span>
             </div>
           ) : (
             <div className="flex items-center justify-center gap-2">
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <svg className="w-4 h-4 sm:w-5 sm:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
-              <span>Start Practice Game</span>
+              <span>Play Now</span>
             </div>
           )}
         </button>

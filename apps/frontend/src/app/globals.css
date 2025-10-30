@@ -222,6 +222,21 @@ body {
   box-shadow: 0 10px 40px rgba(168, 85, 247, 0.3);
   border-radius: 8px;
   overflow: hidden;
+  max-width: 100%;
+  width: 100%;
+  margin: 0 auto;
+}
+
+@media (min-width: 640px) {
+  .checkers-board {
+    border-radius: 12px;
+  }
+}
+
+@media (min-width: 768px) {
+  .checkers-board {
+    border-radius: 16px;
+  }
 }
 
 .checkers-square {
@@ -231,7 +246,15 @@ body {
   justify-content: center;
   position: relative;
   cursor: pointer;
-  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+@media (hover: hover) {
+  .checkers-square {
+    transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
 }
 
 .checkers-square.light {
@@ -270,17 +293,29 @@ body {
 
 /* ===== Checker Pieces ===== */
 .checkers-piece {
-  width: 80%;
-  height: 80%;
+  width: 75%;
+  height: 75%;
   border-radius: 50%;
-  border: 3px solid rgba(255, 255, 255, 0.5);
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+  border: 2px solid rgba(255, 255, 255, 0.5);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: bold;
-  transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: all 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
   position: relative;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+@media (min-width: 640px) {
+  .checkers-piece {
+    width: 80%;
+    height: 80%;
+    border: 3px solid rgba(255, 255, 255, 0.5);
+    box-shadow: 0 4px 8px rgba(0, 0, 0, 0.3);
+    transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
 }
 
 .checkers-piece.red {
@@ -292,18 +327,33 @@ body {
 }
 
 .checkers-piece.king {
-  border: 3px solid gold;
-  box-shadow: 0 0 20px rgba(255, 215, 0, 0.6), 0 4px 8px rgba(0, 0, 0, 0.3);
+  border: 2px solid gold;
+  box-shadow: 0 0 15px rgba(255, 215, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.3);
 }
 
-.checkers-piece:hover {
-  transform: scale(1.1);
-  filter: brightness(1.2);
+@media (min-width: 640px) {
+  .checkers-piece.king {
+    border: 3px solid gold;
+    box-shadow: 0 0 20px rgba(255, 215, 0, 0.6), 0 4px 8px rgba(0, 0, 0, 0.3);
+  }
+}
+
+@media (hover: hover) {
+  .checkers-piece:hover {
+    transform: scale(1.1);
+    filter: brightness(1.2);
+  }
 }
 
 .checkers-piece.selected {
   animation: pulse-glow 1.5s ease-in-out infinite;
-  transform: scale(1.15);
+  transform: scale(1.1);
+}
+
+@media (min-width: 640px) {
+  .checkers-piece.selected {
+    transform: scale(1.15);
+  }
 }
 
 /* ===== Animations ===== */

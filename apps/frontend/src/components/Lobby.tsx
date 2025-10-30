@@ -129,14 +129,14 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
   };
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-3 sm:px-4 md:px-6 lg:px-8 py-4 sm:py-6 space-y-4 sm:space-y-6">
+    <div className="w-full max-w-7xl mx-auto px-3 sm:px-4 md:px-6 lg:px-8 py-3 sm:py-4 md:py-6 space-y-3 sm:space-y-4 md:space-y-6">
       {/* Connection Status */}
       {!isConnected && (
-        <div className="glass rounded-xl sm:rounded-2xl p-3 sm:p-4"
+        <div className="glass rounded-xl sm:rounded-2xl p-2.5 sm:p-3 md:p-4"
           style={{ borderColor: 'var(--warning)' }}>
           <div className="flex items-center gap-2 sm:gap-3">
-            <div className="w-2 h-2 rounded-full bg-yellow-400 animate-pulse flex-shrink-0"></div>
-            <span className="font-medium text-sm sm:text-base" style={{ color: 'var(--text-primary)' }}>
+            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-yellow-400 animate-pulse flex-shrink-0"></div>
+            <span className="font-medium text-xs sm:text-sm md:text-base" style={{ color: 'var(--text-primary)' }}>
               Connecting to server...
             </span>
           </div>
@@ -145,13 +145,13 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
 
       {/* Error Display */}
       {error && (
-        <div className="glass rounded-xl sm:rounded-2xl p-3 sm:p-4"
+        <div className="glass rounded-xl sm:rounded-2xl p-2.5 sm:p-3 md:p-4"
           style={{ borderColor: 'var(--error)' }}>
           <div className="flex items-center gap-2 sm:gap-3">
             <svg className="w-4 h-4 sm:w-5 sm:h-5 text-red-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
             </svg>
-            <span className="font-medium text-sm sm:text-base" style={{ color: 'var(--text-primary)' }}>
+            <span className="font-medium text-xs sm:text-sm md:text-base" style={{ color: 'var(--text-primary)' }}>
               {error}
             </span>
           </div>
@@ -160,7 +160,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
 
       {/* Invite Code Display */}
       {createdGame && createdGame.invite_code && (
-        <div className="mb-4 sm:mb-6">
+        <div className="mb-3 sm:mb-4 md:mb-6">
           <InviteCodeDisplay
             inviteCode={createdGame.invite_code}
             gameId={createdGame.id}
