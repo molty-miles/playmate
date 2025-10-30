@@ -47,8 +47,19 @@ export function Dashboard() {
         );
 
         if (response.ok) {
-          const data = await response.json();
-          setStats(data);
+          const result = await response.json();
+          const data = result.data || {
+            totalGames: 0,
+            totalWins: 0,
+            totalLosses: 0,
+            winRate: 0,
+            totalEarned: 0,
+            recentGames: [],
+          };
+          setStats({
+            ...data,
+            recentGames: data.recentGames || [],
+          });
         }
       } catch (error) {
         console.error("Error fetching stats:", error);
