@@ -171,15 +171,23 @@ export interface LeaderboardEntry {
 }
 
 // WebSocket Event Types
+export interface SessionPayload {
+  userId: string;
+  walletAddress: string;
+  farcasterId: string;
+}
+
 export interface ServerToClientEvents {
   game_created: (game: Game) => void;
   game_matched: (game: Game) => void;
   game_started: (game: Game) => void;
+  game_joined: (game: Game) => void;
   move_made: (move: MoveData) => void;
   invalid_move: (reason: string) => void;
   game_ended: (game: Game) => void;
   player_disconnected: (playerId: string) => void;
   player_reconnected: (playerId: string) => void;
+  session: (session: SessionPayload) => void;
   error: (error: ErrorResponse) => void;
 }
 

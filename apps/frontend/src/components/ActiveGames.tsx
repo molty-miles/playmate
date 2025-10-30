@@ -32,12 +32,14 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
 
         if (response.ok) {
           const data = await response.json();
-          setGames(data.games || []);
+          const payload = data?.data ?? data;
+          const gamesList: Game[] = payload?.games ?? [];
+          setGames(gamesList);
 
           // Calculate stats
-          const active = data.games.filter((g: Game) => g.status === GameStatus.PLAYING).length;
-          const waiting = data.games.filter((g: Game) => g.status === GameStatus.WAITING).length;
-          const totalStaked = data.games.reduce((sum: number, g: Game) => sum + Number(g.stake), 0);
+          const active = gamesList.filter((g: Game) => g.status === GameStatus.PLAYING).length;
+          const waiting = gamesList.filter((g: Game) => g.status === GameStatus.WAITING).length;
+          const totalStaked = gamesList.reduce((sum: number, g: Game) => sum + Number(g.stake), 0);
 
           setStats({
             activeGames: active,

@@ -34,6 +34,8 @@ apiRouter.post("/users", async (req, res, next) => {
       throw new AppError(400, "farcaster_id and wallet_address required");
     }
 
+    const walletAddress = wallet_address.toLowerCase();
+
     // Check if user exists
     let [user] = await db
       .select()
@@ -46,15 +48,15 @@ apiRouter.post("/users", async (req, res, next) => {
         .insert(users)
         .values({
           farcaster_id,
-          wallet_address,
+          wallet_address: walletAddress,
         })
         .returning();
     } else {
       // Update wallet address if changed
-      if (user.wallet_address !== wallet_address) {
+      if (user.wallet_address !== walletAddress) {
         [user] = await db
           .update(users)
-          .set({ wallet_address, updated_at: new Date() })
+          .set({ wallet_address: walletAddress, updated_at: new Date() })
           .where(eq(users.id, user.id))
           .returning();
       }
@@ -242,7 +244,51 @@ apiRouter.get("/games/:gameId", async (req, res, next) => {
       throw new AppError(404, "Game not found");
     }
 
-    res.json({ success: true, data: serializeBigInts(game) });
+    let player1Wallet: string | null = null;
+    let player2Wallet: string | null = null;
+    let player1Farcaster: string | null = null;
+    let player2Farcaster: string | null = null;
+
+    if (game.player1_id) {
+      const [player1] = await db
+        .select({
+          wallet_address: users.wallet_address,
+          farcaster_id: users.farcaster_id,
+        })
+        .from(users)
+        .where(eq(users.id, game.player1_id));
+
+      if (player1) {
+        player1Wallet = player1.wallet_address;
+        player1Farcaster = player1.farcaster_id;
+      }
+    }
+
+    if (game.player2_id) {
+      const [player2] = await db
+        .select({
+          wallet_address: users.wallet_address,
+          farcaster_id: users.farcaster_id,
+        })
+        .from(users)
+        .where(eq(users.id, game.player2_id));
+
+      if (player2) {
+        player2Wallet = player2.wallet_address;
+        player2Farcaster = player2.farcaster_id;
+      }
+    }
+
+    res.json({
+      success: true,
+      data: serializeBigInts({
+        ...game,
+        player1_wallet_address: player1Wallet,
+        player2_wallet_address: player2Wallet,
+        player1_farcaster_id: player1Farcaster,
+        player2_farcaster_id: player2Farcaster,
+      }),
+    });
   } catch (error) {
     next(error);
   }
