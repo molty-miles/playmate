@@ -10,6 +10,8 @@ import type {
   PlayerColor,
   MoveData,
   RuleType,
+  GameMode,
+  AIDifficulty,
 } from "@onchain-checkers/shared-types";
 import { createLogger } from "../utils/logger";
 import { AppError } from "../middleware/errorHandler";
@@ -34,6 +36,8 @@ export class GameService {
     return {
       ...dbGame,
       stake: dbGame.stake.toString(),
+      game_mode: dbGame.game_mode || "competitive",
+      ai_difficulty: dbGame.ai_difficulty || null,
     };
   }
 
@@ -64,30 +68,44 @@ export class GameService {
       const engine = new GameEngine(ruleConfig);
       const initialBoard = engine.initializeGame();
 
-      // Generate invite code if needed
+      const gameMode = data.game_mode || "competitive";
+      const isFreePlay = gameMode === "free_play";
+
+      // Generate invite code if needed (not for free play)
       const inviteCode =
-        data.matchmaking_type === "invite"
+        !isFreePlay && data.matchmaking_type === "invite"
           ? this.generateInviteCode()
           : null;
+
+      // For free play, set player2 to the same user (AI opponent)
+      const player2Id = isFreePlay ? userId : null;
+
+      // For free play, start immediately
+      const status = isFreePlay ? "playing" : "waiting";
+      const startedAt = isFreePlay ? new Date() : null;
 
       const [game] = await db
         .insert(games)
         .values({
           player1_id: userId,
+          player2_id: player2Id,
           rule_type: data.rule_type,
           stake: BigInt(data.stake),
           board_state: initialBoard as any,
           matchmaking_type: data.matchmaking_type,
           invite_code: inviteCode,
-          status: "waiting",
+          status: status as any,
           current_turn: "red",
+          game_mode: gameMode as any,
+          ai_difficulty: isFreePlay ? (data.ai_difficulty as any) : null,
+          started_at: startedAt,
         })
         .returning();
 
       // Store engine instance
       this.gameEngines.set(game.id, engine);
 
-      logger.info(`Game created: ${game.id}`);
+      logger.info(`Game created: ${game.id} (${gameMode})`);
 
       return this.toGame(game);
     } catch (error) {
@@ -320,10 +338,13 @@ export class GameService {
       .where(eq(games.id, gameId))
       .returning();
 
-    // Update user stats
-    await this.updateUserStats(game.player1_id, winnerId === game.player1_id);
-    if (game.player2_id) {
-      await this.updateUserStats(game.player2_id, winnerId === game.player2_id);
+    // Update user stats only for competitive games
+    const isFreePlay = this.isFreePlayGame(game);
+    if (!isFreePlay) {
+      await this.updateUserStats(game.player1_id, winnerId === game.player1_id);
+      if (game.player2_id && game.player2_id !== game.player1_id) {
+        await this.updateUserStats(game.player2_id, winnerId === game.player2_id);
+      }
     }
 
     // Clean up engine
@@ -377,6 +398,139 @@ export class GameService {
     logger.info(`Game cancelled: ${gameId}`);
 
     return this.toGame(game);
+  }
+
+  /**
+   * Make an AI move in a game
+   */
+  async makeAIMove(
+    gameId: string,
+    move: Move,
+    aiColor: PlayerColor
+  ): Promise<MoveResult> {
+    try {
+      // Get game
+      const [game] = await db.select().from(games).where(eq(games.id, gameId));
+
+      if (!game) {
+        return {
+          isValid: false,
+          reason: "Game not found",
+        };
+      }
+
+      if (game.status !== "playing") {
+        return {
+          isValid: false,
+          reason: "Game is not in playing state",
+        };
+      }
+
+      // Check if it's AI's turn
+      if (game.current_turn !== aiColor) {
+        return {
+          isValid: false,
+          reason: "Not AI's turn",
+        };
+      }
+
+      // Get game engine
+      let engine = this.gameEngines.get(gameId);
+      if (!engine) {
+        const ruleConfig = getRuleConfig(game.rule_type as RuleType);
+        engine = new GameEngine(ruleConfig);
+        this.gameEngines.set(gameId, engine);
+      }
+
+      // Apply move
+      const boardState = game.board_state as BoardState;
+      const newBoardState = engine.applyMove(boardState, move, aiColor);
+
+      if (!newBoardState) {
+        return {
+          isValid: false,
+          reason: "Invalid move",
+        };
+      }
+
+      // Get move sequence
+      const moveCount = await db
+        .select()
+        .from(moves)
+        .where(eq(moves.game_id, gameId));
+
+      const moveSequence = moveCount.length + 1;
+
+      // Save move
+      const [savedMove] = await db
+        .insert(moves)
+        .values({
+          game_id: gameId,
+          move_sequence: moveSequence,
+          player_color: aiColor as any,
+          move_data: move as any,
+          board_state_after: newBoardState as any,
+        })
+        .returning();
+
+      // Update game state
+      const nextTurn = aiColor === "red" ? "black" : "red";
+      await db
+        .update(games)
+        .set({
+          board_state: newBoardState as any,
+          current_turn: nextTurn as any,
+        })
+        .where(eq(games.id, gameId));
+
+      // Check for game end
+      const gameResult = engine.checkGameEnd(newBoardState, nextTurn as PlayerColor);
+
+      if (gameResult.winner || gameResult.isDraw) {
+        return {
+          isValid: true,
+          moveData: this.toMoveData(savedMove),
+          gameEnded: true,
+          winner: gameResult.winner
+            ? gameResult.winner === "red"
+              ? game.player1_id
+              : game.player2_id || undefined
+            : undefined,
+        };
+      }
+
+      return {
+        isValid: true,
+        moveData: this.toMoveData(savedMove),
+        gameEnded: false,
+      };
+    } catch (error) {
+      logger.error("Error making AI move:", error);
+      return {
+        isValid: false,
+        reason: "An error occurred while processing the AI move",
+      };
+    }
+  }
+
+  /**
+   * Check if a game is free play mode
+   */
+  isFreePlayGame(game: any): boolean {
+    return game.game_mode === "free_play";
+  }
+
+  /**
+   * Get game engine for a game
+   */
+  getGameEngine(gameId: string, ruleType: RuleType): GameEngine {
+    let engine = this.gameEngines.get(gameId);
+    if (!engine) {
+      const ruleConfig = getRuleConfig(ruleType);
+      engine = new GameEngine(ruleConfig);
+      this.gameEngines.set(gameId, engine);
+    }
+    return engine;
   }
 
   /**

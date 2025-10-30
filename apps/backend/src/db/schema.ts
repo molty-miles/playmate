@@ -37,6 +37,10 @@ export const transactionStatusEnum = pgEnum("transaction_status", [
 
 export const matchmakingTypeEnum = pgEnum("matchmaking_type", ["auto", "invite"]);
 
+export const gameModeEnum = pgEnum("game_mode", ["competitive", "free_play"]);
+
+export const aiDifficultyEnum = pgEnum("ai_difficulty", ["easy", "medium", "hard"]);
+
 // Tables
 
 export const users = pgTable("users", {
@@ -65,6 +69,8 @@ export const games = pgTable("games", {
   contract_game_id: varchar("contract_game_id", { length: 100 }),
   invite_code: varchar("invite_code", { length: 20 }).unique(),
   matchmaking_type: matchmakingTypeEnum("matchmaking_type").notNull(),
+  game_mode: gameModeEnum("game_mode").default("competitive").notNull(),
+  ai_difficulty: aiDifficultyEnum("ai_difficulty"),
   created_at: timestamp("created_at").defaultNow().notNull(),
   started_at: timestamp("started_at"),
   ended_at: timestamp("ended_at"),
