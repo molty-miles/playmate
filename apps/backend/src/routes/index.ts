@@ -75,6 +75,10 @@ apiRouter.get("/users/:address/stats", async (req, res, next) => {
   try {
     const { address } = req.params;
 
+    if (!address) {
+      throw new AppError(400, "Wallet address is required");
+    }
+
     // Find user by wallet address
     const [user] = await db
       .select()
@@ -96,18 +100,16 @@ apiRouter.get("/users/:address/stats", async (req, res, next) => {
       });
     }
 
-    // Get recent games
+    // Get recent competitive games (exclude free play)
     const recentGames = await db
       .select()
       .from(games)
-      .where(
-        or(
-          eq(games.player1_id, user.id),
-          eq(games.player2_id, user.id)
-        )
-      )
+      .where(eq(games.player1_id, user.id))
       .orderBy(desc(games.created_at))
       .limit(10);
+
+    // Filter out free play games from stats
+    const competitiveGames = recentGames.filter(game => game.game_mode !== "free_play");
 
     const totalGames = user.total_games;
     const totalWins = user.total_wins;
@@ -122,10 +124,11 @@ apiRouter.get("/users/:address/stats", async (req, res, next) => {
         totalLosses,
         winRate,
         totalEarned: Number(user.total_earned) / 1_000_000, // Convert to USDC
-        recentGames,
+        recentGames: competitiveGames,
       }),
     });
-  } catch (error) {
+  } catch (error: any) {
+    console.error("Error fetching user stats:", error);
     next(error);
   }
 });
@@ -212,6 +215,7 @@ apiRouter.get("/leaderboard", async (req, res, next) => {
 apiRouter.get("/games/active", async (req, res, next) => {
   try {
     // Get all games that are waiting, matched, or playing
+    // Exclude free play games from active games list
     const activeGames = await db
       .select()
       .from(games)
@@ -225,8 +229,12 @@ apiRouter.get("/games/active", async (req, res, next) => {
       .orderBy(desc(games.created_at))
       .limit(50); // Limit to 50 most recent active games
 
-    res.json({ success: true, data: { games: serializeBigInts(activeGames) } });
-  } catch (error) {
+    // Filter out free play games
+    const competitiveGames = activeGames.filter(game => game.game_mode !== "free_play");
+
+    res.json({ success: true, data: { games: serializeBigInts(competitiveGames) } });
+  } catch (error: any) {
+    console.error("Error fetching active games:", error);
     next(error);
   }
 });

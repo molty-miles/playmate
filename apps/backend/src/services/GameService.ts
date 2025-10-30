@@ -64,6 +64,8 @@ export class GameService {
     data: CreateGameRequest
   ): Promise<Game> {
     try {
+      logger.info(`Creating game for user ${userId}`, { data });
+
       const ruleConfig = getRuleConfig(data.rule_type);
       const engine = new GameEngine(ruleConfig);
       const initialBoard = engine.initializeGame();
@@ -83,6 +85,16 @@ export class GameService {
       // For free play, start immediately
       const status = isFreePlay ? "playing" : "waiting";
       const startedAt = isFreePlay ? new Date() : null;
+
+      logger.info("Inserting game into database", {
+        player1_id: userId,
+        player2_id: player2Id,
+        rule_type: data.rule_type,
+        stake: data.stake,
+        status,
+        game_mode: gameMode,
+        ai_difficulty: isFreePlay ? data.ai_difficulty : null,
+      });
 
       const [game] = await db
         .insert(games)
@@ -105,12 +117,18 @@ export class GameService {
       // Store engine instance
       this.gameEngines.set(game.id, engine);
 
-      logger.info(`Game created: ${game.id} (${gameMode})`);
+      logger.info(`Game created successfully: ${game.id} (${gameMode})`);
 
       return this.toGame(game);
-    } catch (error) {
-      logger.error("Error creating game:", error);
-      throw new AppError(500, "Failed to create game");
+    } catch (error: any) {
+      logger.error("Error creating game:", {
+        error: error.message,
+        stack: error.stack,
+        code: error.code,
+        userId,
+        data,
+      });
+      throw new AppError(500, `Failed to create game: ${error.message}`);
     }
   }
 

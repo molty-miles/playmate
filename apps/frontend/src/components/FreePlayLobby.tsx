@@ -22,19 +22,25 @@ const DIFFICULTY_OPTIONS = [
     value: AIDifficulty.EASY,
     label: "Easy",
     description: "Perfect for beginners",
-    icon: "😊",
+    color: "#3B82F6",
+    bgColor: "rgba(59, 130, 246, 0.1)",
+    borderColor: "rgba(59, 130, 246, 0.3)",
   },
   {
     value: AIDifficulty.MEDIUM,
     label: "Medium",
     description: "Balanced challenge",
-    icon: "🤔",
+    color: "#FBBF24",
+    bgColor: "rgba(251, 191, 36, 0.1)",
+    borderColor: "rgba(251, 191, 36, 0.3)",
   },
   {
     value: AIDifficulty.HARD,
     label: "Hard",
     description: "Expert level AI",
-    icon: "😈",
+    color: "#EF4444",
+    bgColor: "rgba(239, 68, 68, 0.1)",
+    borderColor: "rgba(239, 68, 68, 0.3)",
   },
 ];
 
@@ -145,14 +151,30 @@ export function FreePlayLobby({ onGameCreated }: FreePlayLobbyProps) {
                 onClick={() => setDifficulty(diff.value)}
                 className={`w-full p-3 sm:p-4 rounded-xl border-2 transition-all ${
                   difficulty === diff.value
-                    ? 'border-white bg-white/10 ring-2 ring-white/50'
-                    : 'border-white/20 hover:border-white/40 hover:bg-white/5'
+                    ? 'ring-2'
+                    : 'hover:opacity-80'
                 }`}
+                style={{
+                  backgroundColor: difficulty === diff.value ? diff.bgColor : 'transparent',
+                  borderColor: difficulty === diff.value ? diff.color : diff.borderColor,
+                  ...(difficulty === diff.value && { boxShadow: `0 0 0 2px ${diff.color}40` })
+                }}
               >
                 <div className="flex items-center gap-3 sm:gap-4">
-                  <div className="text-2xl sm:text-3xl">{diff.icon}</div>
+                  <div 
+                    className="w-8 h-8 sm:w-10 sm:h-10 rounded-lg flex items-center justify-center flex-shrink-0"
+                    style={{ 
+                      backgroundColor: diff.color,
+                      boxShadow: `0 4px 6px -1px ${diff.color}40`
+                    }}
+                  >
+                    <div className="w-3 h-3 sm:w-4 sm:h-4 rounded-full bg-white/90"></div>
+                  </div>
                   <div className="flex-1 text-left">
-                    <div className="font-semibold text-sm sm:text-base mb-0.5" style={{ color: 'var(--text-primary)' }}>
+                    <div 
+                      className="font-semibold text-sm sm:text-base mb-0.5"
+                      style={{ color: difficulty === diff.value ? diff.color : 'var(--text-primary)' }}
+                    >
                       {diff.label}
                     </div>
                     <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
@@ -160,7 +182,12 @@ export function FreePlayLobby({ onGameCreated }: FreePlayLobbyProps) {
                     </div>
                   </div>
                   {difficulty === diff.value && (
-                    <svg className="w-5 h-5 sm:w-6 sm:h-6 flex-shrink-0" style={{ color: 'var(--text-primary)' }} fill="currentColor" viewBox="0 0 20 20">
+                    <svg 
+                      className="w-5 h-5 sm:w-6 sm:h-6 flex-shrink-0" 
+                      style={{ color: diff.color }} 
+                      fill="currentColor" 
+                      viewBox="0 0 20 20"
+                    >
                       <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
                     </svg>
                   )}
