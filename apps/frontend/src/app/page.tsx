@@ -123,7 +123,8 @@ export default function Home() {
 
   // Generate avatar fallback from address
   const avatarFallback = address ? address.slice(2, 4).toUpperCase() : "??";
-  const isStatsScreen = currentView === "stats";
+  const isGameScreen = currentView === "game";
+  const isDarkNavScreen = currentView === "stats" || isGameScreen;
   
   /**
    * Farcaster Profile Picture Integration
@@ -156,7 +157,12 @@ export default function Home() {
   }
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-[color:var(--bg-primary)]">
+    <div
+      className={cn(
+        "min-h-screen w-full overflow-x-hidden bg-[color:var(--bg-primary)]",
+        isGameScreen && "bg-[#12091A]"
+      )}
+    >
       <header className="sticky top-0 z-30 border-b border-[color:var(--nav-border)] bg-[color:var(--nav-bg)] backdrop-blur-xl">
         <div className="w-full max-w-7xl mx-auto flex flex-col gap-3 px-4 py-3 md:px-6 md:py-4 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center justify-between gap-4 md:w-auto">
@@ -234,7 +240,7 @@ export default function Home() {
 
           <div className="hidden md:flex md:flex-1 md:items-center md:justify-end md:gap-3">
             <Tabs
-              value={currentView === "game" ? "play" : currentView}
+              value={currentView === "game" ? "active" : currentView}
               onValueChange={(value) => setCurrentView(value as View)}
               className="hidden md:flex"
             >
@@ -319,14 +325,14 @@ export default function Home() {
       <nav
         className={cn(
           "md:hidden fixed bottom-0 left-0 right-0 z-40 border-t transition-colors",
-          isStatsScreen
+          isDarkNavScreen
             ? "bg-[#12091A] border-transparent"
             : "bg-[color:var(--nav-bg)]/95 border-[color:var(--nav-border)] backdrop-blur-xl"
         )}
       >
         <div className="flex items-center justify-around px-3 py-3">
           {NAV_ITEMS.map(({ value, label, icon: Icon }) => {
-            const active = currentView === value || (currentView === "game" && value === "play");
+            const active = currentView === value || (isGameScreen && value === "active");
             return (
               <Button
                 key={value}
@@ -334,9 +340,9 @@ export default function Home() {
                 size="sm"
                 className={cn(
                   "flex h-auto flex-col items-center gap-1 rounded-2xl px-3 py-2 text-xs font-semibold transition-all",
-                  isStatsScreen ? "text-white/60" : "text-[color:var(--text-muted)]",
+                  isDarkNavScreen ? "text-white/60" : "text-[color:var(--text-muted)]",
                   active &&
-                    (isStatsScreen
+                    (isDarkNavScreen
                       ? "bg-[#24133A] text-white shadow-[0_18px_36px_rgba(36,19,58,0.45)]"
                       : "bg-[var(--tab-active-bg)] text-[color:var(--text-primary)] shadow-soft")
                 )}
@@ -346,10 +352,10 @@ export default function Home() {
                   className={cn(
                     "h-5 w-5 transition-colors",
                     active
-                      ? isStatsScreen
+                      ? isDarkNavScreen
                         ? "text-white"
                         : "text-[color:var(--text-primary)]"
-                      : isStatsScreen
+                      : isDarkNavScreen
                         ? "text-white/60"
                         : "text-[color:var(--text-muted)]"
                   )}
@@ -358,10 +364,10 @@ export default function Home() {
                   className={cn(
                     "text-xs",
                     active
-                      ? isStatsScreen
+                      ? isDarkNavScreen
                         ? "text-white"
                         : "text-[color:var(--text-primary)]"
-                      : isStatsScreen
+                      : isDarkNavScreen
                         ? "text-white/60"
                         : "text-[color:var(--text-muted)]"
                   )}
