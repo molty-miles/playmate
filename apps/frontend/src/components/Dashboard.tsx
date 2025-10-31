@@ -3,8 +3,9 @@
 import { useState, useEffect } from "react";
 import { useAccount } from "wagmi";
 import { Game } from "@onchain-checkers/shared-types";
-import { useExistingSocket } from "../lib/useSocket";
 import { useIsMobile } from "../hooks/useMediaQuery";
+import { useTheme } from "@/lib/ThemeContext";
+import { cn } from "@/lib/utils";
 
 interface UserStats {
   totalGames: number;
@@ -26,8 +27,9 @@ const ACHIEVEMENT_BADGES = [
 
 export function Dashboard() {
   const { address } = useAccount();
-  const { socket, isConnected } = useExistingSocket();
   const isMobile = useIsMobile();
+  const { theme } = useTheme();
+  const isDarkTheme = theme === "dark";
   const [stats, setStats] = useState<UserStats>({
     totalGames: 0,
     totalWins: 0,
@@ -256,20 +258,52 @@ export function Dashboard() {
       {/* Two Column Layout - Conditional Rendering */}
       {isMobile ? (
         <div className="space-y-6">
-          <section className="rounded-3xl bg-[#12091A] p-6 text-white shadow-[0_24px_60px_rgba(18,9,26,0.45)]">
+          <section
+            className={cn(
+              "rounded-3xl p-6 transition-colors",
+              isDarkTheme
+                ? "bg-[#12091A] text-white shadow-[0_24px_60px_rgba(18,9,26,0.45)]"
+                : "bg-[color:var(--surface-elevated)] text-[color:var(--text-primary)] shadow-soft"
+            )}
+          >
             <div className="flex flex-col gap-6">
               <div className="no-scrollbar flex gap-4 overflow-x-auto pb-2">
                 {metricCards.map((card) => (
                   <div
                     key={card.id}
-                    className="flex h-[120px] min-w-[120px] flex-col justify-between rounded-2xl bg-[#24133A] p-4 shadow-[0_12px_24px_rgba(18,9,26,0.45)]"
+                    className={cn(
+                      "flex h-[120px] min-w-[150px] flex-col justify-between rounded-2xl border p-4 transition-all",
+                      isDarkTheme
+                        ? "bg-[#24133A] border-white/10 shadow-[0_12px_24px_rgba(18,9,26,0.45)]"
+                        : "bg-[color:var(--card-bg)] border-[color:var(--card-border)] shadow-soft"
+                    )}
                   >
-                    <div className={`flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 ${card.accent}`}>
+                    <div
+                      className={cn(
+                        "flex h-10 w-10 items-center justify-center rounded-xl",
+                        card.accent,
+                        isDarkTheme ? "bg-white/10" : "bg-[color:var(--btn-secondary-bg)]"
+                      )}
+                    >
                       {card.icon}
                     </div>
                     <div>
-                      <p className="text-2xl font-semibold leading-tight tracking-tight">{card.value}</p>
-                      <p className="text-xs text-white/60">{card.label}</p>
+                      <p
+                        className={cn(
+                          "text-2xl font-semibold leading-tight tracking-tight",
+                          isDarkTheme ? "text-white" : "text-[color:var(--text-primary)]"
+                        )}
+                      >
+                        {card.value}
+                      </p>
+                      <p
+                        className={cn(
+                          "text-xs font-medium",
+                          isDarkTheme ? "text-white/60" : "text-[color:var(--text-muted)]"
+                        )}
+                      >
+                        {card.label}
+                      </p>
                     </div>
                   </div>
                 ))}
@@ -278,22 +312,32 @@ export function Dashboard() {
               <div className="grid grid-cols-2 gap-3">
                 <button
                   type="button"
-                  className={`rounded-2xl px-4 py-3 text-sm font-semibold transition ${
+                  className={cn(
+                    "rounded-2xl px-4 py-3 text-sm font-semibold transition",
                     activeMobileTab === "achievements"
-                      ? "bg-purple-600 text-white shadow-[0_16px_32px_rgba(79,70,229,0.45)]"
-                      : "bg-[#1C102B] text-white/70"
-                  }`}
+                      ? isDarkTheme
+                        ? "bg-purple-600 text-white shadow-[0_16px_32px_rgba(79,70,229,0.45)]"
+                        : "bg-[var(--btn-primary-bg)] text-[color:var(--surface-contrast)] shadow-soft"
+                      : isDarkTheme
+                        ? "bg-[#1C102B] text-white/70"
+                        : "bg-[color:var(--surface-muted)] text-[color:var(--text-secondary)]"
+                  )}
                   onClick={() => setActiveMobileTab("achievements")}
                 >
                   Achievements
                 </button>
                 <button
                   type="button"
-                  className={`rounded-2xl px-4 py-3 text-sm font-semibold transition ${
+                  className={cn(
+                    "rounded-2xl px-4 py-3 text-sm font-semibold transition",
                     activeMobileTab === "recent"
-                      ? "bg-purple-600 text-white shadow-[0_16px_32px_rgba(79,70,229,0.45)]"
-                      : "bg-[#1C102B] text-white/70"
-                  }`}
+                      ? isDarkTheme
+                        ? "bg-purple-600 text-white shadow-[0_16px_32px_rgba(79,70,229,0.45)]"
+                        : "bg-[var(--btn-primary-bg)] text-[color:var(--surface-contrast)] shadow-soft"
+                      : isDarkTheme
+                        ? "bg-[#1C102B] text-white/70"
+                        : "bg-[color:var(--surface-muted)] text-[color:var(--text-secondary)]"
+                  )}
                   onClick={() => setActiveMobileTab("recent")}
                 >
                   Recent Matches
@@ -304,7 +348,14 @@ export function Dashboard() {
                 <div className="space-y-4">
                   <div className="flex items-center justify-between">
                     <h2 className="text-lg font-semibold">Achievements</h2>
-                    <span className="rounded-xl bg-white/10 px-3 py-1 text-xs font-medium text-white/70">
+                    <span
+                      className={cn(
+                        "rounded-xl px-3 py-1 text-xs font-medium",
+                        isDarkTheme
+                          ? "bg-white/10 text-white/70"
+                          : "bg-[color:var(--surface-muted)] text-[color:var(--text-secondary)]"
+                      )}
+                    >
                       {unlockedAchievements.length} / {ACHIEVEMENT_BADGES.length}
                     </span>
                   </div>
@@ -312,23 +363,60 @@ export function Dashboard() {
                     {ACHIEVEMENT_BADGES.map((badge) => {
                       const isUnlocked = unlockedAchievements.some((a) => a.id === badge.id);
                       const progressLabel = `${Math.min(getAchievementProgressValue(badge), badge.requirement)}/${badge.requirement}`;
+
                       return (
                         <div
                           key={badge.id}
-                          className={`flex items-center gap-4 rounded-2xl border bg-[#24133A] px-4 py-4 ${
-                            isUnlocked ? "border-white/15 shadow-[0_12px_24px_rgba(18,9,26,0.35)]" : "border-white/5"
-                          }`}
+                          className={cn(
+                            "flex items-center gap-4 rounded-2xl border px-4 py-4 transition-all",
+                            isDarkTheme
+                              ? isUnlocked
+                                ? "bg-[#24133A] border-white/15 shadow-[0_12px_24px_rgba(18,9,26,0.35)]"
+                                : "bg-[#1C102B] border-white/5"
+                              : isUnlocked
+                                ? "bg-[color:var(--card-bg)] border-[color:var(--card-border)] shadow-soft"
+                                : "bg-[color:var(--surface-muted)] border-[color:var(--divider)]/40"
+                          )}
                         >
-                          <div className={`flex h-10 w-10 items-center justify-center rounded-xl bg-white/10 text-purple-400 ${isUnlocked ? "" : "text-purple-300"}`}>
+                          <div
+                            className={cn(
+                              "flex h-10 w-10 items-center justify-center rounded-xl",
+                              isDarkTheme
+                                ? isUnlocked
+                                  ? "bg-white/10 text-purple-400"
+                                  : "bg-white/5 text-purple-300"
+                                : isUnlocked
+                                  ? "bg-[var(--btn-secondary-bg)] text-[color:var(--text-accent)]"
+                                  : "bg-[color:var(--surface-muted)] text-[color:var(--text-secondary)]"
+                            )}
+                          >
                             <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z" />
                             </svg>
                           </div>
                           <div className="flex-1">
-                            <p className={`text-sm font-semibold ${isUnlocked ? "text-white" : "text-white/70"}`}>
+                            <p
+                              className={cn(
+                                "text-sm font-semibold",
+                                isUnlocked
+                                  ? isDarkTheme
+                                    ? "text-white"
+                                    : "text-[color:var(--text-primary)]"
+                                  : isDarkTheme
+                                    ? "text-white/70"
+                                    : "text-[color:var(--text-secondary)]"
+                              )}
+                            >
                               {badge.name}
                             </p>
-                            <p className="text-xs text-white/60">{badge.description}</p>
+                            <p
+                              className={cn(
+                                "text-xs",
+                                isDarkTheme ? "text-white/60" : "text-[color:var(--text-muted)]"
+                              )}
+                            >
+                              {badge.description}
+                            </p>
                           </div>
                           {isUnlocked ? (
                             <div className="flex h-8 w-8 items-center justify-center rounded-full bg-green-500/20 text-green-400">
@@ -337,7 +425,14 @@ export function Dashboard() {
                               </svg>
                             </div>
                           ) : (
-                            <span className="text-xs font-semibold text-white/60">{progressLabel}</span>
+                            <span
+                              className={cn(
+                                "text-xs font-semibold",
+                                isDarkTheme ? "text-white/60" : "text-[color:var(--text-secondary)]"
+                              )}
+                            >
+                              {progressLabel}
+                            </span>
                           )}
                         </div>
                       );
@@ -352,16 +447,23 @@ export function Dashboard() {
                       {stats.recentGames.slice(0, 5).map((game) => {
                         const isWin = game.winner_id === address;
                         const opponent = game.player1_id === address ? game.player2_id : game.player1_id;
+
                         return (
                           <div
                             key={game.id}
-                            className="flex items-center justify-between rounded-2xl bg-[#24133A] px-4 py-4"
+                            className={cn(
+                              "flex items-center justify-between rounded-2xl border px-4 py-4 transition-all",
+                              isDarkTheme
+                                ? "bg-[#24133A] border-white/10"
+                                : "bg-[color:var(--card-bg)] border-[color:var(--card-border)] shadow-soft"
+                            )}
                           >
                             <div className="flex items-center gap-3">
                               <div
-                                className={`flex h-10 w-10 items-center justify-center rounded-xl ${
+                                className={cn(
+                                  "flex h-10 w-10 items-center justify-center rounded-xl",
                                   isWin ? "bg-green-500/15 text-green-400" : "bg-pink-500/15 text-pink-400"
-                                }`}
+                                )}
                               >
                                 {isWin ? (
                                   <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -374,37 +476,76 @@ export function Dashboard() {
                                 )}
                               </div>
                               <div>
-                                <p className="text-sm font-medium text-white">
+                                <p
+                                  className={cn(
+                                    "text-sm font-medium",
+                                    isDarkTheme ? "text-white" : "text-[color:var(--text-primary)]"
+                                  )}
+                                >
                                   vs {opponent?.slice(0, 6)}...{opponent?.slice(-4)}
                                 </p>
-                                <p className="text-xs text-white/60">2 hours ago</p>
+                                <p
+                                  className={cn(
+                                    "text-xs",
+                                    isDarkTheme ? "text-white/60" : "text-[color:var(--text-muted)]"
+                                  )}
+                                >
+                                  2 hours ago
+                                </p>
                               </div>
                             </div>
                             <div className="text-right">
-                              <p className={`text-lg font-bold ${isWin ? "text-green-400" : "text-pink-400"}`}>
+                              <p className={cn("text-lg font-bold", isWin ? "text-green-400" : "text-pink-400")}>
                                 {isWin ? "+" : "-"}${(Number(game.stake) / 1_000_000).toFixed(0)}
                               </p>
-                              <p className="text-xs text-white/60">{isWin ? "Win" : "Loss"}</p>
+                              <p
+                                className={cn(
+                                  "text-xs",
+                                  isDarkTheme ? "text-white/60" : "text-[color:var(--text-muted)]"
+                                )}
+                              >
+                                {isWin ? "Win" : "Loss"}
+                              </p>
                             </div>
                           </div>
                         );
                       })}
                     </div>
                   ) : (
-                    <div className="rounded-2xl bg-[#24133A] px-6 py-10 text-center text-white/70">
-                      <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-white/10">
+                    <div
+                      className={cn(
+                        "rounded-2xl px-6 py-10 text-center transition-colors",
+                        isDarkTheme
+                          ? "bg-[#24133A] text-white/70"
+                          : "bg-[color:var(--surface-muted)] text-[color:var(--text-secondary)]"
+                      )}
+                    >
+                      <div
+                        className={cn(
+                          "mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl",
+                          isDarkTheme ? "bg-white/10" : "bg-[color:var(--card-bg)] shadow-soft"
+                        )}
+                      >
                         <svg className="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                         </svg>
                       </div>
-                      <p className="text-lg font-semibold text-white">No games yet!</p>
-                      <p className="text-sm text-white/60">Start playing to see your game history.</p>
-                    </div>
-                  )}
-                  {stats.recentGames.length > 0 && (
-                    <div className="rounded-2xl bg-gradient-to-r from-purple-600 to-purple-500 px-5 py-4 text-center shadow-[0_16px_32px_rgba(79,70,229,0.45)]">
-                      <p className="text-sm font-medium text-white/80">Current Streak</p>
-                      <p className="text-3xl font-bold text-white">5 Wins</p>
+                      <p
+                        className={cn(
+                          "text-lg font-semibold",
+                          isDarkTheme ? "text-white" : "text-[color:var(--text-primary)]"
+                        )}
+                      >
+                        No games yet!
+                      </p>
+                      <p
+                        className={cn(
+                          "text-sm",
+                          isDarkTheme ? "text-white/70" : "text-[color:var(--text-secondary)]"
+                        )}
+                      >
+                        Start playing to see your game history.
+                      </p>
                     </div>
                   )}
                 </div>
@@ -546,18 +687,6 @@ export function Dashboard() {
               </div>
             )}
 
-            {/* Current Streak Card */}
-            {stats.recentGames.length > 0 && (
-              <div className="mt-6 p-5 rounded-xl text-center"
-                style={{ background: 'var(--btn-primary-bg)' }}>
-                <p className="text-sm font-medium mb-2 text-white/80">
-                  Current Streak
-                </p>
-                <p className="text-4xl font-bold text-white">
-                  5 Wins
-                </p>
-              </div>
-            )}
           </div>
         </div>
       )}
