@@ -90,7 +90,40 @@ async function makeAIMove(io: Server, gameId: string) {
 }
 
 export function setupSocketHandlers(io: Server) {
-  const matchmakingService = new MatchmakingService(gameService, io);
+  let activeGamesBroadcastTimeout: NodeJS.Timeout | null = null;
+
+  const emitActiveGamesSnapshot = async (target?: TypedSocket) => {
+    try {
+      const activeGames = await gameService.getActiveCompetitiveGames();
+      if (target) {
+        target.emit("active_games_snapshot", { games: activeGames });
+      } else {
+        io.emit("active_games_snapshot", { games: activeGames });
+      }
+    } catch (error: any) {
+      logger.error("Failed to emit active games snapshot", {
+        error: error?.message,
+        stack: error?.stack,
+      });
+    }
+  };
+
+  const scheduleActiveGamesBroadcast = () => {
+    if (activeGamesBroadcastTimeout) {
+      return;
+    }
+
+    activeGamesBroadcastTimeout = setTimeout(async () => {
+      activeGamesBroadcastTimeout = null;
+      await emitActiveGamesSnapshot();
+    }, 200);
+  };
+
+  const matchmakingService = new MatchmakingService(
+    gameService,
+    io,
+    scheduleActiveGamesBroadcast
+  );
 
   io.on("connection", (socket: TypedSocket) => {
     logger.info(`Client connected: ${socket.id}`);
@@ -104,6 +137,8 @@ export function setupSocketHandlers(io: Server) {
       walletAddress,
       farcasterId,
     });
+
+    emitActiveGamesSnapshot(socket);
 
     // Create game
     socket.on("create_game", async (data: CreateGameRequest) => {
@@ -129,6 +164,10 @@ export function setupSocketHandlers(io: Server) {
 
         await socket.join(`game:${game.id}`);
         socket.emit("game_created", game);
+
+        if (game.game_mode !== "free_play") {
+          scheduleActiveGamesBroadcast();
+        }
 
         // For free play games, immediately start the game
         if (game.game_mode === "free_play") {
@@ -185,6 +224,7 @@ export function setupSocketHandlers(io: Server) {
 
           const startedGame = await gameService.startGame(game.id);
           io.to(`game:${game.id}`).emit("game_started", startedGame);
+          scheduleActiveGamesBroadcast();
 
           logger.info(`Game ${game.id} started via invite code`);
           return;
@@ -232,6 +272,7 @@ export function setupSocketHandlers(io: Server) {
 
           const startedGame = await gameService.startGame(game.id);
           io.to(`game:${game.id}`).emit("game_started", startedGame);
+          scheduleActiveGamesBroadcast();
 
           logger.info(`Game ${game.id} started with players`);
           return;
@@ -292,6 +333,7 @@ export function setupSocketHandlers(io: Server) {
             result.winner!
           );
           io.to(`game:${data.game_id}`).emit("game_ended", endedGame);
+          scheduleActiveGamesBroadcast();
 
           logger.info(`Game ${data.game_id} ended. Winner: ${result.winner}`);
         } else if (game.game_mode === "free_play") {
@@ -320,6 +362,7 @@ export function setupSocketHandlers(io: Server) {
     // Disconnect
     socket.on("disconnect", () => {
       matchmakingService.removeEntriesForSocket(socket.id);
+      scheduleActiveGamesBroadcast();
       logger.info(`Client disconnected: ${socket.id}`);
       // TODO: Handle player disconnection and auto-forfeit
     });

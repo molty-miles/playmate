@@ -21,8 +21,18 @@ export class MatchmakingService {
   private readonly CLEANUP_INTERVAL = 60_000; // 1 minute
   private readonly MATCHING_INTERVAL = 5_000; // 5 seconds
 
-  constructor(private readonly gameService: GameService, private readonly io: Server) {
+  constructor(
+    private readonly gameService: GameService,
+    private readonly io: Server,
+    private readonly onActiveGamesChange?: () => void
+  ) {
     this.startPeriodicProcessing();
+  }
+
+  private notifyActiveGamesChange(): void {
+    if (this.onActiveGamesChange) {
+      this.onActiveGamesChange();
+    }
   }
 
   /**
@@ -94,7 +104,10 @@ export class MatchmakingService {
       for (const entry of removedEntries) {
         this.gameService
           .cancelGame(entry.gameId)
-          .then(() => logger.info(`Cancelled queued game ${entry.gameId} after disconnect`))
+          .then(() => {
+            logger.info(`Cancelled queued game ${entry.gameId} after disconnect`);
+            this.notifyActiveGamesChange();
+          })
           .catch((err) =>
             logger.warn(`Failed to cancel queued game ${entry.gameId} after disconnect:`, err)
           );
@@ -245,6 +258,7 @@ export class MatchmakingService {
       logger.info(
         `Match completed: Player ${game2.player1_id} joined game ${matchedGame.id}, game ${game2.id} cancelled`
       );
+      this.notifyActiveGamesChange();
     } catch (error) {
       logger.error("Error during matchmaking:", error);
       this.requeueEntry({ ...game1Entry, timestamp: Date.now() });
@@ -256,17 +270,23 @@ export class MatchmakingService {
     if (game && game.status === "waiting") {
       this.requeueEntry({ ...entry, timestamp: Date.now() });
     } else {
-      await this.gameService.cancelGame(entry.gameId).catch((err) =>
-        logger.warn(`Failed to cancel stale game ${entry.gameId}:`, err)
-      );
+      try {
+        await this.gameService.cancelGame(entry.gameId);
+        this.notifyActiveGamesChange();
+      } catch (err) {
+        logger.warn(`Failed to cancel stale game ${entry.gameId}:`, err);
+      }
     }
   }
 
   private async handleDisconnectedPlayer(entry: QueueEntry, game: any | null): Promise<void> {
     if (game) {
-      await this.gameService.cancelGame(entry.gameId).catch((err) =>
-        logger.warn(`Failed to cancel game ${entry.gameId} after disconnect:`, err)
-      );
+      try {
+        await this.gameService.cancelGame(entry.gameId);
+        this.notifyActiveGamesChange();
+      } catch (err) {
+        logger.warn(`Failed to cancel game ${entry.gameId} after disconnect:`, err);
+      }
     }
   }
 
@@ -330,7 +350,10 @@ export class MatchmakingService {
       for (const entry of expiredEntries) {
         this.gameService
           .cancelGame(entry.gameId)
-          .then(() => logger.info(`Cancelled stale queued game ${entry.gameId}`))
+          .then(() => {
+            logger.info(`Cancelled stale queued game ${entry.gameId}`);
+            this.notifyActiveGamesChange();
+          })
           .catch((err) =>
             logger.warn(`Failed to cancel stale queued game ${entry.gameId}:`, err)
           );

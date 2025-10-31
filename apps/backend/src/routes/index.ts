@@ -1,12 +1,14 @@
 import { Router, type Router as ExpressRouter } from "express";
 import { db, users, games, leaderboard } from "../db";
-import { eq, desc, or, inArray } from "drizzle-orm";
+import { desc, eq, inArray } from "drizzle-orm";
 import { SignatureService } from "../services/SignatureService";
+import { GameService } from "../services/GameService";
 import { AppError } from "../middleware/errorHandler";
 
 export const apiRouter: ExpressRouter = Router();
 
 const signatureService = new SignatureService();
+const gameService = new GameService();
 
 // Helper function to convert bigints to strings for JSON serialization
 function serializeBigInts(obj: any): any {
@@ -214,25 +216,8 @@ apiRouter.get("/leaderboard", async (req, res, next) => {
  */
 apiRouter.get("/games/active", async (req, res, next) => {
   try {
-    // Get all games that are waiting, matched, or playing
-    // Exclude free play games from active games list
-    const activeGames = await db
-      .select()
-      .from(games)
-      .where(
-        or(
-          eq(games.status, "waiting"),
-          eq(games.status, "matched"),
-          eq(games.status, "playing")
-        )
-      )
-      .orderBy(desc(games.created_at))
-      .limit(50); // Limit to 50 most recent active games
-
-    // Filter out free play games
-    const competitiveGames = activeGames.filter(game => game.game_mode !== "free_play");
-
-    res.json({ success: true, data: { games: serializeBigInts(competitiveGames) } });
+    const activeGames = await gameService.getActiveCompetitiveGames();
+    res.json({ success: true, data: { games: serializeBigInts(activeGames) } });
   } catch (error: any) {
     console.error("Error fetching active games:", error);
     next(error);

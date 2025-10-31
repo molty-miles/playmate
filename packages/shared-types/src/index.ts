@@ -200,6 +200,7 @@ export interface ServerToClientEvents {
   move_made: (move: MoveData) => void;
   invalid_move: (reason: string) => void;
   game_ended: (game: Game) => void;
+  active_games_snapshot: (payload: { games: Game[] }) => void;
   player_disconnected: (playerId: string) => void;
   player_reconnected: (playerId: string) => void;
   session: (session: SessionPayload) => void;

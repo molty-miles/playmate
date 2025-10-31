@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useAccount } from "wagmi";
 import { Game, GameStatus } from "@onchain-checkers/shared-types";
 import { useExistingSocket } from "../lib/useSocket";
@@ -23,47 +23,80 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
   });
   const [isLoading, setIsLoading] = useState(true);
 
-  useEffect(() => {
-    const fetchGames = async () => {
-      if (!address) return;
+  const updateGames = useCallback((gamesList: Game[]) => {
+    setGames(gamesList);
+    const active = gamesList.filter((g) => g.status === GameStatus.PLAYING).length;
+    const waiting = gamesList.filter((g) => g.status === GameStatus.WAITING).length;
+    const totalStaked = gamesList.reduce(
+      (sum, gameItem) => sum + Number(gameItem.stake),
+      0
+    );
 
+    setStats({
+      activeGames: active,
+      waiting,
+      totalStaked,
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!address) {
+      updateGames([]);
+      setIsLoading(false);
+      return;
+    }
+
+    let cancelled = false;
+
+    const fetchGames = async () => {
       try {
         setIsLoading(true);
         const response = await fetch(
           `${process.env.NEXT_PUBLIC_API_URL}/api/games/active`
         );
 
-        if (response.ok) {
-          const data = await response.json();
-          const payload = data?.data ?? data;
-          const gamesList: Game[] = payload?.games ?? [];
-          setGames(gamesList);
+        if (!response.ok) {
+          return;
+        }
 
-          // Calculate stats
-          const active = gamesList.filter((g: Game) => g.status === GameStatus.PLAYING).length;
-          const waiting = gamesList.filter((g: Game) => g.status === GameStatus.WAITING).length;
-          const totalStaked = gamesList.reduce((sum: number, g: Game) => sum + Number(g.stake), 0);
-
-          setStats({
-            activeGames: active,
-            waiting,
-            totalStaked,
-          });
+        const data = await response.json();
+        const payload = data?.data ?? data;
+        const gamesList: Game[] = payload?.games ?? [];
+        if (!cancelled) {
+          updateGames(gamesList);
         }
       } catch (error) {
         console.error("Error fetching active games:", error);
       } finally {
-        setIsLoading(false);
+        if (!cancelled) {
+          setIsLoading(false);
+        }
       }
     };
 
     fetchGames();
 
-    // Poll for updates every 5 seconds
-    const interval = setInterval(fetchGames, 5000);
+    return () => {
+      cancelled = true;
+    };
+  }, [address, updateGames]);
 
-    return () => clearInterval(interval);
-  }, [address]);
+  useEffect(() => {
+    if (!socket) {
+      return;
+    }
+
+    const handleSnapshot = (payload: { games: Game[] }) => {
+      updateGames(payload?.games ?? []);
+      setIsLoading(false);
+    };
+
+    socket.on("active_games_snapshot", handleSnapshot);
+
+    return () => {
+      socket.off("active_games_snapshot", handleSnapshot);
+    };
+  }, [socket, updateGames]);
 
   const getTimeSince = (timestamp: string | Date) => {
     const now = Date.now();
@@ -341,8 +374,12 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
                 Available Games
               </h2>
               <div className="flex items-center gap-2 text-xs sm:text-sm" style={{ color: 'var(--text-secondary)' }}>
-                <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse"></div>
-                Live updates
+                <div
+                  className={`w-2 h-2 rounded-full ${
+                    isConnected ? "bg-green-400 animate-pulse" : "bg-yellow-400"
+                  }`}
+                ></div>
+                {isConnected ? "Live updates" : "Syncing..."}
               </div>
             </div>
             <div className="space-y-3">
