@@ -245,8 +245,8 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 px-3 sm:px-4 md:px-6 lg:px-8">
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 sm:gap-4">
-        <Card className="p-4 sm:p-5">
+      <div className="no-scrollbar flex gap-4 overflow-x-auto pb-2 lg:grid lg:grid-cols-3 lg:gap-4 lg:overflow-visible">
+        <Card className={cn("p-4 sm:p-5 flex-shrink-0 min-w-[220px] lg:min-w-0")}>
           <div className="flex items-center justify-between">
             <div className="space-y-1">
               <p className="text-xs font-medium uppercase tracking-wide text-[color:var(--text-muted)] sm:text-sm">Active Games</p>
@@ -267,7 +267,7 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
           </div>
         </Card>
 
-        <Card className="p-4 sm:p-5">
+        <Card className={cn("p-4 sm:p-5 flex-shrink-0 min-w-[220px] lg:min-w-0")}>
           <div className="flex items-center justify-between">
             <div className="space-y-1">
               <p className="text-xs font-medium uppercase tracking-wide text-[color:var(--text-muted)] sm:text-sm">Waiting</p>
@@ -287,7 +287,7 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
           </div>
         </Card>
 
-        <Card className="p-4 sm:p-5">
+        <Card className={cn("p-4 sm:p-5 flex-shrink-0 min-w-[220px] lg:min-w-0")}>
           <div className="flex items-center justify-between">
             <div className="space-y-1">
               <p className="text-xs font-medium uppercase tracking-wide text-[color:var(--text-muted)] sm:text-sm">Total Staked</p>
