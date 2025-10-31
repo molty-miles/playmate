@@ -1,63 +1,82 @@
 "use client";
 
-import { createContext, useContext, useState, useEffect, ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 
-export type Theme = "retro" | "aqua";
+import { applyThemeTokens, type ThemeName } from "./design-tokens";
+
+export type Theme = ThemeName;
 
 interface ThemeContextType {
   theme: Theme;
   toggleTheme: () => void;
   setTheme: (theme: Theme) => void;
+  availableThemes: ThemeName[];
 }
+
+const STORAGE_KEY = "checkers-theme";
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 const normalizeTheme = (value: string | null): Theme | null => {
-  if (!value) return null;
-  if (value === "retro" || value === "aqua") {
+  if (value === "light" || value === "dark") {
     return value;
   }
-
-  if (value === "maple") {
-    return "retro";
-  }
-
-  if (value === "purple") {
-    return "aqua";
-  }
-
   return null;
 };
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>("retro");
+  const [theme, setThemeState] = useState<Theme>("light");
 
   useEffect(() => {
-    const savedTheme = normalizeTheme(localStorage.getItem("checkers-theme"));
-    if (savedTheme) {
-      setThemeState(savedTheme);
-      localStorage.setItem("checkers-theme", savedTheme);
-    }
+    if (typeof window === "undefined") return;
+
+    const stored = normalizeTheme(localStorage.getItem(STORAGE_KEY));
+    const prefersDark = window.matchMedia?.("(prefers-color-scheme: dark)")?.matches ?? false;
+    const initialTheme: Theme = stored ?? (prefersDark ? "dark" : "light");
+
+    setThemeState(initialTheme);
+    applyThemeTokens(initialTheme);
+    localStorage.setItem(STORAGE_KEY, initialTheme);
   }, []);
 
   useEffect(() => {
-    document.documentElement.setAttribute("data-theme", theme);
-    localStorage.setItem("checkers-theme", theme);
+    if (typeof window === "undefined") return;
+
+    applyThemeTokens(theme);
+    localStorage.setItem(STORAGE_KEY, theme);
   }, [theme]);
 
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+
+    const media = window.matchMedia?.("(prefers-color-scheme: dark)");
+    if (!media) return;
+
+    const listener = (event: MediaQueryListEvent) => {
+      const stored = normalizeTheme(localStorage.getItem(STORAGE_KEY));
+      if (!stored) {
+        setThemeState(event.matches ? "dark" : "light");
+      }
+    };
+
+    media.addEventListener("change", listener);
+    return () => media.removeEventListener("change", listener);
+  }, []);
+
   const toggleTheme = () => {
-    setThemeState((prev) => (prev === "retro" ? "aqua" : "retro"));
+    setThemeState((prev) => (prev === "light" ? "dark" : "light"));
   };
 
-  const setTheme = (newTheme: Theme) => {
-    setThemeState(newTheme);
+  const setTheme = (nextTheme: Theme) => {
+    setThemeState(nextTheme);
   };
 
-  return (
-    <ThemeContext.Provider value={{ theme, toggleTheme, setTheme }}>
-      {children}
-    </ThemeContext.Provider>
+  const value = useMemo<ThemeContextType>(
+    () => ({ theme, toggleTheme, setTheme, availableThemes: ["light", "dark"] }),
+    [theme]
   );
+
+  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
 }
 
 export function useTheme() {

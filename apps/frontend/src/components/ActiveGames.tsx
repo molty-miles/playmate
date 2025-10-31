@@ -6,6 +6,9 @@ import { Game, GameStatus } from "@onchain-checkers/shared-types";
 import { useExistingSocket } from "../lib/useSocket";
 import { CarouselSection } from "./CarouselSection";
 import { useIsMobile } from "../hooks/useMediaQuery";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { cn } from "@/lib/utils";
 
 interface ActiveGamesProps {
   onGameJoined: (gameId: string) => void;
@@ -125,8 +128,8 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
     return (
       <div className="min-h-[400px] flex items-center justify-center">
         <div className="text-center">
-          <div className="w-12 h-12 border-4 border-white/20 border-t-white rounded-full animate-spin mx-auto mb-4"></div>
-          <p className="font-medium" style={{ color: 'var(--text-primary)' }}>
+          <div className="w-12 h-12 border-4 border-[color:var(--divider)] border-t-[color:var(--text-accent)] rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="font-medium text-[color:var(--text-primary)]">
             Loading active games...
           </p>
         </div>
@@ -142,6 +145,9 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
     const isWaiting = game.status === GameStatus.WAITING;
     const isInProgress = game.status === GameStatus.PLAYING;
     const canJoin = isWaiting && !game.player2_id;
+    const statusStyles = isInProgress
+      ? "bg-[color:var(--success)]/15 text-[color:var(--success)] border border-[color:var(--success)]/30"
+      : "bg-[color:var(--warning)]/18 text-[color:var(--warning)] border border-[color:var(--warning)]/30";
 
     const player1Short = game.player1_id
       ? `${game.player1_id.slice(0, 6)}...${game.player1_id.slice(-4)}`
@@ -151,258 +157,222 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
       : "Waiting for opponent...";
 
     return (
-      <div
-        key={game.id}
-        className="card p-3 sm:p-4 md:p-5 transition-all"
-      >
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 md:gap-0">
-          {/* Left side - Players */}
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:gap-4 md:gap-6 flex-1 w-full md:w-auto">
-            {/* Status Badge */}
-            <div className={`px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-lg text-xs font-semibold flex-shrink-0 ${
-              isInProgress
-                ? 'bg-green-500/20 text-green-300 border border-green-500/30'
-                : 'bg-yellow-500/20 text-yellow-300 border border-yellow-500/30'
-            }`}>
-              {isInProgress ? 'In Progress' : 'Waiting'}
+      <Card key={game.id} className="p-4 sm:p-5 transition-all">
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center md:gap-6">
+            <div className={cn("flex-shrink-0 rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wide", statusStyles)}>
+              {isInProgress ? "In Progress" : "Waiting"}
             </div>
 
-            {/* Players */}
-            <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
-              <div className="flex items-center gap-1.5 sm:gap-2">
-                <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-red-500/20 flex items-center justify-center flex-shrink-0">
-                  <div className="w-3 h-3 sm:w-4 sm:h-4 rounded-full bg-red-500"></div>
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-rose-200/70 to-rose-500/60 shadow-soft">
+                  <div className="h-3 w-3 rounded-full bg-rose-500 shadow-glow" />
                 </div>
-                <span className="font-medium text-xs sm:text-sm truncate max-w-[100px] sm:max-w-none" style={{ color: 'var(--text-primary)' }}>
+                <span className="max-w-[120px] truncate text-sm font-medium text-[color:var(--text-primary)] sm:max-w-none">
                   {player1Short}
                 </span>
               </div>
 
-              <span className="text-xs sm:text-sm" style={{ color: 'var(--text-muted)' }}>vs</span>
+              <span className="text-xs font-semibold uppercase tracking-wide text-[color:var(--text-muted)]">vs</span>
 
-              <div className="flex items-center gap-1.5 sm:gap-2">
-                <div className="w-6 h-6 sm:w-8 sm:h-8 rounded-full bg-blue-500/20 flex items-center justify-center flex-shrink-0">
-                  <div className="w-3 h-3 sm:w-4 sm:h-4 rounded-full bg-blue-500"></div>
+              <div className="flex items-center gap-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-indigo-200/70 to-sky-400/60 shadow-soft">
+                  <div className="h-3 w-3 rounded-full bg-indigo-500 shadow-glow" />
                 </div>
-                <span className={`font-medium text-xs sm:text-sm truncate max-w-[100px] sm:max-w-none ${canJoin ? 'italic' : ''}`}
-                  style={{ color: canJoin ? 'var(--text-muted)' : 'var(--text-primary)' }}>
+                <span
+                  className={cn(
+                    "max-w-[120px] truncate text-sm font-medium sm:max-w-none",
+                    canJoin ? "italic text-[color:var(--text-muted)]" : "text-[color:var(--text-primary)]"
+                  )}
+                >
                   {player2Short}
                 </span>
               </div>
             </div>
 
-            {/* Current Turn Indicator */}
             {isInProgress && (
-              <div className="flex items-center gap-2 px-3 py-1 rounded-lg"
-                style={{ background: 'var(--card-bg)' }}>
-                <div className={`w-2 h-2 rounded-full ${
-                  game.current_turn === 'red' ? 'bg-red-500' : 'bg-blue-500'
-                }`}></div>
-                <span className="text-xs font-medium" style={{ color: 'var(--text-secondary)' }}>
-                  {game.current_turn === 'red' ? 'Red' : 'Black'}'s turn
-                </span>
+              <div className="flex items-center gap-2 rounded-full border border-[color:var(--card-border)] bg-[color:var(--surface-muted)]/70 px-3 py-1 text-xs font-medium text-[color:var(--text-secondary)]">
+                <span
+                  className={cn(
+                    "h-2 w-2 rounded-full",
+                    game.current_turn === "red" ? "bg-rose-500" : "bg-indigo-500"
+                  )}
+                />
+                {game.current_turn === "red" ? "Red" : "Black"}'s turn
               </div>
             )}
           </div>
 
-          {/* Right side - Stake and Actions */}
-          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-3 sm:gap-4 w-full md:w-auto">
-            {/* Stake Amount */}
+          <div className="flex w-full flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-4 md:w-auto">
             <div className="text-left sm:text-right">
-              <p className="text-lg sm:text-xl font-bold" style={{ color: 'var(--text-primary)' }}>
+              <p className="text-lg font-semibold text-[color:var(--text-primary)] sm:text-xl">
                 ${(Number(game.stake) / 1_000_000).toFixed(2)}
               </p>
-              <p className="text-xs capitalize" style={{ color: 'var(--text-muted)' }}>
+              <p className="text-xs uppercase tracking-wide text-[color:var(--text-muted)]">
                 {game.rule_type}
               </p>
             </div>
 
-            {/* Action Button */}
             {canJoin ? (
-              <button
+              <Button
+                variant="primary"
+                size="sm"
+                className="w-full px-5 sm:w-auto"
                 onClick={() => handleJoinGame(game.id)}
-                className="btn-primary px-4 sm:px-6 py-2 sm:py-3 text-sm sm:text-base w-full sm:w-auto"
               >
                 Join Game
-              </button>
+              </Button>
             ) : isInProgress ? (
-              <button
+              <Button
+                variant="secondary"
+                size="sm"
+                className="w-full px-5 sm:w-auto"
                 onClick={() => handleWatchGame(game.id)}
-                className="btn-secondary px-4 sm:px-6 py-2 sm:py-3 text-sm sm:text-base w-full sm:w-auto"
               >
                 Watch
-              </button>
+              </Button>
             ) : null}
 
-            {/* Time */}
-            <span className="text-xs sm:w-20 sm:text-right" style={{ color: 'var(--text-muted)' }}>
+            <span className="text-xs text-[color:var(--text-muted)] sm:w-20 sm:text-right">
               {getTimeSince(game.created_at)}
             </span>
           </div>
         </div>
-      </div>
+      </Card>
     );
   };
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-3 sm:px-4 md:px-6 lg:px-8 space-y-4 sm:space-y-6">
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 sm:gap-4">
-        <div className="glass rounded-xl sm:rounded-2xl p-4 sm:p-5 md:p-6 hover:scale-105 transition-transform">
+    <div className="mx-auto w-full max-w-7xl space-y-6 px-3 sm:px-4 md:px-6 lg:px-8">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 sm:gap-4">
+        <Card className="p-4 sm:p-5">
           <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs sm:text-sm font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>
-                Active Games
-              </p>
-              <p className="text-2xl sm:text-3xl font-bold" style={{ color: 'var(--text-primary)' }}>
+            <div className="space-y-1">
+              <p className="text-xs font-medium uppercase tracking-wide text-[color:var(--text-muted)] sm:text-sm">Active Games</p>
+              <p className="text-2xl font-semibold text-[color:var(--text-primary)] sm:text-3xl">
                 {stats.activeGames}
               </p>
             </div>
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl flex items-center justify-center flex-shrink-0"
-              style={{ background: 'var(--success)' }}>
-              <svg className="w-5 h-5 sm:w-6 sm:h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[color:var(--success)]/18 text-[color:var(--success)] shadow-soft sm:h-12 sm:w-12">
+              <svg className="h-5 w-5 sm:h-6 sm:w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
             </div>
           </div>
-          <div className="mt-2 flex items-center gap-2">
-            <div className="w-2 h-2 rounded-full bg-green-400 animate-pulse"></div>
-            <span className="text-xs" style={{ color: 'var(--text-muted)' }}>In Progress</span>
+          <div className="mt-3 flex items-center gap-2 text-xs text-[color:var(--text-muted)]">
+            <span className="h-2 w-2 animate-pulse rounded-full bg-[color:var(--success)]" />
+            In progress
           </div>
-        </div>
+        </Card>
 
-        <div className="glass rounded-xl sm:rounded-2xl p-4 sm:p-5 md:p-6 hover:scale-105 transition-transform">
+        <Card className="p-4 sm:p-5">
           <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs sm:text-sm font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>
-                Waiting
-              </p>
-              <p className="text-2xl sm:text-3xl font-bold" style={{ color: 'var(--text-primary)' }}>
+            <div className="space-y-1">
+              <p className="text-xs font-medium uppercase tracking-wide text-[color:var(--text-muted)] sm:text-sm">Waiting</p>
+              <p className="text-2xl font-semibold text-[color:var(--text-primary)] sm:text-3xl">
                 {stats.waiting}
               </p>
             </div>
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl flex items-center justify-center flex-shrink-0"
-              style={{ background: 'var(--warning)' }}>
-              <svg className="w-5 h-5 sm:w-6 sm:h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[color:var(--warning)]/18 text-[color:var(--warning)] shadow-soft sm:h-12 sm:w-12">
+              <svg className="h-5 w-5 sm:h-6 sm:w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
             </div>
           </div>
-          <div className="mt-2 flex items-center gap-2">
-            <div className="w-2 h-2 rounded-full bg-yellow-400"></div>
-            <span className="text-xs" style={{ color: 'var(--text-muted)' }}>Looking for opponent</span>
+          <div className="mt-3 flex items-center gap-2 text-xs text-[color:var(--text-muted)]">
+            <span className="h-2 w-2 rounded-full bg-[color:var(--warning)]" />
+            Looking for opponent
           </div>
-        </div>
+        </Card>
 
-        <div className="glass rounded-xl sm:rounded-2xl p-4 sm:p-5 md:p-6 hover:scale-105 transition-transform">
+        <Card className="p-4 sm:p-5">
           <div className="flex items-center justify-between">
-            <div>
-              <p className="text-xs sm:text-sm font-medium mb-1" style={{ color: 'var(--text-secondary)' }}>
-                Total Staked
-              </p>
-              <p className="text-2xl sm:text-3xl font-bold" style={{ color: 'var(--text-primary)' }}>
+            <div className="space-y-1">
+              <p className="text-xs font-medium uppercase tracking-wide text-[color:var(--text-muted)] sm:text-sm">Total Staked</p>
+              <p className="text-2xl font-semibold text-[color:var(--text-primary)] sm:text-3xl">
                 ${(stats.totalStaked / 1_000_000).toFixed(0)}
               </p>
             </div>
-            <div className="w-10 h-10 sm:w-12 sm:h-12 rounded-lg sm:rounded-xl flex items-center justify-center flex-shrink-0"
-              style={{ background: 'var(--btn-primary-bg)' }}>
-              <svg className="w-5 h-5 sm:w-6 sm:h-6 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--btn-primary-bg)] text-[color:var(--surface-contrast)] shadow-soft sm:h-12 sm:w-12">
+              <svg className="h-5 w-5 sm:h-6 sm:w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
               </svg>
             </div>
           </div>
-          <div className="mt-2">
-            <span className="text-xs" style={{ color: 'var(--text-muted)' }}>USDC</span>
+          <div className="mt-3 text-xs uppercase tracking-wide text-[color:var(--text-muted)]">
+            USDC
           </div>
-        </div>
+        </Card>
       </div>
 
-      {/* Available Games List */}
       {games.length > 0 ? (
         isMobile ? (
           <CarouselSection
             sections={[
-              // In Progress Games
-              <div key="in-progress" className="space-y-3 h-full overflow-y-auto">
+              <div key="in-progress" className="space-y-3">
                 {inProgressGames.length > 0 ? (
                   inProgressGames.map((game) => renderGameCard(game))
                 ) : (
-                  <div className="text-center py-12">
-                    <div className="w-12 h-12 rounded-xl bg-white/5 flex items-center justify-center mx-auto mb-3">
-                      <svg className="w-6 h-6" style={{ color: 'var(--text-muted)' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <Card className="p-8 text-center">
+                    <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-[color:var(--btn-secondary-bg)] text-[color:var(--text-accent)]">
+                      <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                       </svg>
                     </div>
-                    <p className="font-medium mb-1" style={{ color: 'var(--text-primary)' }}>
-                      No games in progress
-                    </p>
-                    <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-                      Games will appear here once they start
-                    </p>
-                  </div>
+                    <p className="font-medium text-[color:var(--text-primary)]">No games in progress</p>
+                    <p className="text-sm text-[color:var(--text-muted)]">Games will appear here once they start</p>
+                  </Card>
                 )}
               </div>,
-
-              // Waiting Games
-              <div key="waiting" className="space-y-3 h-full overflow-y-auto">
+              <div key="waiting" className="space-y-3">
                 {waitingGames.length > 0 ? (
                   waitingGames.map((game) => renderGameCard(game))
                 ) : (
-                  <div className="text-center py-12">
-                    <div className="w-12 h-12 rounded-xl bg-white/5 flex items-center justify-center mx-auto mb-3">
-                      <svg className="w-6 h-6" style={{ color: 'var(--text-muted)' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <Card className="p-8 text-center">
+                    <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-[color:var(--btn-secondary-bg)] text-[color:var(--text-accent)]">
+                      <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                         <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
                       </svg>
                     </div>
-                    <p className="font-medium mb-1" style={{ color: 'var(--text-primary)' }}>
-                      No waiting games
-                    </p>
-                    <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-                      Create a game to get started
-                    </p>
-                  </div>
+                    <p className="font-medium text-[color:var(--text-primary)]">No waiting games</p>
+                    <p className="text-sm text-[color:var(--text-muted)]">Create a game to get started</p>
+                  </Card>
                 )}
               </div>,
             ]}
             sectionLabels={["In Progress", "Waiting"]}
           />
         ) : (
-          <div className="glass rounded-xl sm:rounded-2xl p-4 sm:p-5 md:p-6">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between mb-4 sm:mb-6 gap-2">
-              <h2 className="text-xl sm:text-2xl font-display font-bold" style={{ color: 'var(--text-primary)' }}>
-                Available Games
-              </h2>
-              <div className="flex items-center gap-2 text-xs sm:text-sm" style={{ color: 'var(--text-secondary)' }}>
-                <div
-                  className={`w-2 h-2 rounded-full ${
-                    isConnected ? "bg-green-400 animate-pulse" : "bg-yellow-400"
-                  }`}
-                ></div>
+          <Card className="p-4 sm:p-6">
+            <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <h2 className="text-xl font-semibold text-[color:var(--text-primary)] sm:text-2xl">Available Games</h2>
+              <div className="flex items-center gap-2 text-xs text-[color:var(--text-muted)] sm:text-sm">
+                <span
+                  className={cn(
+                    "h-2 w-2 rounded-full",
+                    isConnected ? "bg-[color:var(--success)] animate-pulse" : "bg-[color:var(--warning)]"
+                  )}
+                />
                 {isConnected ? "Live updates" : "Syncing..."}
               </div>
             </div>
             <div className="space-y-3">
               {games.map((game) => renderGameCard(game))}
             </div>
-          </div>
+          </Card>
         )
       ) : (
-        <div className="glass rounded-xl sm:rounded-2xl p-4 sm:p-5 md:p-6">
-          <div className="text-center py-16">
-            <div className="w-16 h-16 rounded-2xl bg-white/5 flex items-center justify-center mx-auto mb-4">
-              <svg className="w-8 h-8" style={{ color: 'var(--text-muted)' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-              </svg>
-            </div>
-            <p className="font-medium text-lg mb-2" style={{ color: 'var(--text-primary)' }}>
-              No active games
-            </p>
-            <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-              Create a new game to get started!
-            </p>
+        <Card className="p-8 text-center sm:p-10">
+          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[color:var(--btn-secondary-bg)] text-[color:var(--text-accent)]">
+            <svg className="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+            </svg>
           </div>
-        </div>
+          <p className="mb-1 text-lg font-semibold text-[color:var(--text-primary)]">No active games</p>
+          <p className="text-sm text-[color:var(--text-muted)]">Create a new game to get started!</p>
+        </Card>
       )}
     </div>
   );

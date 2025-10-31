@@ -41,13 +41,7 @@ export function ConnectWallet() {
       </Button>
 
       {error && (
-        <div
-          className="flex items-center justify-center gap-2 rounded-xl border px-4 py-2 text-sm text-white"
-          style={{
-            borderColor: "var(--error)",
-            background: "rgba(244, 67, 54, 0.2)",
-          }}
-        >
+        <div className="flex items-center justify-center gap-2 rounded-xl border border-[color:var(--error)]/50 bg-[color:var(--error)]/12 px-4 py-2 text-sm text-[color:var(--error)]">
           <AlertCircle className="h-4 w-4" />
           <span>{error}</span>
         </div>

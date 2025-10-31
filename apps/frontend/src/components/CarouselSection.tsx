@@ -44,12 +44,12 @@ export function CarouselSection({
           <Button
             key={index}
             type="button"
-            variant={index === selectedIndex ? "glass" : "ghost"}
+            variant="ghost"
             className={cn(
               "flex-1 py-2.5 text-sm font-semibold transition-all sm:text-base",
               index === selectedIndex
-                ? "bg-white/20 text-white shadow-lg"
-                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+                ? "bg-[var(--tab-active-bg)] text-[color:var(--text-primary)] shadow-soft"
+                : "text-[color:var(--text-muted)] hover:text-[color:var(--text-primary)]"
             )}
             aria-label={`Go to ${label}`}
             aria-current={index === selectedIndex ? "true" : "false"}
@@ -86,9 +86,12 @@ export function CarouselSection({
           <button
             key={index}
             onClick={() => scrollTo(index)}
-            className={`h-2 rounded-full transition-all ${
-              index === selectedIndex ? "w-8 bg-white" : "w-2 bg-white/30"
-            }`}
+            className={cn(
+              "h-2 rounded-full transition-all",
+              index === selectedIndex
+                ? "w-8 bg-[color:var(--text-accent)]"
+                : "w-2 bg-[color:var(--text-muted)]/40"
+            )}
             aria-label={`Go to ${sectionLabels[index]}`}
             aria-selected={index === selectedIndex}
             role="tab"
