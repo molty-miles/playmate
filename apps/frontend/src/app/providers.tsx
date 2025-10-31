@@ -6,6 +6,7 @@ import { config } from "@/lib/wagmi";
 import { useState, useEffect, useMemo } from "react";
 import { ThemeProvider } from "@/lib/ThemeContext";
 import { useSocket } from "@/lib/useSocket";
+import { BackgroundMusic } from "@/components/BackgroundMusic";
 
 function SocketInitializer({ children }: { children: React.ReactNode }) {
   const { address, isConnected } = useAccount();
@@ -39,7 +40,13 @@ function SocketInitializer({ children }: { children: React.ReactNode }) {
     return <>{children}</>;
   }
 
-  return <>{children}</>;
+  return (
+    <>
+      {children}
+      {/* Background music plays after login (when connected) */}
+      {isConnected && <BackgroundMusic />}
+    </>
+  );
 }
 
 export function Providers({ children }: { children: React.ReactNode }) {
