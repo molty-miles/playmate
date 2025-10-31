@@ -1,5 +1,6 @@
 import type { Config } from "tailwindcss";
 import animate from "tailwindcss-animate";
+import daisyui from "daisyui";
 
 const config: Config = {
   darkMode: ["class"],
@@ -79,7 +80,11 @@ const config: Config = {
       },
     },
   },
-  plugins: [animate],
+  daisyui: {
+    themes: ["retro", "aqua"],
+    darkTheme: "retro",
+  },
+  plugins: [animate, daisyui],
 };
 
 export default config;
