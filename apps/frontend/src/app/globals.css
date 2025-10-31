@@ -5,26 +5,64 @@
 @tailwind utilities;
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --background: 0 0% 100%;
+  --foreground: 240 10% 3.9%;
+  --card: 0 0% 100%;
+  --card-foreground: 240 10% 3.9%;
+  --popover: 0 0% 100%;
+  --popover-foreground: 240 10% 3.9%;
+  --primary: 271 81% 56%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 240 4.8% 95.9%;
+  --secondary-foreground: 240 5.9% 10%;
+  --muted: 240 4.8% 95.9%;
+  --muted-foreground: 240 3.8% 46.1%;
+  --accent: 240 4.8% 95.9%;
+  --accent-foreground: 240 5.9% 10%;
+  --destructive: 0 84.2% 60.2%;
+  --destructive-foreground: 0 0% 98%;
+  --border: 240 5.9% 90%;
+  --input: 240 5.9% 90%;
+  --ring: 271 81% 56%;
   --radius: 0.75rem;
 }
 
-/* Retro Theme - Rich brown gradient background */
+/* Retro Theme - Rich brown gradient background with improved contrast */
 [data-theme="retro"] {
-  /* Background - Beautiful brown gradient like in the image */
-  --bg-primary: linear-gradient(135deg, #5C4033 0%, #8B4513 25%, #A0522D 50%, #654321 100%);
-  --bg-overlay: rgba(92, 64, 51, 0.85);
+  /* shadcn/ui variables */
+  --background: 0 0% 100%;
+  --foreground: 0 0% 100%;
+  --card: 0 0% 100%;
+  --card-foreground: 0 0% 100%;
+  --popover: 25 40% 25%;
+  --popover-foreground: 0 0% 100%;
+  --primary: 30 70% 50%;
+  --primary-foreground: 0 0% 100%;
+  --secondary: 0 0% 100%;
+  --secondary-foreground: 25 40% 25%;
+  --muted: 0 0% 100%;
+  --muted-foreground: 0 0% 90%;
+  --accent: 30 100% 60%;
+  --accent-foreground: 25 40% 25%;
+  --destructive: 4 90% 58%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 0 0% 100%;
+  --input: 0 0% 100%;
+  --ring: 30 70% 50%;
 
-  /* Glass cards */
-  --glass-bg: rgba(255, 255, 255, 0.08);
-  --glass-border: rgba(255, 255, 255, 0.15);
-  --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.37);
+  /* Background - Beautiful brown gradient with better depth */
+  --bg-primary: linear-gradient(135deg, #3d2817 0%, #6b3410 25%, #8b4513 50%, #4a2511 100%);
+  --bg-overlay: rgba(61, 40, 23, 0.95);
 
-  /* Cards and surfaces */
-  --card-bg: rgba(255, 255, 255, 0.05);
-  --card-hover: rgba(255, 255, 255, 0.1);
-  --card-border: rgba(255, 255, 255, 0.1);
+  /* Glass cards - Increased opacity for better contrast */
+  --glass-bg: rgba(255, 255, 255, 0.15);
+  --glass-border: rgba(255, 255, 255, 0.25);
+  --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
+
+  /* Cards and surfaces - Better visibility */
+  --card-bg: rgba(255, 255, 255, 0.12);
+  --card-hover: rgba(255, 255, 255, 0.18);
+  --card-border: rgba(255, 255, 255, 0.2);
 
   /* Board colors */
   --board-light: #F5DEB3;
@@ -37,17 +75,17 @@
   --piece-black: radial-gradient(circle at 30% 30%, #5c6bc0, #283593);
   --piece-king: linear-gradient(135deg, #ffd700 0%, #ffed4e 100%);
 
-  /* Text colors */
+  /* Text colors - Much improved contrast */
   --text-primary: #FFFFFF;
-  --text-secondary: rgba(255, 255, 255, 0.7);
-  --text-muted: rgba(255, 255, 255, 0.5);
-  --text-accent: #FFB74D;
+  --text-secondary: rgba(255, 255, 255, 0.9);
+  --text-muted: rgba(255, 255, 255, 0.7);
+  --text-accent: #FFD700;
 
-  /* Buttons */
-  --btn-primary-bg: linear-gradient(135deg, #FF9800 0%, #F57C00 100%);
+  /* Buttons - More vibrant */
+  --btn-primary-bg: linear-gradient(135deg, #FF9800 0%, #E65100 100%);
   --btn-primary-hover: linear-gradient(135deg, #FFB74D 0%, #FF9800 100%);
-  --btn-secondary-bg: rgba(255, 255, 255, 0.1);
-  --btn-secondary-hover: rgba(255, 255, 255, 0.15);
+  --btn-secondary-bg: rgba(255, 255, 255, 0.15);
+  --btn-secondary-hover: rgba(255, 255, 255, 0.25);
 
   /* Status colors */
   --success: #4CAF50;
@@ -56,21 +94,42 @@
   --info: #2196F3;
 }
 
-/* Aqua Theme - Clean purple-to-teal gradient */
+/* Aqua Theme - Clean purple-to-teal gradient with improved contrast */
 [data-theme="aqua"] {
-  /* Background - Beautiful purple gradient */
-  --bg-primary: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
-  --bg-overlay: rgba(102, 126, 234, 0.85);
+  /* shadcn/ui variables */
+  --background: 0 0% 100%;
+  --foreground: 0 0% 100%;
+  --card: 0 0% 100%;
+  --card-foreground: 0 0% 100%;
+  --popover: 262 52% 47%;
+  --popover-foreground: 0 0% 100%;
+  --primary: 328 86% 70%;
+  --primary-foreground: 262 52% 47%;
+  --secondary: 0 0% 100%;
+  --secondary-foreground: 262 52% 47%;
+  --muted: 0 0% 100%;
+  --muted-foreground: 0 0% 95%;
+  --accent: 186 94% 60%;
+  --accent-foreground: 262 52% 47%;
+  --destructive: 4 90% 58%;
+  --destructive-foreground: 0 0% 100%;
+  --border: 0 0% 100%;
+  --input: 0 0% 100%;
+  --ring: 328 86% 70%;
 
-  /* Glass cards */
-  --glass-bg: rgba(255, 255, 255, 0.1);
-  --glass-border: rgba(255, 255, 255, 0.2);
-  --glass-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.37);
+  /* Background - Beautiful purple gradient with depth */
+  --bg-primary: linear-gradient(135deg, #5a67d8 0%, #6b46c1 50%, #d946c1 100%);
+  --bg-overlay: rgba(90, 103, 216, 0.95);
+
+  /* Glass cards - Better visibility */
+  --glass-bg: rgba(255, 255, 255, 0.18);
+  --glass-border: rgba(255, 255, 255, 0.3);
+  --glass-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.5);
 
   /* Cards and surfaces */
-  --card-bg: rgba(255, 255, 255, 0.08);
-  --card-hover: rgba(255, 255, 255, 0.12);
-  --card-border: rgba(255, 255, 255, 0.15);
+  --card-bg: rgba(255, 255, 255, 0.15);
+  --card-hover: rgba(255, 255, 255, 0.22);
+  --card-border: rgba(255, 255, 255, 0.25);
 
   /* Board colors */
   --board-light: #E1BEE7;
@@ -83,17 +142,17 @@
   --piece-black: radial-gradient(circle at 30% 30%, #5c6bc0, #283593);
   --piece-king: linear-gradient(135deg, #ffd700 0%, #ffed4e 100%);
 
-  /* Text colors */
+  /* Text colors - Much improved contrast */
   --text-primary: #FFFFFF;
-  --text-secondary: rgba(255, 255, 255, 0.8);
-  --text-muted: rgba(255, 255, 255, 0.6);
-  --text-accent: #F8BBD0;
+  --text-secondary: rgba(255, 255, 255, 0.95);
+  --text-muted: rgba(255, 255, 255, 0.75);
+  --text-accent: #FFD700;
 
   /* Buttons */
   --btn-primary-bg: linear-gradient(135deg, #EC4899 0%, #8B5CF6 100%);
   --btn-primary-hover: linear-gradient(135deg, #F472B6 0%, #A78BFA 100%);
-  --btn-secondary-bg: rgba(255, 255, 255, 0.15);
-  --btn-secondary-hover: rgba(255, 255, 255, 0.2);
+  --btn-secondary-bg: rgba(255, 255, 255, 0.2);
+  --btn-secondary-hover: rgba(255, 255, 255, 0.3);
 
   /* Status colors */
   --success: #4CAF50;
