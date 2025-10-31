@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import { useAccount } from "wagmi";
 import { Game, GameStatus } from "@onchain-checkers/shared-types";
 import { useExistingSocket } from "../lib/useSocket";
-import { SwipeableSection } from "./SwipeableSection";
+import { CarouselSection } from "./CarouselSection";
 import { useIsMobile } from "../hooks/useMediaQuery";
 
 interface UserStats {
@@ -186,7 +186,7 @@ export function Dashboard() {
 
       {/* Two Column Layout - Conditional Rendering */}
       {isMobile ? (
-        <SwipeableSection
+        <CarouselSection
           sections={[
             // Achievement Badges Section
             <div key="achievements" className="glass rounded-2xl p-6 h-full overflow-y-auto">

@@ -27,63 +27,63 @@
   --radius: 0.75rem;
 }
 
-/* Retro Theme - Rich brown gradient background with improved contrast */
+/* Retro Theme - Slate-300 based with warm contrasting accent */
 [data-theme="retro"] {
   /* shadcn/ui variables */
   --background: 0 0% 100%;
   --foreground: 0 0% 100%;
   --card: 0 0% 100%;
   --card-foreground: 0 0% 100%;
-  --popover: 25 40% 25%;
+  --popover: 212.7 26.8% 30%;
   --popover-foreground: 0 0% 100%;
-  --primary: 30 70% 50%;
+  --primary: 24 100% 50%;
   --primary-foreground: 0 0% 100%;
   --secondary: 0 0% 100%;
-  --secondary-foreground: 25 40% 25%;
+  --secondary-foreground: 212.7 26.8% 30%;
   --muted: 0 0% 100%;
   --muted-foreground: 0 0% 90%;
-  --accent: 30 100% 60%;
-  --accent-foreground: 25 40% 25%;
+  --accent: 24 100% 60%;
+  --accent-foreground: 212.7 26.8% 30%;
   --destructive: 4 90% 58%;
   --destructive-foreground: 0 0% 100%;
   --border: 0 0% 100%;
   --input: 0 0% 100%;
-  --ring: 30 70% 50%;
+  --ring: 24 100% 50%;
 
-  /* Background - Beautiful brown gradient with better depth */
-  --bg-primary: linear-gradient(135deg, #3d2817 0%, #6b3410 25%, #8b4513 50%, #4a2511 100%);
-  --bg-overlay: rgba(61, 40, 23, 0.95);
+  /* Background - Slate-based gradient with depth */
+  --bg-primary: linear-gradient(135deg, hsl(212.7, 26.8%, 40%) 0%, hsl(212.7, 26.8%, 50%) 50%, hsl(212.7, 26.8%, 60%) 100%);
+  --bg-overlay: hsla(212.7, 26.8%, 40%, 0.95);
 
-  /* Glass cards - Increased opacity for better contrast */
-  --glass-bg: rgba(255, 255, 255, 0.15);
-  --glass-border: rgba(255, 255, 255, 0.25);
+  /* Glass cards - Clean slate aesthetic */
+  --glass-bg: hsla(212.7, 26.8%, 83.9%, 0.15);
+  --glass-border: hsla(212.7, 26.8%, 83.9%, 0.25);
   --glass-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.5);
 
-  /* Cards and surfaces - Better visibility */
-  --card-bg: rgba(255, 255, 255, 0.12);
-  --card-hover: rgba(255, 255, 255, 0.18);
-  --card-border: rgba(255, 255, 255, 0.2);
+  /* Cards and surfaces */
+  --card-bg: hsla(212.7, 26.8%, 83.9%, 0.12);
+  --card-hover: hsla(212.7, 26.8%, 83.9%, 0.18);
+  --card-border: hsla(212.7, 26.8%, 83.9%, 0.2);
 
   /* Board colors */
-  --board-light: #F5DEB3;
-  --board-dark: #8B4513;
-  --board-selected: #FFD700;
+  --board-light: hsl(212.7, 26.8%, 83.9%);
+  --board-dark: hsl(212.7, 26.8%, 50%);
+  --board-selected: hsl(24, 100%, 50%);
   --board-valid: #90EE90;
 
   /* Piece colors */
   --piece-red: radial-gradient(circle at 30% 30%, #ff6b9d, #E91E63);
   --piece-black: radial-gradient(circle at 30% 30%, #5c6bc0, #283593);
-  --piece-king: linear-gradient(135deg, #ffd700 0%, #ffed4e 100%);
+  --piece-king: linear-gradient(135deg, hsl(24, 100%, 50%) 0%, hsl(24, 100%, 60%) 100%);
 
-  /* Text colors - Much improved contrast */
+  /* Text colors - High contrast */
   --text-primary: #FFFFFF;
   --text-secondary: rgba(255, 255, 255, 0.9);
   --text-muted: rgba(255, 255, 255, 0.7);
-  --text-accent: #FFD700;
+  --text-accent: hsl(24, 100%, 60%);
 
-  /* Buttons - More vibrant */
-  --btn-primary-bg: linear-gradient(135deg, #FF9800 0%, #E65100 100%);
-  --btn-primary-hover: linear-gradient(135deg, #FFB74D 0%, #FF9800 100%);
+  /* Buttons - Warm orange accent */
+  --btn-primary-bg: linear-gradient(135deg, hsl(24, 100%, 50%) 0%, hsl(24, 100%, 40%) 100%);
+  --btn-primary-hover: linear-gradient(135deg, hsl(24, 100%, 60%) 0%, hsl(24, 100%, 50%) 100%);
   --btn-secondary-bg: rgba(255, 255, 255, 0.15);
   --btn-secondary-hover: rgba(255, 255, 255, 0.25);
 
@@ -94,63 +94,63 @@
   --info: #2196F3;
 }
 
-/* Aqua Theme - Clean purple-to-teal gradient with improved contrast */
+/* Aqua Theme - Fuchsia-300 based with teal contrasting accent */
 [data-theme="aqua"] {
   /* shadcn/ui variables */
   --background: 0 0% 100%;
   --foreground: 0 0% 100%;
   --card: 0 0% 100%;
   --card-foreground: 0 0% 100%;
-  --popover: 262 52% 47%;
+  --popover: 291.1 93.1% 40%;
   --popover-foreground: 0 0% 100%;
-  --primary: 328 86% 70%;
-  --primary-foreground: 262 52% 47%;
+  --primary: 186 94% 60%;
+  --primary-foreground: 0 0% 100%;
   --secondary: 0 0% 100%;
-  --secondary-foreground: 262 52% 47%;
+  --secondary-foreground: 291.1 93.1% 40%;
   --muted: 0 0% 100%;
   --muted-foreground: 0 0% 95%;
-  --accent: 186 94% 60%;
-  --accent-foreground: 262 52% 47%;
+  --accent: 186 94% 70%;
+  --accent-foreground: 291.1 93.1% 40%;
   --destructive: 4 90% 58%;
   --destructive-foreground: 0 0% 100%;
   --border: 0 0% 100%;
   --input: 0 0% 100%;
-  --ring: 328 86% 70%;
+  --ring: 186 94% 60%;
 
-  /* Background - Beautiful purple gradient with depth */
-  --bg-primary: linear-gradient(135deg, #5a67d8 0%, #6b46c1 50%, #d946c1 100%);
-  --bg-overlay: rgba(90, 103, 216, 0.95);
+  /* Background - Fuchsia-based gradient with depth */
+  --bg-primary: linear-gradient(135deg, hsl(291.1, 93.1%, 50%) 0%, hsl(291.1, 93.1%, 60%) 50%, hsl(291.1, 93.1%, 70%) 100%);
+  --bg-overlay: hsla(291.1, 93.1%, 50%, 0.95);
 
-  /* Glass cards - Better visibility */
-  --glass-bg: rgba(255, 255, 255, 0.18);
-  --glass-border: rgba(255, 255, 255, 0.3);
+  /* Glass cards - Clean fuchsia aesthetic */
+  --glass-bg: hsla(291.1, 93.1%, 82.9%, 0.18);
+  --glass-border: hsla(291.1, 93.1%, 82.9%, 0.3);
   --glass-shadow: 0 8px 32px 0 rgba(31, 38, 135, 0.5);
 
   /* Cards and surfaces */
-  --card-bg: rgba(255, 255, 255, 0.15);
-  --card-hover: rgba(255, 255, 255, 0.22);
-  --card-border: rgba(255, 255, 255, 0.25);
+  --card-bg: hsla(291.1, 93.1%, 82.9%, 0.15);
+  --card-hover: hsla(291.1, 93.1%, 82.9%, 0.22);
+  --card-border: hsla(291.1, 93.1%, 82.9%, 0.25);
 
   /* Board colors */
-  --board-light: #E1BEE7;
-  --board-dark: #8E24AA;
-  --board-selected: #00BCD4;
+  --board-light: hsl(291.1, 93.1%, 82.9%);
+  --board-dark: hsl(291.1, 93.1%, 50%);
+  --board-selected: hsl(186, 94%, 60%);
   --board-valid: #4CAF50;
 
   /* Piece colors */
   --piece-red: radial-gradient(circle at 30% 30%, #ff6b9d, #E91E63);
   --piece-black: radial-gradient(circle at 30% 30%, #5c6bc0, #283593);
-  --piece-king: linear-gradient(135deg, #ffd700 0%, #ffed4e 100%);
+  --piece-king: linear-gradient(135deg, hsl(186, 94%, 60%) 0%, hsl(186, 94%, 70%) 100%);
 
-  /* Text colors - Much improved contrast */
+  /* Text colors - High contrast */
   --text-primary: #FFFFFF;
   --text-secondary: rgba(255, 255, 255, 0.95);
   --text-muted: rgba(255, 255, 255, 0.75);
-  --text-accent: #FFD700;
+  --text-accent: hsl(186, 94%, 70%);
 
-  /* Buttons */
-  --btn-primary-bg: linear-gradient(135deg, #EC4899 0%, #8B5CF6 100%);
-  --btn-primary-hover: linear-gradient(135deg, #F472B6 0%, #A78BFA 100%);
+  /* Buttons - Teal accent */
+  --btn-primary-bg: linear-gradient(135deg, hsl(186, 94%, 60%) 0%, hsl(186, 94%, 50%) 100%);
+  --btn-primary-hover: linear-gradient(135deg, hsl(186, 94%, 70%) 0%, hsl(186, 94%, 60%) 100%);
   --btn-secondary-bg: rgba(255, 255, 255, 0.2);
   --btn-secondary-hover: rgba(255, 255, 255, 0.3);
 

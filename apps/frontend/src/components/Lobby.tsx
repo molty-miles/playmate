@@ -5,7 +5,7 @@ import { MatchmakingType, RuleType } from "@onchain-checkers/shared-types";
 
 import { useExistingSocket } from "@/lib/useSocket";
 import { InviteCodeDisplay } from "./InviteCodeDisplay";
-import { SwipeableSection } from "./SwipeableSection";
+import { CarouselSection } from "./CarouselSection";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
@@ -174,9 +174,9 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
         <InviteCodeDisplay inviteCode={createdGame.invite_code} />
       )}
 
-      {/* Mobile: Swipeable sections */}
+      {/* Mobile: Carousel sections */}
       <div className="lg:hidden h-[calc(100vh-16rem)]">
-        <SwipeableSection
+        <CarouselSection
           sections={[
             <CreateMatchSection
               key="create"
