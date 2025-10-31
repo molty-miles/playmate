@@ -84,7 +84,7 @@ export function FreePlayLobby({ onGameCreated }: FreePlayLobbyProps) {
   return (
     <div className="relative mx-auto max-w-xl space-y-6">
       <div className="space-y-2 text-center">
-        <h1 className="text-3xl font-display font-semibold text-base-content">Practice mode</h1>
+        <h1 className="text-3xl font-display font-semibold text-[color:var(--text-primary)]">Practice mode</h1>
       </div>
 
       {error && (
@@ -93,7 +93,7 @@ export function FreePlayLobby({ onGameCreated }: FreePlayLobbyProps) {
         </Card>
       )}
 
-      <Card className="border border-base-content/10">
+      <Card>
         <CardHeader>
           <CardTitle>Set up your match</CardTitle>
           <CardDescription>Pick a ruleset and difficulty, then start playing instantly.</CardDescription>
@@ -109,13 +109,13 @@ export function FreePlayLobby({ onGameCreated }: FreePlayLobbyProps) {
                 {RULE_OPTIONS.map((rule) => (
                   <SelectItem key={rule.value} value={rule.value}>
                     <div className="flex flex-col gap-1 text-left">
-                      <span className="text-sm font-semibold text-base-content">
+                      <span className="text-sm font-semibold text-[color:var(--text-primary)]">
                         <span className="mr-2" role="img" aria-hidden>
                           {rule.flag}
                         </span>
                         {rule.name}
                       </span>
-                      <span className="text-xs text-base-content/60">{rule.description}</span>
+                      <span className="text-xs text-[color:var(--text-muted)]">{rule.description}</span>
                     </div>
                   </SelectItem>
                 ))}
@@ -125,7 +125,7 @@ export function FreePlayLobby({ onGameCreated }: FreePlayLobbyProps) {
 
           <div className="space-y-3">
             <Label>AI difficulty</Label>
-            <div className="flex items-center gap-2 rounded-full bg-gray-100 p-1 dark:bg-white/10">
+            <div className="flex items-center gap-2 rounded-full bg-[color:var(--surface-muted)]/70 p-1 backdrop-blur-sm">
               {DIFFICULTY_OPTIONS.map((option) => {
                 const isSelected = option.value === difficulty;
                 return (
@@ -133,10 +133,10 @@ export function FreePlayLobby({ onGameCreated }: FreePlayLobbyProps) {
                     key={option.value}
                     type="button"
                     className={cn(
-                      "inline-flex flex-1 items-center justify-center rounded-full py-2 px-4 text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-gray-100 dark:focus-visible:ring-offset-[color:var(--surface-base)]",
+                      "inline-flex flex-1 items-center justify-center rounded-full py-2 px-4 text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--surface-base)]",
                       isSelected
                         ? option.selectedClass
-                        : "bg-gray-100 text-gray-900 shadow-none hover:bg-gray-50 dark:bg-transparent dark:text-white/80 dark:hover:bg-white/10"
+                        : "bg-[color:var(--surface-muted)] text-[color:var(--text-secondary)] shadow-none hover:bg-[color:var(--surface-muted)]/80"
                     )}
                     onClick={() => setDifficulty(option.value)}
                   >
@@ -146,7 +146,7 @@ export function FreePlayLobby({ onGameCreated }: FreePlayLobbyProps) {
               })}
             </div>
             {activeDifficulty?.description && (
-              <p className="text-sm text-base-content/70 text-center">{activeDifficulty.description}</p>
+              <p className="text-sm text-[color:var(--text-secondary)] text-center">{activeDifficulty.description}</p>
             )}
           </div>
 
