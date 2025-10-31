@@ -226,9 +226,9 @@ a:hover {
     margin: 0 auto;
     border-radius: 28px;
     overflow: hidden;
-    background: #1b1028;
-    border: 1px solid rgba(255, 255, 255, 0.06);
-    box-shadow: 0 32px 65px rgba(0, 0, 0, 0.55);
+    background: var(--surface-muted);
+    border: 1px solid var(--card-border);
+    box-shadow: var(--card-shadow);
   }
 
   .checkers-square {
@@ -244,15 +244,16 @@ a:hover {
   }
 
   .checkers-square.light {
-    background: #e0e0e0;
+    background: var(--board-light);
   }
 
   .checkers-square.dark {
-    background: #616161;
+    background: var(--board-dark);
   }
 
   .checkers-square.selected {
-    box-shadow: inset 0 0 0 3px rgba(168, 85, 247, 0.65);
+    background: var(--board-selected);
+    box-shadow: inset 0 0 0 3px var(--primary);
     animation: selected-pulse 1.8s ease-in-out infinite;
   }
 
@@ -262,7 +263,7 @@ a:hover {
     width: 32%;
     height: 32%;
     border-radius: 9999px;
-    background: radial-gradient(circle, rgba(168, 85, 247, 0.85), transparent 70%);
+    background: var(--board-valid);
     animation: move-halo 1.2s ease-in-out infinite;
   }
 
@@ -279,17 +280,18 @@ a:hover {
   }
 
   .checkers-piece.red {
-    background: #EF4444;
+    background: var(--piece-red);
     box-shadow: 0 20px 36px rgba(239, 68, 68, 0.45);
   }
 
   .checkers-piece.black {
-    background: #3B82F6;
+    background: var(--piece-black);
     box-shadow: 0 20px 36px rgba(59, 130, 246, 0.45);
   }
 
   .checkers-piece.king {
-    box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.75), 0 24px 40px rgba(168, 85, 247, 0.45);
+    background: var(--piece-king);
+    box-shadow: 0 0 0 3px var(--surface-contrast), 0 24px 40px var(--primary);
   }
 
   .checkers-piece.king::after {
@@ -297,11 +299,11 @@ a:hover {
     position: absolute;
     inset: 22%;
     border-radius: 9999px;
-    border: 2px solid rgba(255, 255, 255, 0.85);
+    border: 2px solid var(--surface-contrast);
   }
 
   .checkers-piece.pending {
-    outline: 3px solid rgba(168, 85, 247, 0.75);
+    outline: 3px solid var(--primary);
     outline-offset: 4px;
   }
 
@@ -309,10 +311,10 @@ a:hover {
   @keyframes selected-pulse {
     0%,
     100% {
-      box-shadow: inset 0 0 0 3px rgba(168, 85, 247, 0.45);
+      box-shadow: inset 0 0 0 3px var(--primary);
     }
     50% {
-      box-shadow: inset 0 0 0 5px rgba(168, 85, 247, 0.75);
+      box-shadow: inset 0 0 0 5px var(--primary);
     }
   }
 

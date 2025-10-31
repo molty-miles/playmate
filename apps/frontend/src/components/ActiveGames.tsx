@@ -199,7 +199,7 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
                     game.current_turn === "red" ? "bg-rose-500" : "bg-indigo-500"
                   )}
                 />
-                {game.current_turn === "red" ? "Red" : "Black"}'s turn
+                {game.current_turn === "red" ? "Red" : "Black"}&apos;s turn
               </div>
             )}
           </div>
