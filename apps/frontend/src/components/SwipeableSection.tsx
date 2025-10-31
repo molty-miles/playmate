@@ -3,6 +3,9 @@
 import { useCallback, useEffect, useState } from "react";
 import useEmblaCarousel from "embla-carousel-react";
 
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
+
 interface SwipeableSectionProps {
   sections: React.ReactNode[];
   sectionLabels: string[];
@@ -69,21 +72,24 @@ export function SwipeableSection({
   return (
     <div className={`w-full h-full flex flex-col ${className}`}>
       {/* Tab Navigation */}
-      <div className="flex gap-2 mb-3 sm:mb-4 flex-shrink-0">
+      <div className="mb-3 flex flex-shrink-0 gap-2 sm:mb-4">
         {sectionLabels.map((label, index) => (
-          <button
+          <Button
             key={index}
-            onClick={() => scrollTo(index)}
-            className={`flex-1 py-2.5 px-4 rounded-xl font-heading font-semibold text-sm sm:text-base transition-all transform ${
+            type="button"
+            variant={index === selectedIndex ? "glass" : "ghost"}
+            className={cn(
+              "flex-1 py-2.5 text-sm font-semibold transition-all sm:text-base",
               index === selectedIndex
-                ? "bg-white text-purple-600 scale-105 shadow-lg"
-                : "bg-white/10 text-white/70 hover:bg-white/20"
-            }`}
+                ? "bg-white/20 text-white shadow-lg"
+                : "text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            )}
             aria-label={`Go to ${label}`}
             aria-current={index === selectedIndex ? "true" : "false"}
+            onClick={() => scrollTo(index)}
           >
             {label}
-          </button>
+          </Button>
         ))}
       </div>
 
