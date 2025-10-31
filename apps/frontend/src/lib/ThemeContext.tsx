@@ -2,7 +2,7 @@
 
 import { createContext, useContext, useState, useEffect, ReactNode } from "react";
 
-export type Theme = "maple" | "purple";
+export type Theme = "retro" | "aqua";
 
 interface ThemeContextType {
   theme: Theme;
@@ -12,25 +12,41 @@ interface ThemeContextType {
 
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
+const normalizeTheme = (value: string | null): Theme | null => {
+  if (!value) return null;
+  if (value === "retro" || value === "aqua") {
+    return value;
+  }
+
+  if (value === "maple") {
+    return "retro";
+  }
+
+  if (value === "purple") {
+    return "aqua";
+  }
+
+  return null;
+};
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>("maple");
+  const [theme, setThemeState] = useState<Theme>("retro");
 
   useEffect(() => {
-    // Load theme from localStorage on mount
-    const savedTheme = localStorage.getItem("checkers-theme") as Theme | null;
+    const savedTheme = normalizeTheme(localStorage.getItem("checkers-theme"));
     if (savedTheme) {
       setThemeState(savedTheme);
+      localStorage.setItem("checkers-theme", savedTheme);
     }
   }, []);
 
   useEffect(() => {
-    // Apply theme to document
     document.documentElement.setAttribute("data-theme", theme);
     localStorage.setItem("checkers-theme", theme);
   }, [theme]);
 
   const toggleTheme = () => {
-    setThemeState((prev) => (prev === "maple" ? "purple" : "maple"));
+    setThemeState((prev) => (prev === "retro" ? "aqua" : "retro"));
   };
 
   const setTheme = (newTheme: Theme) => {

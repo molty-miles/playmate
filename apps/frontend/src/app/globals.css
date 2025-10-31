@@ -10,8 +10,8 @@
   --radius: 0.75rem;
 }
 
-/* Maple Wood Theme - Rich brown gradient background */
-[data-theme="maple"] {
+/* Retro Theme - Rich brown gradient background */
+[data-theme="retro"] {
   /* Background - Beautiful brown gradient like in the image */
   --bg-primary: linear-gradient(135deg, #5C4033 0%, #8B4513 25%, #A0522D 50%, #654321 100%);
   --bg-overlay: rgba(92, 64, 51, 0.85);
@@ -56,8 +56,8 @@
   --info: #2196F3;
 }
 
-/* Light Purple Theme - Clean purple gradient */
-[data-theme="purple"] {
+/* Aqua Theme - Clean purple-to-teal gradient */
+[data-theme="aqua"] {
   /* Background - Beautiful purple gradient */
   --bg-primary: linear-gradient(135deg, #667eea 0%, #764ba2 50%, #f093fb 100%);
   --bg-overlay: rgba(102, 126, 234, 0.85);
@@ -110,73 +110,6 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-@layer components {
-  .ui-btn-primary {
-    background: var(--btn-primary-bg);
-    color: var(--text-primary);
-  }
-
-  .ui-btn-primary:hover {
-    background: var(--btn-primary-hover);
-  }
-
-  .ui-btn-secondary {
-    background: var(--btn-secondary-bg);
-    color: var(--text-primary);
-    border: 1px solid var(--glass-border);
-  }
-
-  .ui-btn-secondary:hover {
-    background: var(--btn-secondary-hover);
-  }
-
-  .ui-btn-outline {
-    background: transparent;
-    color: var(--text-primary);
-    border: 1px solid var(--card-border);
-  }
-
-  .ui-btn-outline:hover {
-    background: rgba(255, 255, 255, 0.08);
-  }
-
-  .ui-btn-glass {
-    background: rgba(255, 255, 255, 0.12);
-    color: var(--text-primary);
-    border: 1px solid var(--glass-border);
-  }
-
-  .ui-btn-glass:hover {
-    background: rgba(255, 255, 255, 0.2);
-  }
-
-  .ui-btn-ghost {
-    color: var(--text-secondary);
-  }
-
-  .ui-btn-ghost:hover {
-    color: var(--text-primary);
-    background: rgba(255, 255, 255, 0.08);
-  }
-
-  .ui-btn-success {
-    background: var(--success);
-    color: white;
-  }
-
-  .ui-btn-success:hover {
-    filter: brightness(1.05);
-  }
-
-  .ui-btn-destructive {
-    background: var(--error);
-    color: white;
-  }
-
-  .ui-btn-destructive:hover {
-    filter: brightness(1.05);
-  }
-}
 
 @layer utilities {
   .text-balance {
@@ -203,39 +136,6 @@ body {
   .card:hover {
     background: var(--card-hover);
     transform: translateY(-2px);
-  }
-
-  /* Button styles */
-  .btn-primary {
-    background: var(--btn-primary-bg);
-    color: var(--text-primary);
-    border: none;
-    padding: 12px 24px;
-    border-radius: 12px;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.3s ease;
-  }
-
-  .btn-primary:hover {
-    background: var(--btn-primary-hover);
-    transform: translateY(-2px);
-    box-shadow: 0 8px 16px rgba(0, 0, 0, 0.2);
-  }
-
-  .btn-secondary {
-    background: var(--btn-secondary-bg);
-    color: var(--text-primary);
-    border: 1px solid var(--glass-border);
-    padding: 12px 24px;
-    border-radius: 12px;
-    font-weight: 500;
-    cursor: pointer;
-    transition: all 0.3s ease;
-  }
-
-  .btn-secondary:hover {
-    background: var(--btn-secondary-hover);
   }
 
   /* Select dropdown styling */
@@ -273,16 +173,16 @@ body {
     background: #1a1a2e;
   }
 
-  [data-theme="purple"] select option {
+  [data-theme="aqua"] select option {
     background-color: #2a1a4e !important;
     background: #2a1a4e !important;
   }
 
-  [data-theme="maple"] select option {
+  [data-theme="retro"] select option {
     background-color: #3a2a1e !important;
     background: #3a2a1e !important;
   }
-}
+
 
 /* ===== Checkers Board Styles ===== */
 .checkers-board {
@@ -596,4 +496,5 @@ body {
 
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: rgba(168, 85, 247, 0.7);
+}
 }

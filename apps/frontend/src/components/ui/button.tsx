@@ -7,23 +7,23 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const buttonVariants = cva(
-  "inline-flex items-center justify-center whitespace-nowrap rounded-xl font-semibold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-white/40 focus-visible:ring-offset-transparent disabled:pointer-events-none disabled:opacity-60 backdrop-blur-sm",
+  "btn normal-case font-semibold tracking-wide transition-colors duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/40 disabled:pointer-events-none",
   {
     variants: {
       variant: {
-        primary: "ui-btn-primary text-sm",
-        secondary: "ui-btn-secondary text-sm",
-        outline: "ui-btn-outline text-sm",
-        glass: "ui-btn-glass text-sm",
-        ghost: "ui-btn-ghost text-sm",
-        success: "ui-btn-success text-sm",
-        destructive: "ui-btn-destructive text-sm",
+        primary: "btn-primary",
+        secondary: "btn-secondary",
+        outline: "btn-outline",
+        glass: "glass btn-outline border-base-content/20 text-base-content",
+        ghost: "btn-ghost",
+        success: "btn-success",
+        destructive: "btn-error",
       },
       size: {
-        sm: "h-9 px-3 text-xs",
-        md: "h-10 px-4 text-sm",
-        lg: "h-12 px-6 text-base",
-        icon: "h-10 w-10",
+        sm: "btn-sm",
+        md: "btn-md",
+        lg: "btn-lg",
+        icon: "btn-square btn-md",
       },
     },
     defaultVariants: {

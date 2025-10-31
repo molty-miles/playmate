@@ -117,6 +117,8 @@ export default function Home() {
     ? `${address.slice(0, 4)}…${address.slice(-4)}`
     : "Wallet";
 
+  const nextThemeLabel = theme === "retro" ? "Aqua" : "Retro";
+
   if (!isConnected) {
     return (
       <div
@@ -156,10 +158,11 @@ export default function Home() {
               <Button
                 variant="glass"
                 size="icon"
+                className="btn-circle"
                 onClick={toggleTheme}
-                title={`Switch to ${theme === "maple" ? "Purple" : "Maple"} theme`}
+                title={`Switch to ${nextThemeLabel} theme`}
               >
-                {theme === "maple" ? <SunMedium className="h-4 w-4" /> : <MoonStar className="h-4 w-4" />}
+                {theme === "retro" ? <SunMedium className="h-4 w-4" /> : <MoonStar className="h-4 w-4" />}
               </Button>
 
               <DropdownMenu>
@@ -221,10 +224,11 @@ export default function Home() {
             <Button
               variant="glass"
               size="icon"
+              className="btn-circle"
               onClick={toggleTheme}
-              title={`Switch to ${theme === "maple" ? "Purple" : "Maple"} theme`}
+              title={`Switch to ${nextThemeLabel} theme`}
             >
-              {theme === "maple" ? <SunMedium className="h-4 w-4" /> : <MoonStar className="h-4 w-4" />}
+              {theme === "retro" ? <SunMedium className="h-4 w-4" /> : <MoonStar className="h-4 w-4" />}
             </Button>
 
             <DropdownMenu>
