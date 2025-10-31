@@ -1,6 +1,7 @@
 import { db, games, moves, users } from "../db";
-import { eq, and, sql } from "drizzle-orm";
+import { desc, eq, or, sql } from "drizzle-orm";
 import { GameEngine, getRuleConfig } from "@onchain-checkers/game-engine";
+import { GameMode } from "@onchain-checkers/shared-types";
 import type {
   Game,
   Move,
@@ -10,7 +11,6 @@ import type {
   PlayerColor,
   MoveData,
   RuleType,
-  GameMode,
   AIDifficulty,
 } from "@onchain-checkers/shared-types";
 import { createLogger } from "../utils/logger";
@@ -435,12 +435,12 @@ export class GameService {
       }
 
       // Get move sequence
-      const moveCount = await db
-        .select()
+      const moveCountResult = await db
+        .select({ count: sql<number>`count(*)::int` })
         .from(moves)
         .where(eq(moves.game_id, gameId));
 
-      const moveSequence = moveCount.length + 1;
+      const moveSequence = Number(moveCountResult[0]?.count ?? 0) + 1;
 
       // Save move
       const [savedMove] = await db
@@ -521,6 +521,28 @@ export class GameService {
     this.gameEngines.delete(gameId);
 
     return this.toGame(game);
+  }
+
+  /**
+   * Get a snapshot of active competitive games for lobby/active views.
+   */
+  async getActiveCompetitiveGames(limit = 50): Promise<Game[]> {
+    const activeGames = await db
+      .select()
+      .from(games)
+      .where(
+        or(
+          eq(games.status, "waiting"),
+          eq(games.status, "matched"),
+          eq(games.status, "playing")
+        )
+      )
+      .orderBy(desc(games.created_at))
+      .limit(limit);
+
+    return activeGames
+      .filter((game) => game.game_mode !== GameMode.FREE_PLAY)
+      .map((game) => this.toGame(game));
   }
 
   /**
@@ -624,12 +646,12 @@ export class GameService {
       }
 
       // Get move sequence
-      const moveCount = await db
-        .select()
+      const moveCountResult = await db
+        .select({ count: sql<number>`count(*)::int` })
         .from(moves)
         .where(eq(moves.game_id, gameId));
 
-      const moveSequence = moveCount.length + 1;
+      const moveSequence = Number(moveCountResult[0]?.count ?? 0) + 1;
 
       // Save move
       const [savedMove] = await db
