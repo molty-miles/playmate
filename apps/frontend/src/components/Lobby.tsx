@@ -361,10 +361,6 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
             >
               {isJoining ? "Joining..." : "Join game"}
             </Button>
-
-            <div className="rounded-xl border border-white/10 bg-white/10 p-4 text-sm" style={{ color: "var(--text-secondary)" }}>
-              Tip: you can also share a direct link. Anyone who opens it with their connected wallet will join instantly.
-            </div>
           </CardContent>
         </Card>
       </div>
