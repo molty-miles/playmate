@@ -43,7 +43,7 @@
   --card-shadow: 0 24px 60px rgba(15, 23, 42, 0.08);
   --shadow-soft: 0 18px 45px rgba(15, 23, 42, 0.1);
   --shadow-popover: 0 28px 65px rgba(15, 23, 42, 0.14);
-  --shadow-glow: 0 0 0 1px rgba(79, 70, 229, 0.16), 0 12px 30px rgba(79, 70, 229, 0.2);
+  --shadow-glow: 0 0 0 2px rgba(79, 70, 229, 0.24), 0 18px 48px rgba(79, 70, 229, 0.32);
   --text-primary: #111827;
   --text-secondary: #4B5563;
   --text-muted: #6B7280;

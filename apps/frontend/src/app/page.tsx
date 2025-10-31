@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { ComponentType, SVGProps } from "react";
 import type { Game } from "@onchain-checkers/shared-types";
 import { useAccount, useDisconnect } from "wagmi";
+import Link from "next/link";
 
 import { Lobby } from "@/components/Lobby";
 import { GameRoom } from "@/components/GameRoom";
@@ -158,14 +159,22 @@ export default function Home() {
       <header className="sticky top-0 z-30 border-b border-[color:var(--nav-border)] bg-[color:var(--nav-bg)] backdrop-blur-xl">
         <div className="w-full max-w-7xl mx-auto flex flex-col gap-3 px-4 py-3 md:px-6 md:py-4 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center justify-between gap-4 md:w-auto">
-            <div className="space-y-0.5">
-              <h1 className="text-lg font-semibold text-[color:var(--text-primary)] md:text-xl">
+            <Link
+              href="/"
+              onClick={(event) => {
+                event.preventDefault();
+                handleBackToLobby();
+              }}
+              className="block space-y-0.5 rounded-lg text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--surface-base)]"
+              title="Return to Play"
+            >
+              <h1 className="text-lg font-semibold text-[color:var(--text-primary)] transition-colors hover:text-[color:var(--text-accent)] md:text-xl">
                 Onchain Checkers
               </h1>
               <p className="text-xs md:text-sm text-[color:var(--text-muted)]">
                 Stake. Play. Win.
               </p>
-            </div>
+            </Link>
 
             <div className="flex items-center gap-2 md:hidden">
               <Button
