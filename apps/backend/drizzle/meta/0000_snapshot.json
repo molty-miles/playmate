@@ -83,6 +83,19 @@
           "primaryKey": false,
           "notNull": true
         },
+        "game_mode": {
+          "name": "game_mode",
+          "type": "game_mode",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'competitive'"
+        },
+        "ai_difficulty": {
+          "name": "ai_difficulty",
+          "type": "ai_difficulty",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp",
@@ -469,6 +482,21 @@
       "values": {
         "auto": "auto",
         "invite": "invite"
+      }
+    },
+    "game_mode": {
+      "name": "game_mode",
+      "values": {
+        "competitive": "competitive",
+        "free_play": "free_play"
+      }
+    },
+    "ai_difficulty": {
+      "name": "ai_difficulty",
+      "values": {
+        "easy": "easy",
+        "medium": "medium",
+        "hard": "hard"
       }
     },
     "player_color": {

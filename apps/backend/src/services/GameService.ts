@@ -1,5 +1,5 @@
 import { db, games, moves, users } from "../db";
-import { eq, and } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 import { GameEngine, getRuleConfig } from "@onchain-checkers/game-engine";
 import type {
   Game,
@@ -28,6 +28,8 @@ interface MoveResult {
 
 export class GameService {
   private gameEngines: Map<string, GameEngine> = new Map();
+  private hasEnsuredFreePlayColumns = false;
+  private ensuringFreePlaySchema: Promise<void> | null = null;
 
   /**
    * Convert database game record to Game interface
@@ -56,6 +58,120 @@ export class GameService {
     };
   }
 
+  private async ensureFreePlaySchema(): Promise<void> {
+    if (this.hasEnsuredFreePlayColumns) {
+      return;
+    }
+
+    if (this.ensuringFreePlaySchema) {
+      return this.ensuringFreePlaySchema;
+    }
+
+    this.ensuringFreePlaySchema = (async () => {
+      try {
+        const result = await db.execute<{ column_name: string }>(
+          sql`
+            SELECT column_name
+            FROM information_schema.columns
+            WHERE table_schema = 'public'
+              AND table_name = 'games'
+              AND column_name IN ('game_mode', 'ai_difficulty')
+          `
+        );
+
+        const columnRows: { column_name: string }[] = Array.isArray(result)
+          ? result
+          : ((result as { rows?: { column_name: string }[] }).rows ?? []);
+
+        const columnNames = new Set(
+          columnRows.map((row: { column_name: string }) => row.column_name)
+        );
+        const missingGameMode = !columnNames.has("game_mode");
+        const missingAIDifficulty = !columnNames.has("ai_difficulty");
+
+        if (!missingGameMode && !missingAIDifficulty) {
+          this.hasEnsuredFreePlayColumns = true;
+          return;
+        }
+
+        logger.warn("Detected missing free play columns - applying fallback migration", {
+          missingGameMode,
+          missingAIDifficulty,
+        });
+
+        const dollar = "$" + "$";
+
+        await db.execute(
+          sql.raw(`DO ${dollar} BEGIN
+            CREATE TYPE "game_mode" AS ENUM('competitive', 'free_play');
+          EXCEPTION
+            WHEN duplicate_object THEN null;
+          END ${dollar};`)
+        );
+
+        await db.execute(
+          sql.raw(`DO ${dollar} BEGIN
+            CREATE TYPE "ai_difficulty" AS ENUM('easy', 'medium', 'hard');
+          EXCEPTION
+            WHEN duplicate_object THEN null;
+          END ${dollar};`)
+        );
+
+        if (missingGameMode) {
+          await db.execute(
+            sql.raw(
+              `ALTER TABLE "games" ADD COLUMN IF NOT EXISTS "game_mode" "game_mode" DEFAULT 'competitive' NOT NULL;`
+            )
+          );
+        }
+
+        if (missingAIDifficulty) {
+          await db.execute(
+            sql.raw(
+              `ALTER TABLE "games" ADD COLUMN IF NOT EXISTS "ai_difficulty" "ai_difficulty";`
+            )
+          );
+        }
+
+        this.hasEnsuredFreePlayColumns = true;
+        logger.info("Successfully ensured free play columns exist");
+      } catch (error: any) {
+        logger.error("Failed to ensure free play columns", {
+          error: error.message,
+          stack: error.stack,
+        });
+        throw error;
+      }
+    })();
+
+    try {
+      await this.ensuringFreePlaySchema;
+    } finally {
+      this.ensuringFreePlaySchema = null;
+    }
+  }
+
+  private isFreePlaySchemaError(error: any): boolean {
+    if (!error) return false;
+    const code = error.code;
+    const message = String(error.message || "").toLowerCase();
+
+    if (
+      (code === "42703" || code === "42704") &&
+      (message.includes("game_mode") || message.includes("ai_difficulty"))
+    ) {
+      return true;
+    }
+
+    if (message.includes("does not exist")) {
+      if (message.includes("game_mode") || message.includes("ai_difficulty")) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
   /**
    * Create a new game
    */
@@ -63,7 +179,26 @@ export class GameService {
     userId: string,
     data: CreateGameRequest
   ): Promise<Game> {
+    return this.createGameInternal(userId, data, true);
+  }
+
+  private async createGameInternal(
+    userId: string,
+    data: CreateGameRequest,
+    allowRetry: boolean
+  ): Promise<Game> {
     try {
+      if (!this.hasEnsuredFreePlayColumns) {
+        try {
+          await this.ensureFreePlaySchema();
+        } catch (schemaError: any) {
+          logger.warn("Unable to verify free play columns before game creation", {
+            error: schemaError.message,
+            code: schemaError.code,
+          });
+        }
+      }
+
       logger.info(`Creating game for user ${userId}`, { data });
 
       const ruleConfig = getRuleConfig(data.rule_type);
@@ -73,16 +208,13 @@ export class GameService {
       const gameMode = data.game_mode || "competitive";
       const isFreePlay = gameMode === "free_play";
 
-      // Generate invite code if needed (not for free play)
       const inviteCode =
         !isFreePlay && data.matchmaking_type === "invite"
           ? this.generateInviteCode()
           : null;
 
-      // For free play, set player2 to the same user (AI opponent)
       const player2Id = isFreePlay ? userId : null;
 
-      // For free play, start immediately
       const status = isFreePlay ? "playing" : "waiting";
       const startedAt = isFreePlay ? new Date() : null;
 
@@ -114,13 +246,33 @@ export class GameService {
         })
         .returning();
 
-      // Store engine instance
       this.gameEngines.set(game.id, engine);
 
       logger.info(`Game created successfully: ${game.id} (${gameMode})`);
 
       return this.toGame(game);
     } catch (error: any) {
+      if (allowRetry && this.isFreePlaySchemaError(error)) {
+        logger.warn(
+          "Encountered missing free play schema during game creation - attempting automatic remediation",
+          {
+            error: error.message,
+            code: error.code,
+          }
+        );
+
+        try {
+          await this.ensureFreePlaySchema();
+          return this.createGameInternal(userId, data, false);
+        } catch (schemaError: any) {
+          logger.error("Automatic remediation for free play schema failed", {
+            error: schemaError.message,
+            stack: schemaError.stack,
+            code: schemaError.code,
+          });
+        }
+      }
+
       logger.error("Error creating game:", {
         error: error.message,
         stack: error.stack,
