@@ -141,9 +141,9 @@ export default function Home() {
   }
 
   return (
-    <div className="min-h-screen" style={{ background: "var(--bg-primary)" }}>
+    <div className="min-h-screen w-full overflow-x-hidden" style={{ background: "var(--bg-primary)" }}>
       <header className="sticky top-0 z-30 border-b border-[var(--glass-border)] bg-[var(--bg-overlay)]/60 backdrop-blur-2xl">
-        <div className="max-w-7xl mx-auto flex flex-col gap-3 px-4 py-4 md:flex-row md:items-center md:justify-between">
+        <div className="w-full max-w-7xl mx-auto flex flex-col gap-3 px-3 py-3 md:px-6 md:py-4 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center justify-between gap-6 md:w-auto">
             <div>
               <h1 className="text-lg font-display font-semibold text-white md:text-xl">
@@ -158,7 +158,6 @@ export default function Home() {
               <Button
                 variant="glass"
                 size="icon"
-                className="btn-circle"
                 onClick={toggleTheme}
                 title={`Switch to ${nextThemeLabel} theme`}
               >
@@ -167,25 +166,25 @@ export default function Home() {
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="glass" size="md" className="gap-2 font-mono">
+                  <Button variant="glass" size="md" className="gap-2 font-mono text-xs">
                     <Wallet className="h-4 w-4" />
                     <span>{truncatedAddress}</span>
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-64">
-                  <DropdownMenuLabel>Connected Wallet</DropdownMenuLabel>
+                <DropdownMenuContent align="end" className="w-64 bg-[var(--popover)] border-[var(--glass-border)]">
+                  <DropdownMenuLabel className="text-white">Connected Wallet</DropdownMenuLabel>
                   <div className="px-3 pb-2 text-xs" style={{ color: "var(--text-secondary)" }}>
-                    <p className="font-mono text-sm" style={{ color: "var(--text-primary)" }}>
+                    <p className="font-mono text-sm text-white break-all">
                       {address}
                     </p>
                   </div>
-                  <DropdownMenuSeparator />
+                  <DropdownMenuSeparator className="bg-white/20" />
                   <DropdownMenuItem
                     onSelect={(event) => {
                       event.preventDefault();
                       handleCopyAddress();
                     }}
-                    className="gap-2"
+                    className="gap-2 text-white hover:bg-white/10 cursor-pointer"
                   >
                     {copyState === "copied" ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                     <span>{copyState === "copied" ? "Copied!" : "Copy address"}</span>
@@ -195,7 +194,7 @@ export default function Home() {
                       event.preventDefault();
                       handleLogout();
                     }}
-                    className="gap-2 text-red-300 hover:text-red-200"
+                    className="gap-2 text-red-400 hover:text-red-300 hover:bg-red-500/10 cursor-pointer font-semibold"
                   >
                     <LogOut className="h-4 w-4" />
                     <span>Log out</span>
@@ -224,7 +223,6 @@ export default function Home() {
             <Button
               variant="glass"
               size="icon"
-              className="btn-circle"
               onClick={toggleTheme}
               title={`Switch to ${nextThemeLabel} theme`}
             >
@@ -239,20 +237,20 @@ export default function Home() {
                   <span className="sm:hidden">{address?.slice(-4)}</span>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-64">
-                <DropdownMenuLabel>Connected Wallet</DropdownMenuLabel>
+              <DropdownMenuContent align="end" className="w-64 bg-[var(--popover)] border-[var(--glass-border)]">
+                <DropdownMenuLabel className="text-white">Connected Wallet</DropdownMenuLabel>
                 <div className="px-3 pb-2 text-xs" style={{ color: "var(--text-secondary)" }}>
-                  <p className="font-mono text-sm" style={{ color: "var(--text-primary)" }}>
+                  <p className="font-mono text-sm text-white break-all">
                     {address}
                   </p>
                 </div>
-                <DropdownMenuSeparator />
+                <DropdownMenuSeparator className="bg-white/20" />
                 <DropdownMenuItem
                   onSelect={(event) => {
                     event.preventDefault();
                     handleCopyAddress();
                   }}
-                  className="gap-2"
+                  className="gap-2 text-white hover:bg-white/10 cursor-pointer"
                 >
                   {copyState === "copied" ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                   <span>{copyState === "copied" ? "Copied!" : "Copy address"}</span>
@@ -262,7 +260,7 @@ export default function Home() {
                     event.preventDefault();
                     handleLogout();
                   }}
-                  className="gap-2 text-red-300 hover:text-red-200"
+                  className="gap-2 text-red-400 hover:text-red-300 hover:bg-red-500/10 cursor-pointer font-semibold"
                 >
                   <LogOut className="h-4 w-4" />
                   <span>Log out</span>
@@ -273,7 +271,7 @@ export default function Home() {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-4 py-6 pb-28 md:pb-12">
+      <main className="w-full max-w-7xl mx-auto px-3 py-4 pb-24 md:px-6 md:py-6 md:pb-12">
         {currentView === "play" && (
           <Lobby onGameCreated={handleGameCreated} onGameJoined={handleGameJoined} />
         )}
