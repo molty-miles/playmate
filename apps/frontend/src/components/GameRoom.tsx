@@ -17,7 +17,7 @@ import { CheckersBoard } from "./CheckersBoard";
 import { useExistingSocket } from "@/lib/useSocket";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { AlertCircle, Crown, Loader2, Trophy, WifiOff } from "lucide-react";
+import { AlertCircle, Crown, DoorOpen, Loader2, Trophy, WifiOff } from "lucide-react";
 
 interface GameRoomProps {
   gameId: string;
@@ -244,19 +244,28 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
     }
   }, [currentTurn, playerColor]);
 
-  const commitMove = (move: Move) => {
-    if (!socket || !isConnected || !playerColor) {
-      setError("Not connected to server");
-      return;
-    }
+  const commitMove = useCallback(
+    (move: Move) => {
+      if (!socket || !isConnected || !playerColor) {
+        setError("Not connected to server");
+        return false;
+      }
 
-    setError("");
+      if (pendingMove) {
+        return false;
+      }
 
-    socket.emit("make_move", {
-      game_id: gameId,
-      move,
-    });
-  };
+      setError("");
+
+      socket.emit("make_move", {
+        game_id: gameId,
+        move,
+      });
+
+      return true;
+    },
+    [socket, isConnected, playerColor, pendingMove, gameId]
+  );
 
   const handleExitMatch = () => {
     if (socket) {
@@ -326,11 +335,12 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
           </div>
         )}
 
-        <div className="flex w-full max-w-2xl items-center justify-between gap-3">
+        <div className="flex w-full max-w-2xl flex-col items-stretch gap-3 md:flex-row md:items-center md:justify-between">
           <button
+            type="button"
             className={cn(
-              "flex-1 rounded-2xl px-6 py-4 text-center text-sm font-semibold uppercase tracking-wider transition-all",
-              "border shadow-lg",
+              "w-full rounded-2xl px-6 py-4 text-center text-sm font-semibold uppercase tracking-wider transition-all",
+              "border shadow-lg md:flex-1",
               isMyTurn && gameStatus === GameStatus.PLAYING
                 ? "border-[color:var(--primary)]/50 bg-[color:var(--primary)]/20 text-[color:var(--primary)] animate-pulse shadow-[color:var(--primary)]/30"
                 : isAIOpponent && !isMyTurn && gameStatus === GameStatus.PLAYING
@@ -352,13 +362,15 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
           </button>
 
           <Button
+            type="button"
             variant="ghost"
-            size="icon"
-            className="h-auto rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] px-6 py-4 text-sm font-semibold text-[color:var(--destructive)] shadow-lg transition hover:bg-[color:var(--destructive)]/10"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] px-6 py-4 text-sm font-semibold text-[color:var(--destructive)] shadow-lg transition hover:bg-[color:var(--destructive)]/10 md:w-auto md:min-w-[160px]"
             onClick={handleExitMatch}
             title="Leave game"
+            aria-label="Leave game"
           >
-            Leave
+            <DoorOpen className="h-5 w-5" />
+            <span>Exit Match</span>
           </Button>
         </div>
 
@@ -368,11 +380,20 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
             ruleType={game.rule_type}
             currentTurn={currentTurn}
             playerColor={playerColor}
-            disabled={!isMyTurn || gameStatus !== GameStatus.PLAYING}
+            disabled={!isMyTurn || gameStatus !== GameStatus.PLAYING || Boolean(pendingMove)}
             pendingMove={pendingMove}
             onMoveSelected={(move) => {
+              if (!move) {
+                setPendingMove(null);
+                setError("");
+                return;
+              }
+
               setError("");
-              setPendingMove(move);
+              const accepted = commitMove(move);
+              if (accepted) {
+                setPendingMove(move);
+              }
             }}
           />
         </div>

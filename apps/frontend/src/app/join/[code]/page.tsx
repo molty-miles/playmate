@@ -20,14 +20,14 @@ export default function JoinPage() {
   }, [code, router]);
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-50 to-pink-50 flex items-center justify-center">
-      <div className="bg-white rounded-2xl shadow-xl p-8 max-w-md w-full text-center">
-        <div className="animate-pulse mb-4">
-          <div className="text-6xl mb-4">🎮</div>
-          <h1 className="text-2xl font-bold text-gray-800 mb-2">
-            Joining Game...
+    <div className="min-h-screen flex items-center justify-center bg-[color:var(--bg-primary)] px-4">
+      <div className="w-full max-w-md rounded-3xl border border-[color:var(--card-border)] bg-[color:var(--card)] p-8 text-center shadow-[0_25px_60px_rgba(0,0,0,0.1)] backdrop-blur-sm">
+        <div className="mb-4 animate-pulse">
+          <div className="mb-4 text-6xl">🎮</div>
+          <h1 className="mb-2 text-2xl font-bold text-[color:var(--text-primary)]">
+            Joining game…
           </h1>
-          <p className="text-gray-600">
+          <p className="text-[color:var(--text-secondary)]">
             Redirecting you to Onchain Checkers
           </p>
         </div>

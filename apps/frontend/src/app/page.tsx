@@ -124,11 +124,10 @@ export default function Home() {
   // Generate avatar fallback from address
   const avatarFallback = address ? address.slice(2, 4).toUpperCase() : "??";
   const isGameScreen = currentView === "game";
-  const isDarkNavScreen = isGameScreen;
-  
+
   /**
    * Farcaster Profile Picture Integration
-   * TODO: Replace null with actual Farcaster profile picture URL
+
    * 
    * When Farcaster authentication is implemented:
    * 1. Fetch user's Farcaster profile from backend API
@@ -157,18 +156,12 @@ export default function Home() {
   }
 
   return (
-    <div
-      className={cn(
-        "min-h-screen w-full overflow-x-hidden bg-[color:var(--bg-primary)]",
-        isGameScreen && "bg-[#12091A]"
-      )}
-    >
+    <div className="min-h-screen w-full overflow-x-hidden bg-[color:var(--bg-primary)]">
       <header
         className={cn(
           "sticky top-0 z-30 border-b backdrop-blur-xl transition-colors",
-          isDarkNavScreen
-            ? "bg-[#12091A] border-transparent"
-            : "bg-white border-gray-200"
+          "bg-[color:var(--nav-bg)] border-[color:var(--nav-border)]",
+          isGameScreen && "border-transparent"
         )}
       >
         <div className="w-full max-w-7xl mx-auto flex flex-col gap-3 px-4 py-3 md:px-6 md:py-4 md:flex-row md:items-center md:justify-between">
@@ -331,10 +324,9 @@ export default function Home() {
 
       <nav
         className={cn(
-          "md:hidden fixed bottom-0 left-0 right-0 z-40 border-t transition-colors",
-          isDarkNavScreen
-            ? "bg-[#12091A] border-transparent"
-            : "bg-white border-gray-200"
+          "md:hidden fixed bottom-0 left-0 right-0 z-40 border-t transition-colors backdrop-blur-xl",
+          "bg-[color:var(--nav-bg)] border-[color:var(--nav-border)]",
+          isGameScreen && "border-transparent"
         )}
       >
         <div className="flex items-center justify-around px-3 py-3">
@@ -347,36 +339,21 @@ export default function Home() {
                 size="sm"
                 className={cn(
                   "flex h-auto flex-col items-center gap-1 rounded-2xl px-3 py-2 text-xs font-semibold transition-all",
-                  isDarkNavScreen ? "text-white/60" : "text-gray-500",
-                  active &&
-                    (isDarkNavScreen
-                      ? "bg-[#24133A] text-white shadow-[0_18px_36px_rgba(36,19,58,0.45)]"
-                      : "bg-indigo-100 text-indigo-600 shadow-soft")
+                  "text-[color:var(--text-muted)]",
+                  active && "bg-[color:var(--tab-active-bg)] text-[color:var(--text-primary)] shadow-soft"
                 )}
                 onClick={() => setCurrentView(value)}
               >
                 <Icon
                   className={cn(
                     "h-5 w-5 transition-colors",
-                    active
-                      ? isDarkNavScreen
-                        ? "text-white"
-                        : "text-indigo-600"
-                      : isDarkNavScreen
-                        ? "text-white/60"
-                        : "text-gray-500"
+                    active ? "text-[color:var(--text-primary)]" : "text-[color:var(--text-muted)]"
                   )}
                 />
                 <span
                   className={cn(
                     "text-xs",
-                    active
-                      ? isDarkNavScreen
-                        ? "text-white"
-                        : "text-indigo-600"
-                      : isDarkNavScreen
-                        ? "text-white/60"
-                        : "text-gray-500"
+                    active ? "text-[color:var(--text-primary)]" : "text-[color:var(--text-muted)]"
                   )}
                 >
                   {label}
