@@ -46,6 +46,7 @@ export function useSocket(auth?: SocketAuthData) {
       socketInstance.off("disconnect", updateConnectionState);
       // Don't disconnect here - let the socket persist across component remounts
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth?.farcaster_id, auth?.wallet_address]);
 
   return {
