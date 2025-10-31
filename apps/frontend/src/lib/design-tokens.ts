@@ -1,0 +1,188 @@
+export type ThemeName = "light" | "dark";
+
+export type ThemeTokens = {
+  label: string;
+  tokens: Record<string, string>;
+};
+
+const lightTokens: ThemeTokens = {
+  label: "Lumen",
+  tokens: {
+    "--background": "210 20% 98%",
+    "--foreground": "221 43% 11%",
+    "--card": "0 0% 100%",
+    "--card-foreground": "221 43% 11%",
+    "--popover": "0 0% 100%",
+    "--popover-foreground": "221 43% 11%",
+    "--primary": "248 76% 57%",
+    "--primary-foreground": "0 0% 100%",
+    "--secondary": "158 86% 37%",
+    "--secondary-foreground": "0 0% 100%",
+    "--muted": "220 16% 93%",
+    "--muted-foreground": "217 15% 45%",
+    "--accent": "243 87% 68%",
+    "--accent-foreground": "0 0% 100%",
+    "--destructive": "0 84% 60%",
+    "--destructive-foreground": "210 20% 98%",
+    "--border": "220 16% 90%",
+    "--input": "220 16% 90%",
+    "--ring": "248 76% 57%",
+    "--radius": "1rem",
+    "--focus-ring": "rgba(99, 102, 241, 0.45)",
+    "--bg-primary": "#F9FAFB",
+    "--bg-overlay": "rgba(255, 255, 255, 0.85)",
+    "--bg-pattern": "radial-gradient(circle at 20% 20%, rgba(79, 70, 229, 0.08), transparent 50%), radial-gradient(circle at 80% 0%, rgba(16, 185, 129, 0.06), transparent 45%)",
+    "--surface-base": "#F9FAFB",
+    "--surface-muted": "#F3F4F6",
+    "--surface-elevated": "#FFFFFF",
+    "--surface-contrast": "#111827",
+    "--glass-bg": "rgba(255, 255, 255, 0.72)",
+    "--glass-border": "rgba(148, 163, 184, 0.28)",
+    "--glass-shadow": "0 18px 38px rgba(15, 23, 42, 0.08)",
+    "--card-bg": "rgba(255, 255, 255, 0.95)",
+    "--card-hover": "rgba(238, 242, 255, 0.9)",
+    "--card-border": "rgba(148, 163, 184, 0.24)",
+    "--card-shadow": "0 24px 60px rgba(15, 23, 42, 0.08)",
+    "--shadow-soft": "0 18px 45px rgba(15, 23, 42, 0.1)",
+    "--shadow-popover": "0 28px 65px rgba(15, 23, 42, 0.14)",
+    "--shadow-glow": "0 0 0 1px rgba(79, 70, 229, 0.16), 0 12px 30px rgba(79, 70, 229, 0.2)",
+    "--text-primary": "#111827",
+    "--text-secondary": "#4B5563",
+    "--text-muted": "#6B7280",
+    "--text-accent": "#4F46E5",
+    "--divider": "rgba(148, 163, 184, 0.35)",
+    "--nav-bg": "rgba(255, 255, 255, 0.92)",
+    "--nav-border": "rgba(148, 163, 184, 0.35)",
+    "--tab-active-bg": "rgba(79, 70, 229, 0.14)",
+    "--tab-active-color": "#4F46E5",
+    "--control-hover": "rgba(79, 70, 229, 0.12)",
+    "--control-active": "rgba(16, 185, 129, 0.14)",
+    "--slider-track": "rgba(148, 163, 184, 0.6)",
+    "--slider-fill": "rgba(16, 185, 129, 0.85)",
+    "--slider-thumb": "#4F46E5",
+    "--avatar-border": "rgba(79, 70, 229, 0.25)",
+    "--badge-bg": "rgba(79, 70, 229, 0.12)",
+    "--badge-text": "#4338CA",
+    "--tag-bg": "rgba(15, 23, 42, 0.06)",
+    "--tag-text": "#111827",
+    "--btn-primary-bg": "linear-gradient(135deg, #6366F1 0%, #10B981 100%)",
+    "--btn-primary-hover": "linear-gradient(135deg, #4F46E5 0%, #0EA5E9 100%)",
+    "--btn-secondary-bg": "rgba(79, 70, 229, 0.08)",
+    "--btn-secondary-hover": "rgba(79, 70, 229, 0.14)",
+    "--success": "#059669",
+    "--warning": "#F59E0B",
+    "--error": "#EF4444",
+    "--info": "#2563EB",
+    "--outline-strong": "rgba(79, 70, 229, 0.5)",
+    "--board-light": "linear-gradient(135deg, #EEF2FF 0%, #E0F2FE 100%)",
+    "--board-dark": "linear-gradient(135deg, #C7D2FE 0%, #93C5FD 100%)",
+    "--board-selected": "linear-gradient(135deg, #34D399 0%, #10B981 100%)",
+    "--board-valid": "rgba(16, 185, 129, 0.6)",
+    "--piece-red": "radial-gradient(circle at 30% 30%, #FB7185, #E11D48)",
+    "--piece-black": "radial-gradient(circle at 30% 30%, #1F2937, #111827)",
+    "--piece-king": "linear-gradient(135deg, #4F46E5 0%, #10B981 100%)",
+    "--glow-accent": "0 0 0 1px rgba(79, 70, 229, 0.2)"
+  },
+};
+
+const darkTokens: ThemeTokens = {
+  label: "Neon",
+  tokens: {
+    "--background": "248 43% 7%",
+    "--foreground": "210 20% 98%",
+    "--card": "252 24% 16%",
+    "--card-foreground": "210 20% 96%",
+    "--popover": "252 24% 16%",
+    "--popover-foreground": "210 20% 96%",
+    "--primary": "262 92% 67%",
+    "--primary-foreground": "248 43% 7%",
+    "--secondary": "189 94% 42%",
+    "--secondary-foreground": "248 43% 7%",
+    "--muted": "255 29% 20%",
+    "--muted-foreground": "218 21% 65%",
+    "--accent": "262 92% 67%",
+    "--accent-foreground": "248 43% 7%",
+    "--destructive": "347 92% 65%",
+    "--destructive-foreground": "248 43% 7%",
+    "--border": "262 46% 28%",
+    "--input": "262 46% 28%",
+    "--ring": "189 94% 42%",
+    "--radius": "1rem",
+    "--focus-ring": "rgba(6, 182, 212, 0.55)",
+    "--bg-primary": "#0D0B1A",
+    "--bg-overlay": "rgba(13, 11, 26, 0.82)",
+    "--bg-pattern": "radial-gradient(circle at 20% 20%, rgba(139, 92, 246, 0.25), transparent 55%), radial-gradient(circle at 80% 0%, rgba(6, 182, 212, 0.18), transparent 50%)",
+    "--surface-base": "#0D0B1A",
+    "--surface-muted": "#161328",
+    "--surface-elevated": "#1E1B2E",
+    "--surface-contrast": "#F9FAFB",
+    "--glass-bg": "rgba(30, 27, 46, 0.65)",
+    "--glass-border": "rgba(139, 92, 246, 0.32)",
+    "--glass-shadow": "0 24px 60px rgba(12, 8, 32, 0.65)",
+    "--card-bg": "rgba(30, 27, 46, 0.85)",
+    "--card-hover": "rgba(45, 35, 70, 0.92)",
+    "--card-border": "rgba(139, 92, 246, 0.28)",
+    "--card-shadow": "0 30px 80px rgba(8, 145, 178, 0.24)",
+    "--shadow-soft": "0 20px 50px rgba(0, 0, 0, 0.55)",
+    "--shadow-popover": "0 30px 75px rgba(14, 116, 144, 0.35)",
+    "--shadow-glow": "0 0 0 1px rgba(139, 92, 246, 0.32), 0 20px 55px rgba(6, 182, 212, 0.32)",
+    "--text-primary": "#F9FAFB",
+    "--text-secondary": "#9CA3AF",
+    "--text-muted": "rgba(156, 163, 175, 0.7)",
+    "--text-accent": "#A78BFA",
+    "--divider": "rgba(139, 92, 246, 0.24)",
+    "--nav-bg": "rgba(18, 15, 32, 0.85)",
+    "--nav-border": "rgba(139, 92, 246, 0.28)",
+    "--tab-active-bg": "rgba(139, 92, 246, 0.24)",
+    "--tab-active-color": "#F9FAFB",
+    "--control-hover": "rgba(139, 92, 246, 0.2)",
+    "--control-active": "rgba(6, 182, 212, 0.25)",
+    "--slider-track": "rgba(139, 92, 246, 0.28)",
+    "--slider-fill": "rgba(6, 182, 212, 0.7)",
+    "--slider-thumb": "#06B6D4",
+    "--avatar-border": "rgba(139, 92, 246, 0.4)",
+    "--badge-bg": "rgba(139, 92, 246, 0.18)",
+    "--badge-text": "#F9FAFB",
+    "--tag-bg": "rgba(139, 92, 246, 0.18)",
+    "--tag-text": "#EDE9FE",
+    "--btn-primary-bg": "linear-gradient(135deg, #8B5CF6 0%, #06B6D4 100%)",
+    "--btn-primary-hover": "linear-gradient(135deg, #A78BFA 0%, #22D3EE 100%)",
+    "--btn-secondary-bg": "rgba(139, 92, 246, 0.12)",
+    "--btn-secondary-hover": "rgba(6, 182, 212, 0.16)",
+    "--success": "#22C55E",
+    "--warning": "#FACC15",
+    "--error": "#FB7185",
+    "--info": "#38BDF8",
+    "--outline-strong": "rgba(6, 182, 212, 0.45)",
+    "--board-light": "linear-gradient(135deg, #1F1A33 0%, #0D0B1A 100%)",
+    "--board-dark": "linear-gradient(135deg, #3F2B6D 0%, #1E1B2E 100%)",
+    "--board-selected": "linear-gradient(135deg, #8B5CF6 0%, #06B6D4 100%)",
+    "--board-valid": "rgba(6, 182, 212, 0.65)",
+    "--piece-red": "radial-gradient(circle at 30% 30%, #FB7185, #F43F5E)",
+    "--piece-black": "radial-gradient(circle at 30% 30%, #312E81, #111827)",
+    "--piece-king": "linear-gradient(135deg, #8B5CF6 0%, #06B6D4 100%)",
+    "--glow-accent": "0 0 0 1px rgba(6, 182, 212, 0.35)"
+  },
+};
+
+export const designTokens: Record<ThemeName, ThemeTokens> = {
+  light: lightTokens,
+  dark: darkTokens,
+};
+
+export const themeNames: ThemeName[] = ["light", "dark"];
+
+export const applyThemeTokens = (theme: ThemeName, target: HTMLElement = document.documentElement) => {
+  const definition = designTokens[theme];
+  if (!definition) return;
+
+  const { tokens } = definition;
+  Object.entries(tokens).forEach(([key, value]) => {
+    target.style.setProperty(key, value);
+  });
+
+  target.style.colorScheme = theme === "dark" ? "dark" : "light";
+  target.dataset.theme = theme;
+};
+
+export const getThemeLabel = (theme: ThemeName) => designTokens[theme]?.label ?? theme;

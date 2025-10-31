@@ -118,7 +118,7 @@ export default function Home() {
     ? `${address.slice(0, 4)}…${address.slice(-4)}`
     : "Wallet";
 
-  const nextThemeLabel = theme === "retro" ? "Aqua" : "Retro";
+  const nextThemeLabel = theme === "light" ? "Dark" : "Light";
 
   // Generate avatar fallback from address
   const avatarFallback = address ? address.slice(2, 4).toUpperCase() : "??";
@@ -139,15 +139,10 @@ export default function Home() {
 
   if (!isConnected) {
     return (
-      <div
-        className="min-h-screen flex items-center justify-center p-4"
-        style={{ background: "var(--bg-primary)" }}
-      >
-        <Card className="w-full max-w-md border border-[var(--glass-border)]">
+      <div className="min-h-screen flex items-center justify-center bg-[color:var(--bg-primary)] px-4">
+        <Card className="w-full max-w-md">
           <CardHeader className="space-y-2 text-center">
-            <CardTitle className="text-3xl" style={{ color: "var(--text-primary)" }}>
-              Onchain Checkers
-            </CardTitle>
+            <CardTitle className="text-3xl">Onchain Checkers</CardTitle>
             <CardDescription>Stake. Play. Win.</CardDescription>
           </CardHeader>
           <CardContent>
@@ -159,55 +154,55 @@ export default function Home() {
   }
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden" style={{ background: "var(--bg-primary)" }}>
-      <header className="sticky top-0 z-30 border-b border-[var(--glass-border)] bg-[var(--bg-overlay)]/60 backdrop-blur-2xl">
-        <div className="w-full max-w-7xl mx-auto flex flex-col gap-3 px-3 py-3 md:px-6 md:py-4 md:flex-row md:items-center md:justify-between">
-          <div className="flex items-center justify-between gap-6 md:w-auto">
-            <div>
-              <h1 className="text-lg font-display font-semibold text-white md:text-xl">
+    <div className="min-h-screen w-full overflow-x-hidden bg-[color:var(--bg-primary)]">
+      <header className="sticky top-0 z-30 border-b border-[color:var(--nav-border)] bg-[color:var(--nav-bg)] backdrop-blur-xl">
+        <div className="w-full max-w-7xl mx-auto flex flex-col gap-3 px-4 py-3 md:px-6 md:py-4 md:flex-row md:items-center md:justify-between">
+          <div className="flex items-center justify-between gap-4 md:w-auto">
+            <div className="space-y-0.5">
+              <h1 className="text-lg font-semibold text-[color:var(--text-primary)] md:text-xl">
                 Onchain Checkers
               </h1>
-              <p className="text-xs md:text-sm" style={{ color: "var(--text-secondary)" }}>
+              <p className="text-xs md:text-sm text-[color:var(--text-muted)]">
                 Stake. Play. Win.
               </p>
             </div>
 
             <div className="flex items-center gap-2 md:hidden">
               <Button
-                variant="glass"
+                variant="ghost"
                 size="icon"
                 onClick={toggleTheme}
                 title={`Switch to ${nextThemeLabel} theme`}
               >
-                {theme === "retro" ? <SunMedium className="h-4 w-4" /> : <MoonStar className="h-4 w-4" />}
+                {theme === "light" ? <MoonStar className="h-4 w-4" /> : <SunMedium className="h-4 w-4" />}
               </Button>
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="glass" size="md" className="gap-2">
+                  <Button variant="glass" size="md" className="gap-2 px-3 py-2">
                     <Avatar className="h-6 w-6">
                       <AvatarImage src={farcasterProfilePicture || undefined} alt={truncatedAddress} />
-                      <AvatarFallback className="text-xs font-bold text-white">
+                      <AvatarFallback className="text-xs font-semibold">
                         {avatarFallback}
                       </AvatarFallback>
                     </Avatar>
-                    <span className="font-mono text-xs">{truncatedAddress}</span>
+                    <span className="font-mono text-xs text-[color:var(--text-primary)]">{truncatedAddress}</span>
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="end" className="w-64 bg-[var(--popover)] border-[var(--glass-border)]">
-                  <DropdownMenuLabel className="text-white">Connected Wallet</DropdownMenuLabel>
-                  <div className="px-3 pb-2 text-xs" style={{ color: "var(--text-secondary)" }}>
-                    <p className="font-mono text-sm text-white break-all">
+                <DropdownMenuContent align="end" className="w-64">
+                  <DropdownMenuLabel>Connected Wallet</DropdownMenuLabel>
+                  <div className="px-3 pb-2 text-xs text-[color:var(--text-muted)]">
+                    <p className="font-mono text-sm text-[color:var(--text-primary)] break-all">
                       {address}
                     </p>
                   </div>
-                  <DropdownMenuSeparator className="bg-white/20" />
+                  <DropdownMenuSeparator />
                   <DropdownMenuItem
                     onSelect={(event) => {
                       event.preventDefault();
                       handleCopyAddress();
                     }}
-                    className="gap-2 text-white hover:bg-white/10 cursor-pointer"
+                    className="gap-2"
                   >
                     {copyState === "copied" ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                     <span>{copyState === "copied" ? "Copied!" : "Copy address"}</span>
@@ -217,7 +212,7 @@ export default function Home() {
                       event.preventDefault();
                       handleLogout();
                     }}
-                    className="gap-2 text-red-400 hover:text-red-300 hover:bg-red-500/10 cursor-pointer font-semibold"
+                    className="gap-2 text-[color:var(--error)] font-semibold"
                   >
                     <LogOut className="h-4 w-4" />
                     <span>Log out</span>
@@ -231,9 +226,9 @@ export default function Home() {
             <Tabs
               value={currentView === "game" ? "play" : currentView}
               onValueChange={(value) => setCurrentView(value as View)}
-              className="hidden md:block"
+              className="hidden md:flex"
             >
-              <TabsList className="bg-white/10">
+              <TabsList>
                 {NAV_ITEMS.map(({ value, label, icon: Icon }) => (
                   <TabsTrigger key={value} value={value} className="gap-2">
                     <Icon className="h-4 w-4" />
@@ -244,41 +239,41 @@ export default function Home() {
             </Tabs>
 
             <Button
-              variant="glass"
+              variant="ghost"
               size="icon"
               onClick={toggleTheme}
               title={`Switch to ${nextThemeLabel} theme`}
             >
-              {theme === "retro" ? <SunMedium className="h-4 w-4" /> : <MoonStar className="h-4 w-4" />}
+              {theme === "light" ? <MoonStar className="h-4 w-4" /> : <SunMedium className="h-4 w-4" />}
             </Button>
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="glass" className="gap-2">
+                <Button variant="glass" className="gap-2 px-3 py-2">
                   <Avatar className="h-8 w-8">
                     <AvatarImage src={farcasterProfilePicture || undefined} alt={truncatedAddress} />
-                    <AvatarFallback className="text-xs font-bold text-white">
+                    <AvatarFallback className="text-xs font-semibold">
                       {avatarFallback}
                     </AvatarFallback>
                   </Avatar>
-                  <span className="hidden sm:inline font-mono">{truncatedAddress}</span>
-                  <span className="sm:hidden font-mono">{address?.slice(-4)}</span>
+                  <span className="hidden sm:inline font-mono text-[color:var(--text-primary)]">{truncatedAddress}</span>
+                  <span className="sm:hidden font-mono text-[color:var(--text-primary)]">{address?.slice(-4)}</span>
                 </Button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-64 bg-[var(--popover)] border-[var(--glass-border)]">
-                <DropdownMenuLabel className="text-white">Connected Wallet</DropdownMenuLabel>
-                <div className="px-3 pb-2 text-xs" style={{ color: "var(--text-secondary)" }}>
-                  <p className="font-mono text-sm text-white break-all">
+              <DropdownMenuContent align="end" className="w-64">
+                <DropdownMenuLabel>Connected Wallet</DropdownMenuLabel>
+                <div className="px-3 pb-2 text-xs text-[color:var(--text-muted)]">
+                  <p className="font-mono text-sm text-[color:var(--text-primary)] break-all">
                     {address}
                   </p>
                 </div>
-                <DropdownMenuSeparator className="bg-white/20" />
+                <DropdownMenuSeparator />
                 <DropdownMenuItem
                   onSelect={(event) => {
                     event.preventDefault();
                     handleCopyAddress();
                   }}
-                  className="gap-2 text-white hover:bg-white/10 cursor-pointer"
+                  className="gap-2"
                 >
                   {copyState === "copied" ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
                   <span>{copyState === "copied" ? "Copied!" : "Copy address"}</span>
@@ -288,7 +283,7 @@ export default function Home() {
                     event.preventDefault();
                     handleLogout();
                   }}
-                  className="gap-2 text-red-400 hover:text-red-300 hover:bg-red-500/10 cursor-pointer font-semibold"
+                  className="gap-2 text-[color:var(--error)] font-semibold"
                 >
                   <LogOut className="h-4 w-4" />
                   <span>Log out</span>
@@ -299,7 +294,7 @@ export default function Home() {
         </div>
       </header>
 
-      <main className="w-full max-w-7xl mx-auto px-3 py-4 pb-24 md:px-6 md:py-6 md:pb-12">
+      <main className="mx-auto w-full max-w-7xl px-4 py-6 pb-24 md:px-6 md:py-8 md:pb-16">
         {currentView === "play" && (
           <Lobby onGameCreated={handleGameCreated} onGameJoined={handleGameJoined} />
         )}
@@ -311,31 +306,31 @@ export default function Home() {
         )}
       </main>
 
-      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-[var(--glass-border)] bg-[var(--bg-overlay)]/70 backdrop-blur-2xl">
+      <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-[color:var(--nav-border)] bg-[color:var(--nav-bg)]/95 backdrop-blur-xl">
         <div className="flex items-center justify-around px-2 py-2">
           {NAV_ITEMS.map(({ value, label, icon: Icon }) => {
             const active = currentView === value || (currentView === "game" && value === "play");
             return (
               <Button
                 key={value}
-                variant={active ? "glass" : "ghost"}
+                variant="ghost"
                 size="sm"
                 className={cn(
-                  "flex h-auto flex-col items-center gap-1 rounded-xl px-3 py-2 text-xs font-semibold",
-                  active ? "bg-white/20 text-white shadow-lg" : "text-[var(--text-secondary)]"
+                  "flex h-auto flex-col items-center gap-1 rounded-xl px-3 py-2 text-xs font-semibold text-[color:var(--text-muted)]",
+                  active && "bg-[var(--tab-active-bg)] text-[color:var(--text-primary)] shadow-soft"
                 )}
                 onClick={() => setCurrentView(value)}
               >
                 <Icon
                   className={cn(
                     "h-5 w-5",
-                    active ? "text-white" : "text-[var(--text-secondary)]"
+                    active ? "text-[color:var(--text-primary)]" : "text-[color:var(--text-muted)]"
                   )}
                 />
                 <span
                   className={cn(
                     "text-xs",
-                    active ? "text-white" : "text-[var(--text-secondary)]"
+                    active ? "text-[color:var(--text-primary)]" : "text-[color:var(--text-muted)]"
                   )}
                 >
                   {label}
