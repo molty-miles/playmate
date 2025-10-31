@@ -7,6 +7,7 @@
 :root {
   --background: #ffffff;
   --foreground: #171717;
+  --radius: 0.75rem;
 }
 
 /* Maple Wood Theme - Rich brown gradient background */
@@ -107,6 +108,74 @@ body {
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+@layer components {
+  .ui-btn-primary {
+    background: var(--btn-primary-bg);
+    color: var(--text-primary);
+  }
+
+  .ui-btn-primary:hover {
+    background: var(--btn-primary-hover);
+  }
+
+  .ui-btn-secondary {
+    background: var(--btn-secondary-bg);
+    color: var(--text-primary);
+    border: 1px solid var(--glass-border);
+  }
+
+  .ui-btn-secondary:hover {
+    background: var(--btn-secondary-hover);
+  }
+
+  .ui-btn-outline {
+    background: transparent;
+    color: var(--text-primary);
+    border: 1px solid var(--card-border);
+  }
+
+  .ui-btn-outline:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .ui-btn-glass {
+    background: rgba(255, 255, 255, 0.12);
+    color: var(--text-primary);
+    border: 1px solid var(--glass-border);
+  }
+
+  .ui-btn-glass:hover {
+    background: rgba(255, 255, 255, 0.2);
+  }
+
+  .ui-btn-ghost {
+    color: var(--text-secondary);
+  }
+
+  .ui-btn-ghost:hover {
+    color: var(--text-primary);
+    background: rgba(255, 255, 255, 0.08);
+  }
+
+  .ui-btn-success {
+    background: var(--success);
+    color: white;
+  }
+
+  .ui-btn-success:hover {
+    filter: brightness(1.05);
+  }
+
+  .ui-btn-destructive {
+    background: var(--error);
+    color: white;
+  }
+
+  .ui-btn-destructive:hover {
+    filter: brightness(1.05);
+  }
 }
 
 @layer utilities {

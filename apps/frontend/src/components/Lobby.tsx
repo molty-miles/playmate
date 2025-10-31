@@ -1,11 +1,22 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { RuleType, MatchmakingType } from "@onchain-checkers/shared-types";
-import { useExistingSocket } from "../lib/useSocket";
+import { useEffect, useState } from "react";
+import { MatchmakingType, RuleType } from "@onchain-checkers/shared-types";
+
+import { useExistingSocket } from "@/lib/useSocket";
 import { InviteCodeDisplay } from "./InviteCodeDisplay";
-import { SwipeableSection } from "./SwipeableSection";
-import { useIsMobile } from "../hooks/useMediaQuery";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { cn } from "@/lib/utils";
 
 interface LobbyProps {
   onGameCreated: (gameId: string) => void;
@@ -22,11 +33,9 @@ const RULE_OPTIONS = [
 ];
 
 const QUICK_STAKES = [5, 10, 25, 50];
-const CUSTOM_STAKE = "custom";
 
 export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
   const { socket, isConnected } = useExistingSocket();
-  const isMobile = useIsMobile();
   const [ruleType, setRuleType] = useState<RuleType>(RuleType.INTERNATIONAL);
   const [stake, setStake] = useState("10");
   const [isCustomStake, setIsCustomStake] = useState(false);
@@ -37,7 +46,6 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
   const [error, setError] = useState<string>("");
   const [createdGame, setCreatedGame] = useState<{ id: string; invite_code?: string } | null>(null);
 
-  // Check for invite code in URL on mount
   useEffect(() => {
     if (typeof window !== "undefined") {
       const params = new URLSearchParams(window.location.search);
@@ -49,12 +57,16 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
     }
   }, []);
 
-  // Listen for socket events
+  useEffect(() => {
+    if (matchmakingType !== MatchmakingType.INVITE && createdGame) {
+      setCreatedGame(null);
+    }
+  }, [matchmakingType, createdGame]);
+
   useEffect(() => {
     if (!socket) return;
 
-    socket.on("game_created", (game) => {
-      console.log("Game created:", game);
+    const handleGameCreated = (game: any) => {
       setIsCreating(false);
 
       if (game.matchmaking_type === "invite" && game.invite_code) {
@@ -62,30 +74,32 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
       } else {
         onGameCreated(game.id);
       }
-    });
+    };
 
-    socket.on("game_matched", (game) => {
-      console.log("Game matched:", game);
+    const handleGameMatched = (game: any) => {
       setIsCreating(false);
       setIsJoining(false);
       onGameJoined(game.id);
-    });
+    };
 
-    socket.on("error", (error) => {
-      console.error("Socket error:", error);
-      setError(error.message || "An error occurred");
+    const handleSocketError = (socketError: any) => {
+      setError(socketError.message || "An error occurred");
       setIsCreating(false);
       setIsJoining(false);
-    });
+    };
+
+    socket.on("game_created", handleGameCreated);
+    socket.on("game_matched", handleGameMatched);
+    socket.on("error", handleSocketError);
 
     return () => {
-      socket.off("game_created");
-      socket.off("game_matched");
-      socket.off("error");
+      socket.off("game_created", handleGameCreated);
+      socket.off("game_matched", handleGameMatched);
+      socket.off("error", handleSocketError);
     };
   }, [socket, onGameCreated, onGameJoined]);
 
-  const handleCreateGame = async () => {
+  const handleCreateGame = () => {
     if (!socket || !isConnected) {
       setError("Not connected to server");
       return;
@@ -94,23 +108,30 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
     try {
       setError("");
       setIsCreating(true);
-      const stakeInSmallestUnit = (parseFloat(stake) * 1_000_000).toString();
+
+      const normalizedStake = Math.max(parseFloat(stake) || 0, 1);
+      const stakeInSmallestUnit = (normalizedStake * 1_000_000).toString();
 
       socket.emit("create_game", {
         rule_type: ruleType,
         stake: stakeInSmallestUnit,
         matchmaking_type: matchmakingType,
       });
-    } catch (error) {
-      console.error("Error creating game:", error);
+    } catch (err) {
+      console.error("Error creating game", err);
       setError("Failed to create game");
       setIsCreating(false);
     }
   };
 
-  const handleJoinWithCode = async () => {
+  const handleJoinWithCode = () => {
     if (!socket || !isConnected) {
       setError("Not connected to server");
+      return;
+    }
+
+    if (inviteCode.length !== 8) {
+      setError("Invite code must be 8 characters");
       return;
     }
 
@@ -121,555 +142,199 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
       socket.emit("join_game", {
         invite_code: inviteCode,
       });
-    } catch (error) {
-      console.error("Error joining game:", error);
+    } catch (err) {
+      console.error("Error joining game", err);
       setError("Failed to join game");
       setIsJoining(false);
     }
   };
 
   return (
-    <div className="w-full max-w-7xl mx-auto px-3 sm:px-4 md:px-6 lg:px-8 py-3 sm:py-4 md:py-6 space-y-3 sm:space-y-4 md:space-y-6">
-      {/* Connection Status */}
+    <div className="space-y-6">
       {!isConnected && (
-        <div className="glass rounded-xl sm:rounded-2xl p-2.5 sm:p-3 md:p-4"
-          style={{ borderColor: 'var(--warning)' }}>
-          <div className="flex items-center gap-2 sm:gap-3">
-            <div className="w-1.5 h-1.5 sm:w-2 sm:h-2 rounded-full bg-yellow-400 animate-pulse flex-shrink-0"></div>
-            <span className="font-medium text-xs sm:text-sm md:text-base" style={{ color: 'var(--text-primary)' }}>
-              Connecting to server...
-            </span>
-          </div>
-        </div>
+        <Card className="border border-[var(--glass-border)]">
+          <CardContent className="flex items-center gap-3 py-4 text-sm font-medium" style={{ color: "var(--text-primary)" }}>
+            <span className="flex h-2 w-2 rounded-full bg-yellow-400 animate-pulse" />
+            Waiting for server connection...
+          </CardContent>
+        </Card>
       )}
 
-      {/* Error Display */}
       {error && (
-        <div className="glass rounded-xl sm:rounded-2xl p-2.5 sm:p-3 md:p-4"
-          style={{ borderColor: 'var(--error)' }}>
-          <div className="flex items-center gap-2 sm:gap-3">
-            <svg className="w-4 h-4 sm:w-5 sm:h-5 text-red-400 flex-shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-            </svg>
-            <span className="font-medium text-xs sm:text-sm md:text-base" style={{ color: 'var(--text-primary)' }}>
-              {error}
-            </span>
-          </div>
-        </div>
+        <Card className="border border-[var(--error)]/60">
+          <CardContent className="flex items-center gap-3 py-4 text-sm font-medium text-white">
+            <span className="flex h-2 w-2 rounded-full bg-red-400 animate-pulse" />
+            {error}
+          </CardContent>
+        </Card>
       )}
 
-      {/* Invite Code Display */}
       {createdGame && createdGame.invite_code && (
-        <div className="mb-3 sm:mb-4 md:mb-6">
-          <InviteCodeDisplay
-            inviteCode={createdGame.invite_code}
-            gameId={createdGame.id}
-          />
-        </div>
+        <InviteCodeDisplay inviteCode={createdGame.invite_code} />
       )}
 
-      {/* Main Grid - Create Game and Join with Code */}
-      {isMobile ? (
-        <SwipeableSection
-          sections={[
-            // Create Game Section
-            <div key="create" className="glass rounded-xl sm:rounded-2xl p-4 sm:p-5 md:p-6">
-          <h2 className="text-xl sm:text-2xl font-display font-bold mb-4 sm:mb-6"
-            style={{ color: 'var(--text-primary)' }}>
-            Create New Game
-          </h2>
-
-          <div className="space-y-4 sm:space-y-5">
-            {/* Game Rules */}
-            <div>
-              <label className="block text-sm font-medium mb-2"
-                style={{ color: 'var(--text-secondary)' }}>
-                Game Rules
-              </label>
-              <div className="relative">
-                <select
-                  value={ruleType}
-                  onChange={(e) => setRuleType(e.target.value as RuleType)}
-                  className="w-full px-4 py-3 rounded-xl font-medium focus:outline-none focus:ring-2 transition-all appearance-none cursor-pointer"
-                  style={{
-                    background: 'var(--card-bg)',
-                    color: 'var(--text-primary)',
-                    border: '1px solid var(--card-border)',
-                  }}
-                >
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+        <Card className="border border-[var(--glass-border)]">
+          <CardHeader>
+            <CardTitle>Create a match</CardTitle>
+            <CardDescription>Choose your preferred rules, stake, and matchmaking mode.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-6">
+            <div className="space-y-2">
+              <Label>Game rules</Label>
+              <Select value={ruleType} onValueChange={(value) => setRuleType(value as RuleType)}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Select rule set" />
+                </SelectTrigger>
+                <SelectContent>
                   {RULE_OPTIONS.map((rule) => (
-                    <option key={rule.value} value={rule.value} style={{ background: 'var(--bg-secondary)', color: 'var(--text-primary)' }}>
-                      {rule.flag} {rule.name}
-                    </option>
+                    <SelectItem key={rule.value} value={rule.value}>
+                      <span className="mr-2">{rule.flag}</span>
+                      {rule.name}
+                    </SelectItem>
                   ))}
-                </select>
-                <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none">
-                  <svg className="w-5 h-5" style={{ color: 'var(--text-secondary)' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                  </svg>
-                </div>
-              </div>
+                </SelectContent>
+              </Select>
             </div>
 
-            {/* Stake Amount */}
-            <div>
-              <label className="block text-sm font-medium mb-2"
-                style={{ color: 'var(--text-secondary)' }}>
-                Stake Amount (USDC)
-              </label>
-              <div className="relative">
-                <input
-                  type="number"
-                  value={stake}
-                  onChange={(e) => {
-                    setStake(e.target.value);
-                    setIsCustomStake(true);
-                  }}
-                  min="1"
-                  step="1"
-                  className="w-full px-4 py-3 rounded-xl font-semibold text-lg focus:outline-none focus:ring-2 transition-all"
-                  style={{
-                    background: 'var(--card-bg)',
-                    color: 'var(--text-primary)',
-                    border: '1px solid var(--card-border)',
-                  }}
-                  placeholder="10"
-                />
-                <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-medium"
-                  style={{ color: 'var(--text-muted)' }}>
-                  USDC
-                </span>
-              </div>
-
-              {/* Quick stake buttons */}
-              <div className="grid grid-cols-5 gap-1.5 sm:gap-2 mt-3">
-                {QUICK_STAKES.map((amount) => (
-                  <button
-                    key={amount}
-                    onClick={() => {
-                      setStake(amount.toString());
-                      setIsCustomStake(false);
-                    }}
-                    className={`py-1.5 sm:py-2 px-2 sm:px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all ${
-                      stake === amount.toString() && !isCustomStake ? 'ring-2 ring-white/50' : ''
-                    }`}
-                    style={{
-                      background: stake === amount.toString() && !isCustomStake
-                        ? 'var(--btn-primary-bg)'
-                        : 'var(--card-bg)',
-                      color: 'var(--text-primary)',
-                      border: '1px solid var(--card-border)',
-                    }}
-                  >
-                    {amount}
-                  </button>
-                ))}
-                <button
-                  onClick={() => {
-                    setIsCustomStake(true);
-                    // Focus on the input field
-                    const input = document.querySelector('input[type="number"]') as HTMLInputElement;
-                    if (input) input.focus();
-                  }}
-                  className={`py-1.5 sm:py-2 px-2 sm:px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all ${
-                    isCustomStake ? 'ring-2 ring-white/50' : ''
-                  }`}
-                  style={{
-                    background: isCustomStake
-                      ? 'var(--btn-primary-bg)'
-                      : 'var(--card-bg)',
-                    color: 'var(--text-primary)',
-                    border: '1px solid var(--card-border)',
-                  }}
-                >
-                  Custom
-                </button>
-              </div>
-            </div>
-
-            {/* Matchmaking Type */}
-            <div>
-              <label className="block text-sm font-medium mb-2"
-                style={{ color: 'var(--text-secondary)' }}>
-                Choose Opponent
-              </label>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
-                <button
-                  onClick={() => setMatchmakingType(MatchmakingType.AUTO)}
-                  className={`p-3 sm:p-4 rounded-xl transition-all ${
-                    matchmakingType === MatchmakingType.AUTO ? "ring-2 ring-white/50" : ""
-                  }`}
-                  style={{
-                    background: matchmakingType === MatchmakingType.AUTO
-                      ? 'var(--btn-primary-bg)'
-                      : 'var(--card-bg)',
-                    border: '1px solid var(--card-border)',
-                  }}
-                >
-                  <div className="text-sm font-semibold mb-0.5 sm:mb-1"
-                    style={{ color: 'var(--text-primary)' }}>
-                    Anyone Can Join
-                  </div>
-                  <div className="text-xs"
-                    style={{ color: 'var(--text-secondary)' }}>
-                    Public matchmaking
-                  </div>
-                </button>
-
-                <button
-                  onClick={() => setMatchmakingType(MatchmakingType.INVITE)}
-                  className={`p-3 sm:p-4 rounded-xl transition-all ${
-                    matchmakingType === MatchmakingType.INVITE ? "ring-2 ring-white/50" : ""
-                  }`}
-                  style={{
-                    background: matchmakingType === MatchmakingType.INVITE
-                      ? 'var(--btn-primary-bg)'
-                      : 'var(--card-bg)',
-                    border: '1px solid var(--card-border)',
-                  }}
-                >
-                  <div className="text-sm font-semibold mb-0.5 sm:mb-1"
-                    style={{ color: 'var(--text-primary)' }}>
-                    Invite a Friend
-                  </div>
-                  <div className="text-xs"
-                    style={{ color: 'var(--text-secondary)' }}>
-                    Share game code
-                  </div>
-                </button>
-              </div>
-            </div>
-
-            {/* Create Button */}
-            <button
-              onClick={handleCreateGame}
-              disabled={!isConnected || isCreating}
-              className="btn-primary w-full py-3 sm:py-4 rounded-xl text-sm sm:text-base font-bold disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              {isCreating ? "Creating Game..." : "Connect Wallet to Start"}
-            </button>
-          </div>
-        </div>,
-        // Join with Code Section
-        <div key="join" className="glass rounded-xl sm:rounded-2xl p-4 sm:p-5 md:p-6">
-          <h2 className="text-xl sm:text-2xl font-display font-bold mb-4 sm:mb-6"
-            style={{ color: 'var(--text-primary)' }}>
-            Join with Code
-          </h2>
-
-          <div className="space-y-4 sm:space-y-5">
-            <div>
-              <label className="block text-sm font-medium mb-2"
-                style={{ color: 'var(--text-secondary)' }}>
-                Enter Game Code
-              </label>
-              <input
-                type="text"
-                value={inviteCode}
-                onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
-                placeholder="ABCD1234"
-                maxLength={8}
-                className="w-full px-3 sm:px-4 py-2.5 sm:py-3 text-xl sm:text-2xl font-mono font-bold text-center rounded-xl focus:outline-none focus:ring-2 transition-all uppercase tracking-wider"
-                style={{
-                  background: 'var(--card-bg)',
-                  color: 'var(--text-primary)',
-                  border: '1px solid var(--card-border)',
+            <div className="space-y-3">
+              <Label>Stake amount (USDC)</Label>
+              <Input
+                type="number"
+                min="1"
+                step="1"
+                value={stake}
+                onChange={(event) => {
+                  setStake(event.target.value);
+                  setIsCustomStake(true);
                 }}
+                placeholder="10"
               />
-              <div className="text-center mt-2">
-                <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                  Example Code:
-                </span>
-                <span className="text-xs font-mono font-bold ml-2"
-                  style={{ color: 'var(--text-accent)' }}>
-                  ABCD1234
-                </span>
-              </div>
-            </div>
-
-            <button
-              onClick={handleJoinWithCode}
-              disabled={!isConnected || inviteCode.length !== 8 || isJoining}
-              className="w-full py-3 sm:py-4 rounded-xl text-sm sm:text-base font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-              style={{
-                background: 'var(--success)',
-                color: 'white',
-              }}
-            >
-              {isJoining ? "Joining..." : "Join Game"}
-            </button>
-
-            {/* Visual separator */}
-            <div className="pt-8">
-              <div className="glass rounded-xl p-4">
-                <div className="text-center">
-                  <p className="text-sm font-medium mb-2"
-                    style={{ color: 'var(--text-primary)' }}>
-                    How it works
-                  </p>
-                  <p className="text-xs"
-                    style={{ color: 'var(--text-secondary)' }}>
-                    Ask your friend to create a game with "Invite a Friend" option.
-                    They'll receive a code to share with you.
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>,
-          ]}
-          sectionLabels={["Create Game", "Join Game"]}
-        />
-      ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6">
-          {/* Create Game Section - Desktop */}
-          <div className="glass rounded-xl sm:rounded-2xl p-4 sm:p-5 md:p-6">
-            <h2 className="text-xl sm:text-2xl font-display font-bold mb-4 sm:mb-6"
-              style={{ color: 'var(--text-primary)' }}>
-              Create New Game
-            </h2>
-
-            <div className="space-y-4 sm:space-y-5">
-              {/* Game Rules */}
-              <div>
-                <label className="block text-sm font-medium mb-2"
-                  style={{ color: 'var(--text-secondary)' }}>
-                  Game Rules
-                </label>
-                <div className="relative">
-                  <select
-                    value={ruleType}
-                    onChange={(e) => setRuleType(e.target.value as RuleType)}
-                    className="w-full px-4 py-3 rounded-xl font-medium focus:outline-none focus:ring-2 transition-all appearance-none cursor-pointer"
-                    style={{
-                      background: 'var(--card-bg)',
-                      color: 'var(--text-primary)',
-                      border: '1px solid var(--card-border)',
-                    }}
-                  >
-                    {RULE_OPTIONS.map((rule) => (
-                      <option key={rule.value} value={rule.value} style={{ background: 'var(--bg-secondary)', color: 'var(--text-primary)' }}>
-                        {rule.flag} {rule.name}
-                      </option>
-                    ))}
-                  </select>
-                  <div className="absolute right-4 top-1/2 -translate-y-1/2 pointer-events-none">
-                    <svg className="w-5 h-5" style={{ color: 'var(--text-secondary)' }} fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                    </svg>
-                  </div>
-                </div>
-              </div>
-
-              {/* Stake Amount */}
-              <div>
-                <label className="block text-sm font-medium mb-2"
-                  style={{ color: 'var(--text-secondary)' }}>
-                  Stake Amount (USDC)
-                </label>
-                <div className="relative">
-                  <input
-                    type="number"
-                    value={stake}
-                    onChange={(e) => {
-                      setStake(e.target.value);
-                      setIsCustomStake(true);
-                    }}
-                    min="1"
-                    step="1"
-                    className="w-full px-4 py-3 rounded-xl font-semibold text-lg focus:outline-none focus:ring-2 transition-all"
-                    style={{
-                      background: 'var(--card-bg)',
-                      color: 'var(--text-primary)',
-                      border: '1px solid var(--card-border)',
-                    }}
-                    placeholder="10"
-                  />
-                  <span className="absolute right-4 top-1/2 -translate-y-1/2 text-sm font-medium"
-                    style={{ color: 'var(--text-muted)' }}>
-                    USDC
-                  </span>
-                </div>
-
-                {/* Quick stake buttons */}
-                <div className="grid grid-cols-5 gap-1.5 sm:gap-2 mt-3">
-                  {QUICK_STAKES.map((amount) => (
-                    <button
+              <div className="flex flex-wrap gap-2">
+                {QUICK_STAKES.map((amount) => {
+                  const isActive = stake === amount.toString() && !isCustomStake;
+                  return (
+                    <Button
                       key={amount}
+                      type="button"
+                      variant={isActive ? "primary" : "outline"}
+                      size="sm"
                       onClick={() => {
                         setStake(amount.toString());
                         setIsCustomStake(false);
                       }}
-                      className={`py-1.5 sm:py-2 px-2 sm:px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all ${
-                        stake === amount.toString() && !isCustomStake ? 'ring-2 ring-white/50' : ''
-                      }`}
-                      style={{
-                        background: stake === amount.toString() && !isCustomStake
-                          ? 'var(--btn-primary-bg)'
-                          : 'var(--card-bg)',
-                        color: 'var(--text-primary)',
-                        border: '1px solid var(--card-border)',
-                      }}
                     >
                       {amount}
-                    </button>
-                  ))}
-                  <button
-                    onClick={() => {
-                      setIsCustomStake(true);
-                      // Focus on the input field
-                      const input = document.querySelector('input[type="number"]') as HTMLInputElement;
-                      if (input) input.focus();
-                    }}
-                    className={`py-1.5 sm:py-2 px-2 sm:px-3 rounded-lg text-xs sm:text-sm font-semibold transition-all ${
-                      isCustomStake ? 'ring-2 ring-white/50' : ''
-                    }`}
-                    style={{
-                      background: isCustomStake
-                        ? 'var(--btn-primary-bg)'
-                        : 'var(--card-bg)',
-                      color: 'var(--text-primary)',
-                      border: '1px solid var(--card-border)',
-                    }}
-                  >
-                    Custom
-                  </button>
-                </div>
+                    </Button>
+                  );
+                })}
+                <Button
+                  type="button"
+                  variant={isCustomStake ? "primary" : "outline"}
+                  size="sm"
+                  onClick={() => setIsCustomStake(true)}
+                >
+                  Custom
+                </Button>
               </div>
+              <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                Minimum stake is 1 USDC. Platform fees are applied on payouts.
+              </p>
+            </div>
 
-              {/* Matchmaking Type */}
-              <div>
-                <label className="block text-sm font-medium mb-2"
-                  style={{ color: 'var(--text-secondary)' }}>
-                  Choose Opponent
-                </label>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 sm:gap-3">
-                  <button
-                    onClick={() => setMatchmakingType(MatchmakingType.AUTO)}
-                    className={`p-3 sm:p-4 rounded-xl transition-all ${
-                      matchmakingType === MatchmakingType.AUTO ? "ring-2 ring-white/50" : ""
-                    }`}
-                    style={{
-                      background: matchmakingType === MatchmakingType.AUTO
-                        ? 'var(--btn-primary-bg)'
-                        : 'var(--card-bg)',
-                      border: '1px solid var(--card-border)',
-                    }}
-                  >
-                    <div className="text-sm font-semibold mb-0.5 sm:mb-1"
-                      style={{ color: 'var(--text-primary)' }}>
-                      Anyone Can Join
-                    </div>
-                    <div className="text-xs"
-                      style={{ color: 'var(--text-secondary)' }}>
-                      Public matchmaking
-                    </div>
-                  </button>
-
-                  <button
-                    onClick={() => setMatchmakingType(MatchmakingType.INVITE)}
-                    className={`p-3 sm:p-4 rounded-xl transition-all ${
-                      matchmakingType === MatchmakingType.INVITE ? "ring-2 ring-white/50" : ""
-                    }`}
-                    style={{
-                      background: matchmakingType === MatchmakingType.INVITE
-                        ? 'var(--btn-primary-bg)'
-                        : 'var(--card-bg)',
-                      border: '1px solid var(--card-border)',
-                    }}
-                  >
-                    <div className="text-sm font-semibold mb-0.5 sm:mb-1"
-                      style={{ color: 'var(--text-primary)' }}>
-                      Invite a Friend
-                    </div>
-                    <div className="text-xs"
-                      style={{ color: 'var(--text-secondary)' }}>
-                      Share game code
-                    </div>
-                  </button>
-                </div>
+            <div className="space-y-3">
+              <Label>Choose opponent</Label>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <Button
+                  type="button"
+                  variant={matchmakingType === MatchmakingType.AUTO ? "glass" : "outline"}
+                  className={cn(
+                    "justify-start gap-3",
+                    matchmakingType === MatchmakingType.AUTO && "ring-2 ring-white/30"
+                  )}
+                  onClick={() => setMatchmakingType(MatchmakingType.AUTO)}
+                >
+                  <span className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
+                    Open matchmaking
+                  </span>
+                  <span className="block text-xs" style={{ color: "var(--text-secondary)" }}>
+                    Anyone can join your table
+                  </span>
+                </Button>
+                <Button
+                  type="button"
+                  variant={matchmakingType === MatchmakingType.INVITE ? "glass" : "outline"}
+                  className={cn(
+                    "justify-start gap-3",
+                    matchmakingType === MatchmakingType.INVITE && "ring-2 ring-white/30"
+                  )}
+                  onClick={() => setMatchmakingType(MatchmakingType.INVITE)}
+                >
+                  <span className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
+                    Invite only
+                  </span>
+                  <span className="block text-xs" style={{ color: "var(--text-secondary)" }}>
+                    Share a code with a friend
+                  </span>
+                </Button>
               </div>
+            </div>
 
-              {/* Create Button */}
-              <button
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="text-xs" style={{ color: "var(--text-secondary)" }}>
+                {matchmakingType === MatchmakingType.AUTO
+                  ? "We will match you with the next available player."
+                  : "Your invite code will appear after the game is created."}
+              </div>
+              <Button
+                size="lg"
+                className="sm:w-auto"
                 onClick={handleCreateGame}
                 disabled={!isConnected || isCreating}
-                className="btn-primary w-full py-3 sm:py-4 rounded-xl text-sm sm:text-base font-bold disabled:opacity-50 disabled:cursor-not-allowed"
               >
-                {isCreating ? "Creating Game..." : "Connect Wallet to Start"}
-              </button>
+                {isCreating ? "Creating match..." : "Play"}
+              </Button>
             </div>
-          </div>
+          </CardContent>
+        </Card>
 
-          {/* Join with Code Section - Desktop */}
-          <div className="glass rounded-xl sm:rounded-2xl p-4 sm:p-5 md:p-6">
-            <h2 className="text-xl sm:text-2xl font-display font-bold mb-4 sm:mb-6"
-              style={{ color: 'var(--text-primary)' }}>
-              Join with Code
-            </h2>
-
-            <div className="space-y-4 sm:space-y-5">
-              <div>
-                <label className="block text-sm font-medium mb-2"
-                  style={{ color: 'var(--text-secondary)' }}>
-                  Enter Game Code
-                </label>
-                <input
-                  type="text"
-                  value={inviteCode}
-                  onChange={(e) => setInviteCode(e.target.value.toUpperCase())}
-                  placeholder="ABCD1234"
-                  maxLength={8}
-                  className="w-full px-3 sm:px-4 py-2.5 sm:py-3 text-xl sm:text-2xl font-mono font-bold text-center rounded-xl focus:outline-none focus:ring-2 transition-all uppercase tracking-wider"
-                  style={{
-                    background: 'var(--card-bg)',
-                    color: 'var(--text-primary)',
-                    border: '1px solid var(--card-border)',
-                  }}
-                />
-                <div className="text-center mt-2">
-                  <span className="text-xs" style={{ color: 'var(--text-muted)' }}>
-                    Example Code:
-                  </span>
-                  <span className="text-xs font-mono font-bold ml-2"
-                    style={{ color: 'var(--text-accent)' }}>
-                    ABCD1234
-                  </span>
-                </div>
-              </div>
-
-              <button
-                onClick={handleJoinWithCode}
-                disabled={!isConnected || inviteCode.length !== 8 || isJoining}
-                className="w-full py-3 sm:py-4 rounded-xl text-sm sm:text-base font-bold transition-all disabled:opacity-50 disabled:cursor-not-allowed"
-                style={{
-                  background: 'var(--success)',
-                  color: 'white',
-                }}
-              >
-                {isJoining ? "Joining..." : "Join Game"}
-              </button>
-
-              {/* Visual separator */}
-              <div className="pt-8">
-                <div className="glass rounded-xl p-4">
-                  <div className="text-center">
-                    <p className="text-sm font-medium mb-2"
-                      style={{ color: 'var(--text-primary)' }}>
-                      How it works
-                    </p>
-                    <p className="text-xs"
-                      style={{ color: 'var(--text-secondary)' }}>
-                      Ask your friend to create a game with "Invite a Friend" option.
-                      They'll receive a code to share with you.
-                    </p>
-                  </div>
-                </div>
-              </div>
+        <Card className="border border-[var(--glass-border)]">
+          <CardHeader>
+            <CardTitle>Join by invite</CardTitle>
+            <CardDescription>Enter an invite code to jump straight into a game.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-5">
+            <div className="space-y-2">
+              <Label htmlFor="invite-code">Invite code</Label>
+              <Input
+                id="invite-code"
+                value={inviteCode}
+                maxLength={8}
+                onChange={(event) => setInviteCode(event.target.value.toUpperCase())}
+                placeholder="ABCD1234"
+                className="uppercase tracking-[0.3em] text-center text-lg font-mono"
+              />
+              <p className="text-xs text-center" style={{ color: "var(--text-secondary)" }}>
+                Codes are eight characters long and ignore letter casing.
+              </p>
             </div>
-          </div>
-        </div>
-      )}
+
+            <Button
+              variant="success"
+              size="lg"
+              className="w-full"
+              onClick={handleJoinWithCode}
+              disabled={!isConnected || inviteCode.length !== 8 || isJoining}
+            >
+              {isJoining ? "Joining..." : "Join game"}
+            </Button>
+
+            <div className="rounded-xl border border-white/10 bg-white/10 p-4 text-sm" style={{ color: "var(--text-secondary)" }}>
+              Tip: you can also share a direct link. Anyone who opens it with their connected wallet will join instantly.
+            </div>
+          </CardContent>
+        </Card>
+      </div>
     </div>
   );
 }

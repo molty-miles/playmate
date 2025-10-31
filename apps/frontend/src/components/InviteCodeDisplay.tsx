@@ -2,110 +2,78 @@
 
 import { useState } from "react";
 
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
 interface InviteCodeDisplayProps {
   inviteCode: string;
-  gameId: string;
 }
 
-export function InviteCodeDisplay({ inviteCode, gameId }: InviteCodeDisplayProps) {
+export function InviteCodeDisplay({ inviteCode }: InviteCodeDisplayProps) {
   const [codeCopied, setCodeCopied] = useState(false);
   const [linkCopied, setLinkCopied] = useState(false);
 
-  const inviteUrl = `${window.location.origin}/join/${inviteCode}`;
+  const inviteUrl = typeof window !== "undefined" ? `${window.location.origin}/join/${inviteCode}` : inviteCode;
 
-  const copyCode = async () => {
+  const copyToClipboard = async (value: string, setCopied: (value: boolean) => void) => {
     try {
-      await navigator.clipboard.writeText(inviteCode);
-      setCodeCopied(true);
-      setTimeout(() => setCodeCopied(false), 2000);
+      await navigator.clipboard.writeText(value);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
     } catch (error) {
-      console.error("Failed to copy code:", error);
-    }
-  };
-
-  const copyLink = async () => {
-    try {
-      await navigator.clipboard.writeText(inviteUrl);
-      setLinkCopied(true);
-      setTimeout(() => setLinkCopied(false), 2000);
-    } catch (error) {
-      console.error("Failed to copy link:", error);
+      console.error("Failed to copy", error);
     }
   };
 
   return (
-    <div className="glass rounded-2xl p-6 border-2" style={{ borderColor: 'var(--glass-border)' }}>
-      <div className="text-center mb-4">
-        <h3 className="text-xl font-bold mb-2" style={{ color: 'var(--text-primary)' }}>
-          Game Created!
-        </h3>
-        <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-          Share this code or link with your friend to join
-        </p>
-      </div>
-
-      {/* Invite Code Display */}
-      <div className="card p-4 mb-4">
-        <label className="block text-xs font-semibold mb-2 uppercase tracking-wide"
-          style={{ color: 'var(--text-secondary)' }}>
-          Invite Code
-        </label>
-        <div className="flex items-center justify-between gap-4">
-          <div className="text-3xl font-mono font-bold tracking-wider"
-            style={{ color: 'var(--text-primary)' }}>
-            {inviteCode}
+    <Card className="border border-[var(--glass-border)]">
+      <CardHeader>
+        <CardTitle>Match created</CardTitle>
+        <CardDescription>Share the invite code or link with your opponent to get started.</CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-5">
+        <div className="space-y-2">
+          <Label>Invite code</Label>
+          <div className="flex items-center gap-3">
+            <div
+              className="flex-1 rounded-xl border border-[var(--card-border)] bg-[var(--card-bg)] px-4 py-3 text-center font-mono text-2xl font-semibold tracking-[0.3em]"
+              style={{ color: "var(--text-primary)" }}
+            >
+              {inviteCode}
+            </div>
+            <Button
+              type="button"
+              variant={codeCopied ? "success" : "glass"}
+              onClick={() => copyToClipboard(inviteCode, setCodeCopied)}
+            >
+              {codeCopied ? "Copied" : "Copy"}
+            </Button>
           </div>
-          <button
-            onClick={copyCode}
-            className="px-4 py-2 rounded-lg font-semibold transition-all transform hover:scale-105"
-            style={{
-              background: codeCopied ? 'var(--success)' : 'var(--btn-primary-bg)',
-              color: 'white',
-            }}
-          >
-            {codeCopied ? "✓ Copied!" : "Copy Code"}
-          </button>
         </div>
-      </div>
 
-      {/* Invite Link Display */}
-      <div className="card p-4 mb-4">
-        <label className="block text-xs font-semibold mb-2 uppercase tracking-wide"
-          style={{ color: 'var(--text-secondary)' }}>
-          Invite Link
-        </label>
-        <div className="flex items-center gap-2">
-          <div className="flex-1 text-sm font-mono px-3 py-2 rounded-lg truncate"
-            style={{
-              background: 'var(--card-bg)',
-              color: 'var(--text-primary)',
-              border: '1px solid var(--card-border)',
-            }}>
-            {inviteUrl}
+        <div className="space-y-2">
+          <Label>Invite link</Label>
+          <div className="flex items-center gap-3">
+            <Input readOnly value={inviteUrl} className="font-mono text-xs" />
+            <Button
+              type="button"
+              variant={linkCopied ? "success" : "glass"}
+              onClick={() => copyToClipboard(inviteUrl, setLinkCopied)}
+            >
+              {linkCopied ? "Copied" : "Copy link"}
+            </Button>
           </div>
-          <button
-            onClick={copyLink}
-            className="px-4 py-2 rounded-lg font-semibold whitespace-nowrap transition-all transform hover:scale-105"
-            style={{
-              background: linkCopied ? 'var(--success)' : 'var(--btn-primary-bg)',
-              color: 'white',
-            }}
-          >
-            {linkCopied ? "✓ Copied!" : "Copy Link"}
-          </button>
         </div>
-      </div>
 
-      {/* Waiting Status */}
-      <div className="rounded-lg p-3 text-center"
-        style={{
-          background: 'var(--warning)',
-          border: '1px solid rgba(255, 193, 7, 0.3)',
-        }}>
-        <p className="text-sm font-medium text-white">
-          Waiting for opponent to join...
-        </p>
-      </div>
-    </div>
+        <div
+          className="rounded-xl border border-white/10 bg-white/10 p-4 text-sm font-medium"
+          style={{ color: "var(--text-secondary)" }}
+        >
+          Waiting for an opponent to join. You can leave this page open while they connect.
+        </div>
+      </CardContent>
+    </Card>
   );
 }
