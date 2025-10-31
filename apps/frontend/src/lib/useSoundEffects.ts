@@ -111,13 +111,13 @@ export function useSoundEffects() {
 export function useHapticFeedback() {
   const vibrateLight = useCallback(() => {
     if ('vibrate' in navigator) {
-      navigator.vibrate(10);
+      navigator.vibrate(50);
     }
   }, []);
 
   const vibrateMedium = useCallback(() => {
     if ('vibrate' in navigator) {
-      navigator.vibrate(20);
+      navigator.vibrate(100);
     }
   }, []);
 
@@ -127,9 +127,16 @@ export function useHapticFeedback() {
     }
   }, []);
 
+  const vibrateError = useCallback(() => {
+    if ('vibrate' in navigator) {
+      navigator.vibrate([50, 50, 50]);
+    }
+  }, []);
+
   return {
     vibrateLight,
     vibrateMedium,
     vibrateHeavy,
+    vibrateError,
   };
 }
