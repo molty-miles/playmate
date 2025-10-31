@@ -1,18 +1,20 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { getPieceAt } from "@onchain-checkers/game-engine";
+import { useEffect, useMemo, useState } from "react";
+import { getPieceAt, MoveValidator, getRuleConfig } from "@onchain-checkers/game-engine";
 import {
   BoardState,
   Move,
   PieceType,
   PlayerColor,
   Position,
+  RuleType,
 } from "@onchain-checkers/shared-types";
 import { useHapticFeedback, useSoundEffects } from "@/lib/useSoundEffects";
 
 interface CheckersBoardProps {
   boardState: BoardState;
+  ruleType: RuleType;
   currentTurn: PlayerColor | null;
   playerColor: PlayerColor;
   pendingMove: Move | null;
@@ -22,6 +24,7 @@ interface CheckersBoardProps {
 
 export function CheckersBoard({
   boardState,
+  ruleType,
   currentTurn,
   playerColor,
   pendingMove,
@@ -32,7 +35,12 @@ export function CheckersBoard({
   const [validMoves, setValidMoves] = useState<Position[]>([]);
 
   const { playClickSound, playMoveSound, playCaptureSound, playKingSound } = useSoundEffects();
-  const { vibrateLight, vibrateMedium, vibrateHeavy } = useHapticFeedback();
+  const { vibrateLight, vibrateMedium, vibrateHeavy, vibrateError } = useHapticFeedback();
+
+  const validator = useMemo(() => {
+    const ruleConfig = getRuleConfig(ruleType);
+    return new MoveValidator(ruleConfig);
+  }, [ruleType]);
 
   useEffect(() => {
     if (pendingMove) {
@@ -49,7 +57,10 @@ export function CheckersBoard({
   };
 
   const handleSquareClick = (position: Position) => {
-    if (disabled || currentTurn !== playerColor) return;
+    if (disabled || currentTurn !== playerColor) {
+      vibrateError();
+      return;
+    }
 
     const piece = getPieceAt(boardState, position);
     const isSameSquare = samePosition(selectedSquare, position);
@@ -66,12 +77,29 @@ export function CheckersBoard({
       }
 
       setSelectedSquare(position);
-      setValidMoves([]);
+      
+      const legalMoves = validator.getAllLegalMoves(boardState, position, playerColor);
+      const legalDestinations = legalMoves.map(move => move.to);
+      setValidMoves(legalDestinations);
       onMoveSelected(null);
       return;
     }
 
+    if (piece && piece.color !== playerColor) {
+      vibrateError();
+      return;
+    }
+
     if (selectedSquare) {
+      const isValidDestination = validMoves.some(
+        validMove => validMove.row === position.row && validMove.col === position.col
+      );
+
+      if (!isValidDestination) {
+        vibrateError();
+        return;
+      }
+
       const move: Move = {
         from: selectedSquare,
         to: position,
@@ -94,7 +122,7 @@ export function CheckersBoard({
         vibrateMedium();
       } else {
         playMoveSound();
-        vibrateLight();
+        vibrateMedium();
       }
 
       setValidMoves([position]);
@@ -102,7 +130,7 @@ export function CheckersBoard({
       return;
     }
 
-    onMoveSelected(null);
+    vibrateError();
   };
 
   const isValidMoveSquare = (position: Position): boolean => {

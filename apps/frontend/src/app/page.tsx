@@ -124,7 +124,7 @@ export default function Home() {
   // Generate avatar fallback from address
   const avatarFallback = address ? address.slice(2, 4).toUpperCase() : "??";
   const isGameScreen = currentView === "game";
-  const isDarkNavScreen = currentView === "stats" || isGameScreen;
+  const isDarkNavScreen = isGameScreen;
   
   /**
    * Farcaster Profile Picture Integration
@@ -163,7 +163,14 @@ export default function Home() {
         isGameScreen && "bg-[#12091A]"
       )}
     >
-      <header className="sticky top-0 z-30 border-b border-[color:var(--nav-border)] bg-[color:var(--nav-bg)] backdrop-blur-xl">
+      <header
+        className={cn(
+          "sticky top-0 z-30 border-b backdrop-blur-xl transition-colors",
+          isDarkNavScreen
+            ? "bg-[#12091A] border-transparent"
+            : "bg-white border-gray-200"
+        )}
+      >
         <div className="w-full max-w-7xl mx-auto flex flex-col gap-3 px-4 py-3 md:px-6 md:py-4 md:flex-row md:items-center md:justify-between">
           <div className="flex items-center justify-between gap-4 md:w-auto">
             <Link
@@ -327,7 +334,7 @@ export default function Home() {
           "md:hidden fixed bottom-0 left-0 right-0 z-40 border-t transition-colors",
           isDarkNavScreen
             ? "bg-[#12091A] border-transparent"
-            : "bg-[color:var(--nav-bg)]/95 border-[color:var(--nav-border)] backdrop-blur-xl"
+            : "bg-white border-gray-200"
         )}
       >
         <div className="flex items-center justify-around px-3 py-3">
@@ -340,11 +347,11 @@ export default function Home() {
                 size="sm"
                 className={cn(
                   "flex h-auto flex-col items-center gap-1 rounded-2xl px-3 py-2 text-xs font-semibold transition-all",
-                  isDarkNavScreen ? "text-white/60" : "text-[color:var(--text-muted)]",
+                  isDarkNavScreen ? "text-white/60" : "text-gray-500",
                   active &&
                     (isDarkNavScreen
                       ? "bg-[#24133A] text-white shadow-[0_18px_36px_rgba(36,19,58,0.45)]"
-                      : "bg-[var(--tab-active-bg)] text-[color:var(--text-primary)] shadow-soft")
+                      : "bg-indigo-100 text-indigo-600 shadow-soft")
                 )}
                 onClick={() => setCurrentView(value)}
               >
@@ -354,10 +361,10 @@ export default function Home() {
                     active
                       ? isDarkNavScreen
                         ? "text-white"
-                        : "text-[color:var(--text-primary)]"
+                        : "text-indigo-600"
                       : isDarkNavScreen
                         ? "text-white/60"
-                        : "text-[color:var(--text-muted)]"
+                        : "text-gray-500"
                   )}
                 />
                 <span
@@ -366,10 +373,10 @@ export default function Home() {
                     active
                       ? isDarkNavScreen
                         ? "text-white"
-                        : "text-[color:var(--text-primary)]"
+                        : "text-indigo-600"
                       : isDarkNavScreen
                         ? "text-white/60"
-                        : "text-[color:var(--text-muted)]"
+                        : "text-gray-500"
                   )}
                 >
                   {label}
