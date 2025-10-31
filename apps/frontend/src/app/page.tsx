@@ -24,6 +24,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import {
@@ -119,6 +120,23 @@ export default function Home() {
 
   const nextThemeLabel = theme === "retro" ? "Aqua" : "Retro";
 
+  // Generate avatar fallback from address
+  const avatarFallback = address ? address.slice(2, 4).toUpperCase() : "??";
+  
+  /**
+   * Farcaster Profile Picture Integration
+   * TODO: Replace null with actual Farcaster profile picture URL
+   * 
+   * When Farcaster authentication is implemented:
+   * 1. Fetch user's Farcaster profile from backend API
+   * 2. Extract profile picture URL from Farcaster user data
+   * 3. Use it here: const farcasterProfilePicture = userProfile?.pfp_url
+   * 
+   * For non-Farcaster users, this will remain null and show the fallback avatar
+   * with the address initials instead.
+   */
+  const farcasterProfilePicture = null;
+
   if (!isConnected) {
     return (
       <div
@@ -166,9 +184,14 @@ export default function Home() {
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="glass" size="md" className="gap-2 font-mono text-xs">
-                    <Wallet className="h-4 w-4" />
-                    <span>{truncatedAddress}</span>
+                  <Button variant="glass" size="md" className="gap-2">
+                    <Avatar className="h-6 w-6">
+                      <AvatarImage src={farcasterProfilePicture || undefined} alt={truncatedAddress} />
+                      <AvatarFallback className="text-xs font-bold text-white">
+                        {avatarFallback}
+                      </AvatarFallback>
+                    </Avatar>
+                    <span className="font-mono text-xs">{truncatedAddress}</span>
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-64 bg-[var(--popover)] border-[var(--glass-border)]">
@@ -231,10 +254,15 @@ export default function Home() {
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="glass" className="gap-3 font-mono">
-                  <Wallet className="h-4 w-4" />
-                  <span className="hidden sm:inline">{truncatedAddress}</span>
-                  <span className="sm:hidden">{address?.slice(-4)}</span>
+                <Button variant="glass" className="gap-2">
+                  <Avatar className="h-8 w-8">
+                    <AvatarImage src={farcasterProfilePicture || undefined} alt={truncatedAddress} />
+                    <AvatarFallback className="text-xs font-bold text-white">
+                      {avatarFallback}
+                    </AvatarFallback>
+                  </Avatar>
+                  <span className="hidden sm:inline font-mono">{truncatedAddress}</span>
+                  <span className="sm:hidden font-mono">{address?.slice(-4)}</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-64 bg-[var(--popover)] border-[var(--glass-border)]">

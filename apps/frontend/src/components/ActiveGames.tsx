@@ -4,7 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useAccount } from "wagmi";
 import { Game, GameStatus } from "@onchain-checkers/shared-types";
 import { useExistingSocket } from "../lib/useSocket";
-import { SwipeableSection } from "./SwipeableSection";
+import { CarouselSection } from "./CarouselSection";
 import { useIsMobile } from "../hooks/useMediaQuery";
 
 interface ActiveGamesProps {
@@ -321,7 +321,7 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
       {/* Available Games List */}
       {games.length > 0 ? (
         isMobile ? (
-          <SwipeableSection
+          <CarouselSection
             sections={[
               // In Progress Games
               <div key="in-progress" className="space-y-3 h-full overflow-y-auto">
