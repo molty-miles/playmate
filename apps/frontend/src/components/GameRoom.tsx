@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAccount } from "wagmi";
 import {
   BoardState,
@@ -10,21 +10,14 @@ import {
   Move,
   MoveData,
   PlayerColor,
+  Position,
 } from "@onchain-checkers/shared-types";
 
 import { CheckersBoard } from "./CheckersBoard";
 import { useExistingSocket } from "@/lib/useSocket";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardFooter,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { cn } from "@/lib/utils";
-import { AlertCircle, Crown, Loader2, Trophy, Users2 } from "lucide-react";
+import { AlertCircle, Crown, Loader2, Timer, Trophy, WifiOff } from "lucide-react";
 
 interface GameRoomProps {
   gameId: string;
@@ -36,6 +29,8 @@ type GameWithPlayers = Game & {
   player2_wallet_address?: string | null;
   player1_farcaster_id?: string | null;
   player2_farcaster_id?: string | null;
+  turn_time_limit_seconds?: number | null;
+  turn_time_remaining_seconds?: number | null;
 };
 
 const formatIdentifier = (value?: string | null, fallbackText = "Waiting...") => {
@@ -58,7 +53,7 @@ const getStatusLabel = (status: GameStatus) => {
     case GameStatus.MATCHED:
       return "Matched";
     case GameStatus.PLAYING:
-      return "In progress";
+      return "In Progress";
     case GameStatus.COMPLETED:
       return "Completed";
     case GameStatus.DISPUTED:
@@ -70,23 +65,20 @@ const getStatusLabel = (status: GameStatus) => {
   }
 };
 
-const getStatusTone = (status: GameStatus) => {
-  switch (status) {
-    case GameStatus.WAITING:
-      return "border border-amber-400/30 bg-amber-500/20 text-amber-100";
-    case GameStatus.MATCHED:
-      return "border border-sky-400/30 bg-sky-500/20 text-sky-100";
-    case GameStatus.PLAYING:
-      return "border border-emerald-400/30 bg-emerald-500/20 text-emerald-100";
-    case GameStatus.COMPLETED:
-      return "border border-purple-400/40 bg-purple-500/20 text-purple-100";
-    case GameStatus.DISPUTED:
-      return "border border-red-400/40 bg-red-500/20 text-red-100";
-    case GameStatus.CANCELLED:
-      return "border border-slate-400/40 bg-slate-500/20 text-slate-100";
-    default:
-      return "border border-white/20 bg-white/10 text-white";
-  }
+const matchStatusTone: Record<GameStatus, string> = {
+  [GameStatus.WAITING]: "bg-amber-500/20 text-amber-200",
+  [GameStatus.MATCHED]: "bg-sky-500/20 text-sky-100",
+  [GameStatus.PLAYING]: "bg-emerald-500/25 text-emerald-100",
+  [GameStatus.COMPLETED]: "bg-indigo-500/25 text-indigo-100",
+  [GameStatus.DISPUTED]: "bg-red-500/25 text-red-100",
+  [GameStatus.CANCELLED]: "bg-slate-500/25 text-slate-100",
+};
+
+const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
+const formatPosition = (position: Position, boardSize: number) => {
+  const column = letters[position.col] ?? `C${position.col}`;
+  const row = boardSize - position.row;
+  return `${column}${row}`;
 };
 
 export function GameRoom({ gameId, onBack }: GameRoomProps) {
@@ -99,6 +91,8 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
   const [gameStatus, setGameStatus] = useState<GameStatus>(GameStatus.WAITING);
   const [winner, setWinner] = useState<string | null>(null);
   const [error, setError] = useState<string>("");
+  const [pendingMove, setPendingMove] = useState<Move | null>(null);
+  const [turnTimer, setTurnTimer] = useState<number | null>(null);
 
   const gameRef = useRef<GameWithPlayers | null>(null);
 
@@ -115,6 +109,10 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
           snapshot.player1_farcaster_id ?? prev?.player1_farcaster_id ?? null,
         player2_farcaster_id:
           snapshot.player2_farcaster_id ?? prev?.player2_farcaster_id ?? null,
+        turn_time_limit_seconds:
+          snapshot.turn_time_limit_seconds ?? prev?.turn_time_limit_seconds ?? null,
+        turn_time_remaining_seconds:
+          snapshot.turn_time_remaining_seconds ?? prev?.turn_time_remaining_seconds ?? null,
       };
 
       gameRef.current = merged;
@@ -134,6 +132,14 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
     }
 
     setWinner(snapshot.winner_id || null);
+
+    if (typeof snapshot.turn_time_remaining_seconds === "number") {
+      setTurnTimer(snapshot.turn_time_remaining_seconds);
+    } else if (typeof snapshot.turn_time_limit_seconds === "number") {
+      setTurnTimer(snapshot.turn_time_limit_seconds);
+    } else {
+      setTurnTimer(null);
+    }
   }, []);
 
   const fetchGame = useCallback(async () => {
@@ -198,6 +204,10 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
           incomingWithExtras.player1_farcaster_id ?? current?.player1_farcaster_id ?? null,
         player2_farcaster_id:
           incomingWithExtras.player2_farcaster_id ?? current?.player2_farcaster_id ?? null,
+        turn_time_limit_seconds:
+          incomingWithExtras.turn_time_limit_seconds ?? current?.turn_time_limit_seconds ?? null,
+        turn_time_remaining_seconds:
+          incomingWithExtras.turn_time_remaining_seconds ?? current?.turn_time_remaining_seconds ?? null,
       };
 
       applyGameSnapshot(snapshot);
@@ -226,9 +236,7 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
                 ...prev,
                 board_state: moveData.board_state_after as BoardState,
                 current_turn:
-                  moveData.player_color === PlayerColor.RED
-                    ? PlayerColor.BLACK
-                    : PlayerColor.RED,
+                  moveData.player_color === PlayerColor.RED ? PlayerColor.BLACK : PlayerColor.RED,
               }
             : prev
         );
@@ -237,27 +245,40 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
             ...gameRef.current,
             board_state: moveData.board_state_after as BoardState,
             current_turn:
-              moveData.player_color === PlayerColor.RED
-                ? PlayerColor.BLACK
-                : PlayerColor.RED,
+              moveData.player_color === PlayerColor.RED ? PlayerColor.BLACK : PlayerColor.RED,
           };
         }
       }
       setCurrentTurn(
         moveData.player_color === PlayerColor.RED ? PlayerColor.BLACK : PlayerColor.RED
       );
+
+      const remaining = gameRef.current?.turn_time_remaining_seconds;
+      const limit = gameRef.current?.turn_time_limit_seconds;
+      if (typeof remaining === "number") {
+        setTurnTimer(remaining);
+      } else if (typeof limit === "number") {
+        setTurnTimer(limit);
+      } else {
+        setTurnTimer(null);
+      }
+
+      setPendingMove(null);
       setError("");
     };
 
     const handleInvalidMove = (reason: string) => {
       console.error("Invalid move:", reason);
       setError(`Invalid move: ${reason}`);
+      setPendingMove(null);
     };
 
     const handleGameEnded = (incoming: Game) => {
       mergeWithSnapshot(incoming);
       setGameStatus(GameStatus.COMPLETED);
       setWinner(incoming.winner_id || null);
+      setTurnTimer(null);
+      setPendingMove(null);
     };
 
     const handleSocketError = (err: any) => {
@@ -285,7 +306,26 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
     };
   }, [socket, isConnected, gameId, applyGameSnapshot]);
 
-  const handleMove = (move: Move) => {
+  useEffect(() => {
+    if (currentTurn !== playerColor) {
+      setPendingMove(null);
+    }
+  }, [currentTurn, playerColor]);
+
+  useEffect(() => {
+    if (turnTimer === null) return;
+
+    const interval = window.setInterval(() => {
+      setTurnTimer((prev) => {
+        if (prev === null) return null;
+        return prev > 0 ? prev - 1 : 0;
+      });
+    }, 1000);
+
+    return () => window.clearInterval(interval);
+  }, [turnTimer]);
+
+  const commitMove = (move: Move) => {
     if (!socket || !isConnected || !playerColor) {
       setError("Not connected to server");
       return;
@@ -299,19 +339,36 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
     });
   };
 
+  const handleExitMatch = () => {
+    if (socket) {
+      socket.emit("leave_game", { game_id: gameId });
+    }
+    onBack();
+  };
+
+  const countdownLabel = useMemo(() => {
+    if (turnTimer === null) {
+      return "—:—";
+    }
+    const minutes = Math.floor(turnTimer / 60)
+      .toString()
+      .padStart(2, "0");
+    const seconds = (turnTimer % 60).toString().padStart(2, "0");
+    return `${minutes}:${seconds}`;
+  }, [turnTimer]);
+
   if (!game || !boardState || !playerColor) {
     return (
-      <div
-        className="min-h-screen flex items-center justify-center p-4"
-        style={{ background: "var(--bg-primary)" }}
-      >
-        <Card className="w-full max-w-sm border border-[var(--glass-border)] text-center">
-          <CardHeader className="items-center gap-2">
-            <Loader2 className="h-8 w-8 animate-spin text-white" />
-            <CardTitle className="text-xl text-white">Loading match</CardTitle>
-            <CardDescription>Fetching the latest board state…</CardDescription>
-          </CardHeader>
-        </Card>
+      <div className="min-h-screen flex items-center justify-center bg-[#12091A] px-4">
+        <div className="w-full max-w-sm rounded-3xl border border-white/10 bg-[#24133A] px-6 py-8 text-center shadow-[0_25px_60px_rgba(7,3,18,0.55)]">
+          <div className="flex flex-col items-center gap-4">
+            <Loader2 className="h-10 w-10 animate-spin text-purple-200" />
+            <div className="space-y-1">
+              <p className="text-xl font-semibold text-white">Loading match</p>
+              <p className="text-sm text-white/60">Fetching the latest board state…</p>
+            </div>
+          </div>
+        </div>
       </div>
     );
   }
@@ -335,20 +392,11 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
     ? `AI (${game.ai_difficulty || "medium"})`
     : formatIdentifier(opponentWalletAddress ?? opponentUserId ?? undefined, "Waiting…");
 
-  const myColorLabel = isRedPlayer ? "Red" : "Black";
-  const opponentColorLabel = opponentColor === PlayerColor.RED ? "Red" : "Black";
-
-  const myAvatarGradient =
-    playerColor === PlayerColor.RED
-      ? "bg-gradient-to-br from-red-400 to-pink-500"
-      : "bg-gradient-to-br from-slate-500 to-slate-800";
-  const opponentAvatarGradient =
-    opponentColor === PlayerColor.RED
-      ? "bg-gradient-to-br from-red-400 to-pink-500"
-      : "bg-gradient-to-br from-slate-500 to-slate-800";
+  const myColorLabel = isRedPlayer ? "Red" : "Blue";
+  const opponentColorLabel = opponentColor === PlayerColor.RED ? "Red" : "Blue";
 
   const currentTurnLabel =
-    currentTurn === PlayerColor.RED ? "Red" : currentTurn === PlayerColor.BLACK ? "Black" : "—";
+    currentTurn === PlayerColor.RED ? "Red" : currentTurn === PlayerColor.BLACK ? "Blue" : "—";
 
   const rawStake = Number(game.stake);
   const stakeAmount = Number.isFinite(rawStake) ? rawStake / 1_000_000 : 0;
@@ -360,196 +408,216 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
       : "Practice with a friend without risking USDC."
     : `Stake: ${stakeAmount.toFixed(2)} USDC · Prize: ${prizeAmount.toFixed(2)} USDC`;
 
+  const turnIndicatorText = gameStatus === GameStatus.COMPLETED
+    ? didIWin
+      ? "Match complete — You won!"
+      : "Match complete — Opponent takes it"
+    : isMyTurn
+    ? `Your move (${myColorLabel})`
+    : isAIOpponent && gameStatus === GameStatus.PLAYING
+    ? "AI is planning its move"
+    : `Opponent's move (${opponentColorLabel})`;
+
+  const canSubmitMove =
+    Boolean(pendingMove) &&
+    isMyTurn &&
+    gameStatus === GameStatus.PLAYING;
+
+  const pendingMoveLabel = pendingMove
+    ? `${formatPosition(pendingMove.from, boardState.boardSize)} → ${formatPosition(
+        pendingMove.to,
+        boardState.boardSize
+      )}`
+    : null;
+
+  const infoTiles = [
+    {
+      label: "Rule set",
+      value: formatStatusLabel(String(game.rule_type)),
+    },
+    {
+      label: "Mode",
+      value: isFreePlay ? "Practice" : "Ranked",
+    },
+    {
+      label: "Current turn",
+      value: currentTurnLabel,
+    },
+  ];
+
+  if (!isFreePlay) {
+    infoTiles.splice(1, 0, {
+      label: "Stake",
+      value: `${stakeAmount.toFixed(2)} USDC`,
+    });
+    infoTiles.splice(2, 0, {
+      label: "Prize",
+      value: `${prizeAmount.toFixed(2)} USDC`,
+    });
+  }
+
   return (
-    <div className="min-h-screen" style={{ background: "var(--bg-primary)" }}>
-      <div className="mx-auto flex max-w-7xl flex-col gap-6 px-4 py-6">
-        <Card className="border border-[var(--glass-border)]">
-          <CardHeader className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-            <div className="space-y-1">
-              <CardTitle className="flex items-center gap-3 text-white">
-                {isFreePlay ? <Users2 className="h-5 w-5" /> : <Trophy className="h-5 w-5" />}
-                {isFreePlay ? "Practice match" : "Ranked match"}
-              </CardTitle>
-              <CardDescription>{matchSubtitle}</CardDescription>
+    <div className="min-h-screen bg-[#12091A] pb-24 text-white md:pb-20">
+      <div className="mx-auto flex w-full max-w-5xl flex-col gap-6 px-4 pb-12 pt-6 md:gap-8 md:pb-16 md:pt-10">
+        <div className="rounded-[32px] border border-white/5 bg-[#24133A] p-6 shadow-[0_35px_80px_rgba(7,3,18,0.55)]">
+          <div className="flex flex-col gap-6 md:flex-row md:items-start md:justify-between">
+            <div className="space-y-3">
+              <div className="flex flex-wrap items-center gap-3 text-xs uppercase tracking-[0.4em] text-white/50">
+                <span>{isFreePlay ? "Practice Match" : "Ranked Match"}</span>
+                <span
+                  className={cn(
+                    "rounded-full px-3 py-1 text-[0.65rem] font-semibold tracking-[0.25em]",
+                    matchStatusTone[gameStatus]
+                  )}
+                >
+                  {getStatusLabel(gameStatus)}
+                </span>
+              </div>
+              <div className="space-y-2">
+                <h1 className="text-3xl font-semibold leading-tight md:text-4xl">Checkers Match</h1>
+                <p className="text-sm text-white/60 md:text-base">{matchSubtitle}</p>
+              </div>
             </div>
-            <div className="flex items-center gap-2">
-              <span
-                className={cn(
-                  "rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wide",
-                  getStatusTone(gameStatus)
-                )}
-              >
-                {getStatusLabel(gameStatus)}
-              </span>
+            <div className="flex flex-col items-stretch gap-3 sm:flex-row sm:items-center">
+              <div className="flex items-center gap-2 rounded-2xl border border-purple-500/40 bg-[#321C4F] px-4 py-2 text-sm font-semibold text-purple-100 shadow-[0_0_40px_rgba(168,85,247,0.32)]">
+                <Timer className="h-4 w-4 text-purple-200" />
+                <span>{countdownLabel}</span>
+              </div>
               <Button
                 variant="ghost"
-                className="border border-white/20 text-white hover:bg-white/10"
-                onClick={onBack}
+                className="rounded-2xl border border-white/10 bg-white/5 px-6 py-3 text-sm font-semibold text-white shadow-[0_20px_30px_rgba(8,4,16,0.4)] transition hover:bg-white/10"
+                onClick={handleExitMatch}
               >
-                Leave match
+                Exit Match
               </Button>
             </div>
-          </CardHeader>
-        </Card>
+          </div>
+        </div>
 
         {error && (
-          <Card className="border border-[var(--error)]/60">
-            <CardContent className="flex items-center gap-3 py-4 text-sm font-medium text-white">
-              <AlertCircle className="h-4 w-4" />
-              {error}
-            </CardContent>
-          </Card>
+          <div className="rounded-3xl border border-red-500/40 bg-[#24133A] px-5 py-4 text-sm font-medium text-red-200 shadow-[0_25px_50px_rgba(139,20,74,0.35)]">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="mt-0.5 h-5 w-5 text-red-300" />
+              <span>{error}</span>
+            </div>
+          </div>
         )}
 
         {!isConnected && (
-          <Card className="border border-[var(--warning)]/40">
-            <CardContent className="py-4 text-sm font-medium" style={{ color: "var(--text-primary)" }}>
-              Connection lost. Attempting to reconnect…
-            </CardContent>
-          </Card>
+          <div className="rounded-3xl border border-amber-500/30 bg-[#24133A] px-5 py-4 text-sm font-medium text-amber-200">
+            <div className="flex items-center gap-3">
+              <WifiOff className="h-5 w-5 text-amber-300" />
+              <span>Connection lost. Attempting to reconnect…</span>
+            </div>
+          </div>
         )}
 
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,280px)_minmax(0,1fr)_minmax(0,280px)]">
-          <div className="space-y-4">
-            <Card className="border border-[var(--glass-border)]">
-              <CardHeader>
-                <CardTitle className="text-lg text-white">Opponent</CardTitle>
-                <CardDescription>
-                  {isAIOpponent ? "AI opponent" : opponentIdentifier === "Waiting…" ? "Waiting for player" : "Ready"}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex items-center gap-3">
-                  <div className={cn("h-12 w-12 rounded-full border border-white/20", opponentAvatarGradient)} />
-                  <div className="space-y-1">
-                    <div className="font-mono text-sm text-white break-all">{opponentIdentifier}</div>
-                    <div className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                      Playing as {opponentColorLabel}
-                    </div>
-                  </div>
-                </div>
-                {isAIOpponent && (
-                  <div className="rounded-xl border border-white/10 bg-white/10 px-3 py-2 text-xs" style={{ color: "var(--text-secondary)" }}>
-                    The AI plays quickly and never disconnects. Take your time and practice new strategies.
-                  </div>
-                )}
-              </CardContent>
-            </Card>
-
-            <Card className="border border-[var(--glass-border)]">
-              <CardHeader>
-                <CardTitle className="text-lg text-white">Match details</CardTitle>
-                <CardDescription>Live status of this match.</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3 text-sm">
-                <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-3 py-2">
-                  <span style={{ color: "var(--text-secondary)" }}>Rule set</span>
-                  <span className="font-semibold capitalize text-white">{String(game.rule_type).toLowerCase()}</span>
-                </div>
-                {!isFreePlay && (
-                  <>
-                    <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-3 py-2">
-                      <span style={{ color: "var(--text-secondary)" }}>Stake</span>
-                      <span className="font-semibold text-white">{stakeAmount.toFixed(2)} USDC</span>
-                    </div>
-                    <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-3 py-2">
-                      <span style={{ color: "var(--text-secondary)" }}>Prize</span>
-                      <span className="font-semibold text-white">{prizeAmount.toFixed(2)} USDC</span>
-                    </div>
-                  </>
-                )}
-                <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-3 py-2">
-                  <span style={{ color: "var(--text-secondary)" }}>Current turn</span>
-                  <span className="font-semibold text-white">{currentTurnLabel}</span>
-                </div>
-              </CardContent>
-            </Card>
+        <div className="rounded-3xl border border-white/5 bg-[#24133A] px-5 py-4">
+          <div className="grid gap-4 text-sm text-white/70 sm:grid-cols-2 lg:grid-cols-3">
+            {infoTiles.map((item) => (
+              <div key={item.label} className="flex flex-col gap-1">
+                <span className="text-[0.7rem] uppercase tracking-[0.3em] text-white/40">
+                  {item.label}
+                </span>
+                <span className="text-sm font-semibold text-white">{item.value}</span>
+              </div>
+            ))}
           </div>
+        </div>
 
-          <div className="space-y-4">
-            <Card className="border border-[var(--glass-border)]">
-              <CardHeader className="space-y-2 text-center">
-                <CardTitle className="flex items-center justify-center gap-2 text-xl text-white">
-                  {isMyTurn ? <Crown className="h-5 w-5 text-amber-200" /> : <Users2 className="h-5 w-5" />}
-                  {isMyTurn ? "Your move" : isAIOpponent ? "AI thinking" : "Opponent's move"}
-                </CardTitle>
-                <CardDescription>
-                  {gameStatus === GameStatus.COMPLETED
-                    ? "The match has finished."
-                    : isMyTurn
-                    ? "Select a piece and plan your next move."
-                    : "Waiting for the opponent to move."}
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="rounded-2xl border border-white/10 bg-black/20 p-4">
-                <CheckersBoard
-                  boardState={boardState}
-                  currentTurn={currentTurn}
-                  playerColor={playerColor}
-                  onMove={handleMove}
-                  disabled={!isMyTurn || gameStatus !== GameStatus.PLAYING}
-                />
-              </CardContent>
-            </Card>
+        <div className="rounded-2xl border border-purple-500/50 bg-[#2D1B45] px-4 py-3 text-center text-sm font-semibold uppercase tracking-[0.2em] text-purple-100 shadow-[0_0_35px_rgba(168,85,247,0.35)]">
+          <span className={cn(gameStatus === GameStatus.PLAYING && "animate-pulse")}>{turnIndicatorText}</span>
+        </div>
+
+        <div className="rounded-[36px] border border-white/5 bg-[#24133A] p-3 shadow-[0_45px_90px_rgba(0,0,0,0.6)] md:p-6">
+          <CheckersBoard
+            boardState={boardState}
+            currentTurn={currentTurn}
+            playerColor={playerColor}
+            disabled={!isMyTurn || gameStatus !== GameStatus.PLAYING}
+            pendingMove={pendingMove}
+            onMoveSelected={(move) => {
+              setError("");
+              setPendingMove(move);
+            }}
+          />
+        </div>
+
+        <div className="rounded-3xl border border-white/5 bg-[#24133A] px-5 py-4 text-sm text-white/70">
+          {pendingMoveLabel ? (
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2 text-sm font-semibold text-white">
+                <Crown className="h-4 w-4 text-purple-200" />
+                <span>Move ready</span>
+              </div>
+              <span className="rounded-full bg-[#321C4F] px-3 py-1 text-xs font-semibold uppercase tracking-[0.25em] text-purple-100">
+                {pendingMoveLabel}
+              </span>
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 text-sm">
+              <Crown className="h-4 w-4 text-white/40" />
+              <span>Select a piece and a destination square to queue your move.</span>
+            </div>
+          )}
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <Button
+            className="w-full rounded-3xl bg-purple-600 py-5 text-base font-semibold text-white shadow-[0_30px_50px_rgba(168,85,247,0.35)] transition hover:bg-purple-500 disabled:cursor-not-allowed disabled:bg-purple-900/40 disabled:text-white/50"
+            onClick={() => {
+              if (!pendingMove) return;
+              commitMove(pendingMove);
+              setPendingMove(null);
+            }}
+            disabled={!canSubmitMove}
+          >
+            Make Move
+          </Button>
+          <Button
+            variant="ghost"
+            className="w-full rounded-3xl border border-white/10 bg-gray-700 py-5 text-base font-semibold text-white shadow-[0_25px_45px_rgba(0,0,0,0.45)] transition hover:bg-gray-600"
+            onClick={handleExitMatch}
+          >
+            Resign
+          </Button>
+        </div>
+
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div className="rounded-3xl border border-white/5 bg-[#24133A] px-5 py-4">
+            <p className="text-[0.7rem] uppercase tracking-[0.3em] text-white/40">You</p>
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <span className="font-mono text-sm text-white">{myIdentifier}</span>
+              <span className="rounded-full bg-[#321C4F] px-3 py-1 text-xs font-semibold uppercase tracking-[0.25em] text-purple-100">
+                {myColorLabel}
+              </span>
+            </div>
           </div>
-
-          <div className="space-y-4">
-            <Card className="border border-[var(--glass-border)]">
-              <CardHeader>
-                <CardTitle className="text-lg text-white">You</CardTitle>
-                <CardDescription>Your wallet and color for this match.</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex items-center gap-3">
-                  <div className={cn("h-12 w-12 rounded-full border border-white/20", myAvatarGradient)} />
-                  <div className="space-y-1">
-                    <div className="font-mono text-sm text-white break-all">{myIdentifier}</div>
-                    <div className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                      Playing as {myColorLabel}
-                    </div>
-                  </div>
-                </div>
-                <div className="rounded-xl border border-white/10 bg-white/10 px-3 py-2 text-xs" style={{ color: "var(--text-secondary)" }}>
-                  Moves are validated on-chain rules. Complete captures when available and watch for double jumps!
-                </div>
-              </CardContent>
-            </Card>
-
-            <Card className="border border-[var(--glass-border)]">
-              <CardHeader>
-                <CardTitle className="text-lg text-white">Match summary</CardTitle>
-                <CardDescription>Key facts at a glance.</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-3 text-sm">
-                <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-3 py-2">
-                  <span style={{ color: "var(--text-secondary)" }}>Mode</span>
-                  <span className="font-semibold text-white">{String(game.game_mode).toLowerCase()}</span>
-                </div>
-                <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-3 py-2">
-                  <span style={{ color: "var(--text-secondary)" }}>Players</span>
-                  <span className="font-semibold text-white">
-                    {myColorLabel} vs {opponentColorLabel}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-3 py-2">
-                  <span style={{ color: "var(--text-secondary)" }}>Status</span>
-                  <span className="font-semibold text-white">{getStatusLabel(gameStatus)}</span>
-                </div>
-              </CardContent>
-            </Card>
+          <div className="rounded-3xl border border-white/5 bg-[#24133A] px-5 py-4">
+            <p className="text-[0.7rem] uppercase tracking-[0.3em] text-white/40">Opponent</p>
+            <div className="mt-3 flex items-center justify-between gap-3">
+              <span className="font-mono text-sm text-white">{opponentIdentifier}</span>
+              <span className="rounded-full bg-[#321C4F] px-3 py-1 text-xs font-semibold uppercase tracking-[0.25em] text-purple-100">
+                {opponentColorLabel}
+              </span>
+            </div>
           </div>
         </div>
       </div>
 
       {gameStatus === GameStatus.COMPLETED && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm p-4">
-          <Card className="w-full max-w-md border border-[var(--glass-border)] text-center">
-            <CardHeader className="space-y-2">
-              <CardTitle className="flex items-center justify-center gap-2 text-2xl text-white">
-                {didIWin ? <Trophy className="h-6 w-6" /> : <Users2 className="h-6 w-6" />}
-                {didIWin ? "Victory" : "Good game"}
-              </CardTitle>
-              <CardDescription>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <div className="w-full max-w-md rounded-[32px] border border-white/5 bg-[#24133A] px-6 py-8 text-center shadow-[0_35px_80px_rgba(0,0,0,0.65)]">
+            <div className="space-y-4">
+              <div className="flex items-center justify-center gap-3 text-2xl font-semibold">
+                {didIWin ? (
+                  <Trophy className="h-7 w-7 text-amber-200" />
+                ) : (
+                  <Crown className="h-7 w-7 text-purple-200" />
+                )}
+                <span>{didIWin ? "Victory" : "Good Game"}</span>
+              </div>
+              <p className="text-sm text-white/70">
                 {didIWin
                   ? isFreePlay
                     ? "You outplayed your opponent."
@@ -557,21 +625,15 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
                   : isFreePlay
                   ? "Practice makes perfect—try another match."
                   : "Your opponent takes the prize this time."}
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <p className="text-sm" style={{ color: "var(--text-secondary)" }}>
-                {didIWin
-                  ? "Great job! Return to the lobby to queue for your next challenge."
-                  : "Review the replay in your mind, adjust your tactics, and jump back in."}
               </p>
-            </CardContent>
-            <CardFooter>
-              <Button className="w-full" onClick={onBack}>
-                Return to lobby
+              <Button
+                className="w-full rounded-3xl bg-purple-600 py-4 text-base font-semibold text-white hover:bg-purple-500"
+                onClick={handleExitMatch}
+              >
+                Return to Lobby
               </Button>
-            </CardFooter>
-          </Card>
+            </div>
+          </div>
         </div>
       )}
     </div>
