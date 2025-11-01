@@ -289,17 +289,22 @@ a:hover {
     box-shadow: 0 20px 36px rgba(59, 130, 246, 0.45);
   }
 
-  .checkers-piece.king {
-    background: var(--piece-king);
-    box-shadow: 0 0 0 3px var(--surface-contrast), 0 24px 40px var(--primary);
+  .checkers-piece.king::before {
+    content: "♔";
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 2.5em;
+    color: #FFD700;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.6), 0 0 20px rgba(255, 215, 0, 0.8);
+    z-index: 1;
+    filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.8));
   }
 
-  .checkers-piece.king::after {
-    content: "";
-    position: absolute;
-    inset: 22%;
-    border-radius: 9999px;
-    border: 2px solid var(--surface-contrast);
+  .checkers-piece.king {
+    box-shadow: 0 0 0 3px rgba(255, 215, 0, 0.6), 0 24px 40px rgba(255, 215, 0, 0.4);
   }
 
   .checkers-piece.pending {
