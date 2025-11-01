@@ -5,6 +5,7 @@ import type { ComponentType, SVGProps } from "react";
 import type { Game } from "@onchain-checkers/shared-types";
 import { useAccount, useDisconnect } from "wagmi";
 import Link from "next/link";
+import Image from "next/image";
 
 import { Lobby } from "@/components/Lobby";
 import { GameRoom } from "@/components/GameRoom";
@@ -144,7 +145,16 @@ export default function Home() {
       <div className="min-h-screen flex items-center justify-center bg-[color:var(--bg-primary)] px-4">
         <Card className="w-full max-w-md">
           <CardHeader className="space-y-2 text-center">
-            <CardTitle className="text-3xl">Onchain Checkers</CardTitle>
+            <div className="flex items-center justify-center gap-3 mb-2">
+              <Image
+                src="/logo.png"
+                alt="Onchain Checkers Logo"
+                width={48}
+                height={48}
+                className="w-12 h-12"
+              />
+              <CardTitle className="text-3xl">Onchain Checkers</CardTitle>
+            </div>
             <CardDescription>Stake. Play. Win.</CardDescription>
           </CardHeader>
           <CardContent>
@@ -172,15 +182,24 @@ export default function Home() {
                 event.preventDefault();
                 handleBackToLobby();
               }}
-              className="block space-y-0.5 rounded-lg text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--surface-base)]"
+              className="flex items-center gap-2 rounded-lg text-left transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--surface-base)]"
               title="Return to Play"
             >
-              <h1 className="text-lg font-semibold text-[color:var(--text-primary)] transition-colors hover:text-[color:var(--text-accent)] md:text-xl">
-                Onchain Checkers
-              </h1>
-              <p className="text-xs md:text-sm text-[color:var(--text-muted)]">
-                Stake. Play. Win.
-              </p>
+              <Image
+                src="/logo.png"
+                alt="Onchain Checkers Logo"
+                width={40}
+                height={40}
+                className="w-8 h-8 md:w-10 md:h-10"
+              />
+              <div className="space-y-0.5">
+                <h1 className="text-lg font-semibold text-[color:var(--text-primary)] transition-colors hover:text-[color:var(--text-accent)] md:text-xl">
+                  Onchain Checkers
+                </h1>
+                <p className="text-xs md:text-sm text-[color:var(--text-muted)]">
+                  Stake. Play. Win.
+                </p>
+              </div>
             </Link>
 
             <div className="flex items-center gap-2 md:hidden">
