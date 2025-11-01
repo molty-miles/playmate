@@ -18,7 +18,7 @@ const buttonVariants = cva(
         secondary:
           "bg-[var(--btn-secondary-bg)] text-[color:var(--text-primary)] shadow-soft hover:bg-[var(--btn-secondary-hover)]",
         outline:
-          "border border-[color:var(--outline-strong)] bg-transparent text-[color:var(--text-primary)] hover:bg-[var(--control-hover)]",
+          "border-2 border-[color:var(--outline-strong)] bg-transparent text-[color:var(--text-primary)] hover:bg-[var(--control-hover)]",
         glass:
           "border border-[color:var(--card-border)] bg-[color:var(--surface-muted)]/80 text-[color:var(--text-primary)] shadow-soft backdrop-blur-md hover:bg-[var(--surface-muted)]",
         ghost:
