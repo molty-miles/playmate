@@ -146,14 +146,18 @@ const cached = gameStateCache.getState(gameId);
 
 ## Database Migration Instructions
 
-To apply the database changes, run the migration:
+To apply the database changes, run the Drizzle migration:
 
 ```bash
 cd apps/backend
-psql -d your_database_name -f src/db/migrations/add_pause_fields.sql
+pnpm db:migrate
 ```
 
-Or use your preferred migration tool to execute the SQL in `add_pause_fields.sql`.
+This will apply migration `0002_add_pause_fields.sql` which adds:
+- `paused` status to the `game_status` enum
+- `paused_by` and `paused_at` columns to the `games` table
+- Foreign key constraint for `paused_by`
+- Indexes for performance optimization
 
 ## Testing Checklist
 
