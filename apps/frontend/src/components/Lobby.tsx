@@ -35,6 +35,9 @@ const RULE_OPTIONS = [
 
 const QUICK_STAKES = [5, 10, 25, 50];
 
+const SOLID_SELECTED_BUTTON_CLASSES =
+  "border-transparent bg-indigo-600 text-white !shadow-md hover:bg-indigo-700 hover:!shadow-lg focus-visible:ring-indigo-500 dark:bg-indigo-500 dark:hover:bg-indigo-400";
+
 export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
   const { socket, isConnected } = useExistingSocket();
   const [ruleType, setRuleType] = useState<RuleType>(RuleType.INTERNATIONAL);
@@ -252,6 +255,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
                       type="button"
                       variant={isActive ? "primary" : "outline"}
                       size="sm"
+                      className={cn(isActive && SOLID_SELECTED_BUTTON_CLASSES)}
                       onClick={() => {
                         setStake(amount.toString());
                         setIsCustomStake(false);
@@ -265,6 +269,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
                   type="button"
                   variant={isCustomStake ? "primary" : "outline"}
                   size="sm"
+                  className={cn(isCustomStake && SOLID_SELECTED_BUTTON_CLASSES)}
                   onClick={() => setIsCustomStake(true)}
                 >
                   Custom
@@ -281,6 +286,9 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
                 <Button
                   type="button"
                   variant={matchmakingType === MatchmakingType.AUTO ? "primary" : "outline"}
+                  className={cn(
+                    matchmakingType === MatchmakingType.AUTO && SOLID_SELECTED_BUTTON_CLASSES
+                  )}
                   onClick={() => setMatchmakingType(MatchmakingType.AUTO)}
                 >
                   Auto Matchmaking
@@ -288,6 +296,9 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
                 <Button
                   type="button"
                   variant={matchmakingType === MatchmakingType.INVITE ? "primary" : "outline"}
+                  className={cn(
+                    matchmakingType === MatchmakingType.INVITE && SOLID_SELECTED_BUTTON_CLASSES
+                  )}
                   onClick={() => setMatchmakingType(MatchmakingType.INVITE)}
                 >
                   Invite Only
@@ -303,7 +314,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
               </div>
               <Button
                 size="lg"
-                className="sm:w-auto"
+                className={cn("sm:w-auto", SOLID_SELECTED_BUTTON_CLASSES)}
                 onClick={handleCreateGame}
                 disabled={!isConnected || isCreating}
               >
@@ -423,6 +434,7 @@ function CreateMatchSection({
                   type="button"
                   variant={isActive ? "primary" : "outline"}
                   size="sm"
+                  className={cn(isActive && SOLID_SELECTED_BUTTON_CLASSES)}
                   onClick={() => {
                     setStake(amount.toString());
                     setIsCustomStake(false);
@@ -436,6 +448,7 @@ function CreateMatchSection({
               type="button"
               variant={isCustomStake ? "primary" : "outline"}
               size="sm"
+              className={cn(isCustomStake && SOLID_SELECTED_BUTTON_CLASSES)}
               onClick={() => setIsCustomStake(true)}
             >
               Custom
@@ -452,6 +465,9 @@ function CreateMatchSection({
             <Button
               type="button"
               variant={matchmakingType === MatchmakingType.AUTO ? "primary" : "outline"}
+              className={cn(
+                matchmakingType === MatchmakingType.AUTO && SOLID_SELECTED_BUTTON_CLASSES
+              )}
               onClick={() => setMatchmakingType(MatchmakingType.AUTO)}
             >
               Auto Matchmaking
@@ -459,6 +475,9 @@ function CreateMatchSection({
             <Button
               type="button"
               variant={matchmakingType === MatchmakingType.INVITE ? "primary" : "outline"}
+              className={cn(
+                matchmakingType === MatchmakingType.INVITE && SOLID_SELECTED_BUTTON_CLASSES
+              )}
               onClick={() => setMatchmakingType(MatchmakingType.INVITE)}
             >
               Invite Only
@@ -475,7 +494,7 @@ function CreateMatchSection({
           <Button
             size="lg"
             variant="primary"
-            className="sm:w-auto w-full"
+            className={cn("w-full sm:w-auto", SOLID_SELECTED_BUTTON_CLASSES)}
             onClick={handleCreateGame}
             disabled={!isConnected || isCreating}
           >
