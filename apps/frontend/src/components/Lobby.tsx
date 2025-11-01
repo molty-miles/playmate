@@ -280,35 +280,17 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
               <div className="grid gap-3 sm:grid-cols-2">
                 <Button
                   type="button"
-                  variant={matchmakingType === MatchmakingType.AUTO ? "glass" : "outline"}
-                  className={cn(
-                    "justify-start gap-3",
-                    matchmakingType === MatchmakingType.AUTO && "ring-2 ring-white/30"
-                  )}
+                  variant={matchmakingType === MatchmakingType.AUTO ? "primary" : "outline"}
                   onClick={() => setMatchmakingType(MatchmakingType.AUTO)}
                 >
-                  <span className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-                    Open matchmaking
-                  </span>
-                  <span className="block text-xs" style={{ color: "var(--text-secondary)" }}>
-                    Anyone can join your table
-                  </span>
+                  Auto Matchmaking
                 </Button>
                 <Button
                   type="button"
-                  variant={matchmakingType === MatchmakingType.INVITE ? "glass" : "outline"}
-                  className={cn(
-                    "justify-start gap-3",
-                    matchmakingType === MatchmakingType.INVITE && "ring-2 ring-white/30"
-                  )}
+                  variant={matchmakingType === MatchmakingType.INVITE ? "primary" : "outline"}
                   onClick={() => setMatchmakingType(MatchmakingType.INVITE)}
                 >
-                  <span className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-                    Invite only
-                  </span>
-                  <span className="block text-xs" style={{ color: "var(--text-secondary)" }}>
-                    Share a code with a friend
-                  </span>
+                  Invite Only
                 </Button>
               </div>
             </div>
@@ -469,35 +451,17 @@ function CreateMatchSection({
           <div className="grid gap-3 sm:grid-cols-2">
             <Button
               type="button"
-              variant={matchmakingType === MatchmakingType.AUTO ? "glass" : "outline"}
-              className={cn(
-                "justify-start gap-3 flex-col items-start h-auto py-3",
-                matchmakingType === MatchmakingType.AUTO && "ring-2 ring-white/30"
-              )}
+              variant={matchmakingType === MatchmakingType.AUTO ? "primary" : "outline"}
               onClick={() => setMatchmakingType(MatchmakingType.AUTO)}
             >
-              <span className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-                Open matchmaking
-              </span>
-              <span className="block text-xs" style={{ color: "var(--text-secondary)" }}>
-                Anyone can join your table
-              </span>
+              Auto Matchmaking
             </Button>
             <Button
               type="button"
-              variant={matchmakingType === MatchmakingType.INVITE ? "glass" : "outline"}
-              className={cn(
-                "justify-start gap-3 flex-col items-start h-auto py-3",
-                matchmakingType === MatchmakingType.INVITE && "ring-2 ring-white/30"
-              )}
+              variant={matchmakingType === MatchmakingType.INVITE ? "primary" : "outline"}
               onClick={() => setMatchmakingType(MatchmakingType.INVITE)}
             >
-              <span className="text-sm font-semibold" style={{ color: "var(--text-primary)" }}>
-                Invite only
-              </span>
-              <span className="block text-xs" style={{ color: "var(--text-secondary)" }}>
-                Share a code with a friend
-              </span>
+              Invite Only
             </Button>
           </div>
         </div>
