@@ -335,12 +335,13 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
           </div>
         )}
 
-        <div className="flex w-full max-w-2xl flex-col items-stretch gap-3 md:flex-row md:items-center md:justify-between">
+        {/* Desktop: Both buttons side by side */}
+        <div className="hidden md:flex w-full max-w-2xl items-center justify-between gap-3">
           <button
             type="button"
             className={cn(
-              "w-full rounded-2xl px-6 py-4 text-center text-sm font-semibold uppercase tracking-wider transition-all",
-              "border shadow-lg md:flex-1",
+              "flex-1 rounded-2xl px-6 py-4 text-center text-sm font-semibold uppercase tracking-wider transition-all",
+              "border shadow-lg",
               isMyTurn && gameStatus === GameStatus.PLAYING
                 ? "border-[color:var(--primary)]/50 bg-[color:var(--primary)]/20 text-[color:var(--primary)] animate-pulse shadow-[color:var(--primary)]/30"
                 : isAIOpponent && !isMyTurn && gameStatus === GameStatus.PLAYING
@@ -364,7 +365,7 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
           <Button
             type="button"
             variant="ghost"
-            className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] px-6 py-4 text-sm font-semibold text-[color:var(--destructive)] shadow-lg transition hover:bg-[color:var(--destructive)]/10 md:w-auto md:min-w-[160px]"
+            className="flex items-center justify-center gap-2 rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] px-6 py-4 text-sm font-semibold text-[color:var(--destructive)] shadow-lg transition hover:bg-[color:var(--destructive)]/10 min-w-[160px]"
             onClick={handleExitMatch}
             title="Leave game"
             aria-label="Leave game"
@@ -372,6 +373,34 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
             <DoorOpen className="h-5 w-5" />
             <span>Exit Match</span>
           </Button>
+        </div>
+
+        {/* Mobile: Turn indicator at top */}
+        <div className="w-full max-w-2xl md:hidden">
+          <button
+            type="button"
+            className={cn(
+              "w-full rounded-2xl px-6 py-4 text-center text-sm font-semibold uppercase tracking-wider transition-all",
+              "border shadow-lg",
+              isMyTurn && gameStatus === GameStatus.PLAYING
+                ? "border-[color:var(--primary)]/50 bg-[color:var(--primary)]/20 text-[color:var(--primary)] animate-pulse shadow-[color:var(--primary)]/30"
+                : isAIOpponent && !isMyTurn && gameStatus === GameStatus.PLAYING
+                ? "border-[color:var(--secondary)]/50 bg-[color:var(--secondary)]/20 text-[color:var(--secondary)] animate-pulse shadow-[color:var(--secondary)]/30"
+                : "border-[color:var(--border)] bg-[color:var(--muted)]/30 text-[color:var(--muted-foreground)]"
+            )}
+            disabled
+            title={turnIndicatorText}
+          >
+            {gameStatus === GameStatus.COMPLETED
+              ? didIWin
+                ? "Victory"
+                : "Defeated"
+              : isMyTurn
+              ? `Your Turn (${myColorLabel})`
+              : isAIOpponent && gameStatus === GameStatus.PLAYING
+              ? "AI Thinking"
+              : `Opponent's Turn`}
+          </button>
         </div>
 
         <div className="w-full max-w-2xl rounded-3xl border border-[color:var(--card-border)] bg-[color:var(--card)] p-3 shadow-[0_25px_60px_rgba(0,0,0,0.15)] md:p-6">
@@ -396,6 +425,21 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
               }
             }}
           />
+        </div>
+
+        {/* Mobile: Exit button at bottom */}
+        <div className="w-full max-w-2xl md:hidden">
+          <Button
+            type="button"
+            variant="ghost"
+            className="flex w-full items-center justify-center gap-2 rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] px-6 py-4 text-sm font-semibold text-[color:var(--destructive)] shadow-lg transition hover:bg-[color:var(--destructive)]/10"
+            onClick={handleExitMatch}
+            title="Leave game"
+            aria-label="Leave game"
+          >
+            <DoorOpen className="h-5 w-5" />
+            <span>Exit Match</span>
+          </Button>
         </div>
       </div>
 
