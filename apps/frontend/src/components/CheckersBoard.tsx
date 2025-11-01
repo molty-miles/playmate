@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { memo, useEffect, useMemo, useState, useCallback } from "react";
 import { getPieceAt, MoveValidator, getRuleConfig } from "@onchain-checkers/game-engine";
 import {
   BoardState,
@@ -22,7 +22,7 @@ interface CheckersBoardProps {
   disabled?: boolean;
 }
 
-export function CheckersBoard({
+export const CheckersBoard = memo(function CheckersBoard({
   boardState,
   ruleType,
   currentTurn,
@@ -56,7 +56,7 @@ export function CheckersBoard({
     return a.row === b.row && a.col === b.col;
   };
 
-  const handleSquareClick = (position: Position) => {
+  const handleSquareClick = useCallback((position: Position) => {
     if (disabled || currentTurn !== playerColor) {
       vibrateError();
       return;
@@ -131,7 +131,24 @@ export function CheckersBoard({
     }
 
     vibrateError();
-  };
+  }, [
+    disabled,
+    currentTurn,
+    playerColor,
+    boardState,
+    selectedSquare,
+    validMoves,
+    validator,
+    onMoveSelected,
+    playClickSound,
+    vibrateLight,
+    vibrateError,
+    playKingSound,
+    vibrateHeavy,
+    playCaptureSound,
+    vibrateMedium,
+    playMoveSound,
+  ]);
 
   const isValidMoveSquare = (position: Position): boolean => {
     if (pendingMove && pendingMove.to.row === position.row && pendingMove.to.col === position.col) {
@@ -196,4 +213,4 @@ export function CheckersBoard({
       )}
     </div>
   );
-}
+});
