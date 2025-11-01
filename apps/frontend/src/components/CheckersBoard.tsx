@@ -149,25 +149,29 @@ export function CheckersBoard({
     return selectedSquare !== null && selectedSquare.row === position.row && selectedSquare.col === position.col;
   };
 
+  const boardSize = boardState.boardSize;
+
   return (
     <div
       className="checkers-board"
       style={{
-        gridTemplateColumns: `repeat(${boardState.boardSize}, 1fr)`,
-        gridTemplateRows: `repeat(${boardState.boardSize}, 1fr)`,
+        gridTemplateColumns: `repeat(${boardSize}, 1fr)`,
+        gridTemplateRows: `repeat(${boardSize}, 1fr)`,
       }}
     >
-      {Array.from({ length: boardState.boardSize }).map((_, row) =>
-        Array.from({ length: boardState.boardSize }).map((_, col) => {
-          const position: Position = { row, col };
+      {Array.from({ length: boardSize }).map((_, displayRow) =>
+        Array.from({ length: boardSize }).map((_, displayCol) => {
+          const boardRow = boardSize - 1 - displayRow;
+          const boardCol = boardSize - 1 - displayCol;
+          const position: Position = { row: boardRow, col: boardCol };
           const piece = getPieceAt(boardState, position);
-          const isDark = (row + col) % 2 === 1;
+          const isDark = (position.row + position.col) % 2 === 1;
           const selected = isSelectedSquare(position);
           const valid = isValidMoveSquare(position);
 
           return (
             <div
-              key={`${row}-${col}`}
+              key={`${position.row}-${position.col}`}
               className={`checkers-square ${isDark ? "dark" : "light"} ${
                 selected ? "selected" : ""
               } ${valid ? "valid-move" : ""}`}
@@ -179,8 +183,8 @@ export function CheckersBoard({
                     piece.type === PieceType.KING ? "king" : ""
                   } ${
                     pendingMove &&
-                    pendingMove.from.row === row &&
-                    pendingMove.from.col === col
+                    pendingMove.from.row === position.row &&
+                    pendingMove.from.col === position.col
                       ? "pending"
                       : ""
                   }`}
