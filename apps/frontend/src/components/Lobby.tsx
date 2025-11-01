@@ -36,7 +36,7 @@ const RULE_OPTIONS = [
 const QUICK_STAKES = [5, 10, 25, 50];
 
 const SOLID_SELECTED_BUTTON_CLASSES =
-  "border-transparent bg-indigo-600 text-white !shadow-md hover:bg-indigo-700 hover:!shadow-lg focus-visible:ring-indigo-500 dark:bg-indigo-500 dark:hover:bg-indigo-400";
+  "border-transparent bg-[color:var(--success)] text-white !shadow-md hover:brightness-105 hover:!shadow-lg focus-visible:ring-[color:var(--success)]";
 
 export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
   const { socket, isConnected } = useExistingSocket();
