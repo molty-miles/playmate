@@ -87,9 +87,9 @@ importers:
 
   apps/frontend:
     dependencies:
-      '@farcaster/frame-sdk':
-        specifier: ^0.1.12
-        version: 0.1.12(typescript@5.9.3)
+      '@farcaster/miniapp-sdk':
+        specifier: ^0.1.4
+        version: 0.1.10(typescript@5.9.3)
       '@onchain-checkers/game-engine':
         specifier: workspace:*
         version: link:../../packages/game-engine
@@ -1784,25 +1784,8 @@ packages:
       '@ethersproject/strings': 5.8.0
     dev: true
 
-  /@farcaster/frame-sdk@0.1.12(typescript@5.9.3):
-    resolution: {integrity: sha512-qlikvkxsrsvKGutr3PM3Yvsuni2Fku15aPagrCyHZWbYAJrZ4mRJM6u9S8eLAXMMnYd9gJ9yor6COYgmZMBOgQ==}
-    engines: {node: '>=22.11.0'}
-    dependencies:
-      '@farcaster/miniapp-sdk': 0.2.1(typescript@5.9.3)
-      '@farcaster/quick-auth': 0.0.8(typescript@5.9.3)
-      comlink: 4.4.2
-      eventemitter3: 5.0.1
-      ox: 0.4.4(typescript@5.9.3)
-    transitivePeerDependencies:
-      - bufferutil
-      - encoding
-      - typescript
-      - utf-8-validate
-      - zod
-    dev: false
-
-  /@farcaster/miniapp-core@0.4.1(typescript@5.9.3):
-    resolution: {integrity: sha512-20FxHTRToYUKx7CQ8PvIy9OoQ6XjdmF1pRMS7dsj37qdqjVDeEkYoK8yXwnoReZoJRcYwIg8P3i6V8bTWNR5mg==}
+  /@farcaster/miniapp-core@0.3.9(typescript@5.9.3):
+    resolution: {integrity: sha512-7k2AHYycFABUEQFHGqsuZr6P6UQOE2WO4/Qj/kQ1ydKA8QjrWxO4HjiPfnTdvqH0xOKtdavbFOV5lK5bDLkemw==}
     dependencies:
       '@solana/web3.js': 1.98.4(typescript@5.9.3)
       ox: 0.4.4(typescript@5.9.3)(zod@3.25.76)
@@ -1814,10 +1797,10 @@ packages:
       - utf-8-validate
     dev: false
 
-  /@farcaster/miniapp-sdk@0.2.1(typescript@5.9.3):
-    resolution: {integrity: sha512-2SnDeOtDdlN1lGQt7UyH2jkrZRQDOkmhcrlzNWazYChyPh9XfV8+9fMS+Lr/E2pEws9Q40Xl9POrCzdpUC19lg==}
+  /@farcaster/miniapp-sdk@0.1.10(typescript@5.9.3):
+    resolution: {integrity: sha512-ueoEAH3N7hIrV+L9pXdLJZpOY1GsOuwKN7MckouSEWY98H5A7KVajyGmGSDDVzjRWpu7Vndu4NZUHoOhF4nTOA==}
     dependencies:
-      '@farcaster/miniapp-core': 0.4.1(typescript@5.9.3)
+      '@farcaster/miniapp-core': 0.3.9(typescript@5.9.3)
       '@farcaster/quick-auth': 0.0.6(typescript@5.9.3)
       comlink: 4.4.2
       eventemitter3: 5.0.1
@@ -1832,16 +1815,6 @@ packages:
 
   /@farcaster/quick-auth@0.0.6(typescript@5.9.3):
     resolution: {integrity: sha512-tiZndhpfDtEhaKlkmS5cVDuS+A/tafqZT3y9I44rC69m3beJok6e8dIH2JhxVy3EvOWTyTBnrmNn6GOOh+qK6A==}
-    peerDependencies:
-      typescript: 5.8.3
-    dependencies:
-      jose: 5.10.0
-      typescript: 5.9.3
-      zod: 3.25.76
-    dev: false
-
-  /@farcaster/quick-auth@0.0.8(typescript@5.9.3):
-    resolution: {integrity: sha512-NRIq1BcbcQCC6xBF5owfckkY00xKQVpqhpLNl5rICVpl0xeDsiVbkenIrHaUuyjtCK2W28YVc2ZCFRyz9ERHKg==}
     peerDependencies:
       typescript: 5.8.3
     dependencies:

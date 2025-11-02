@@ -1,16 +1,34 @@
 {
   "name": "Onchain Checkers",
   "short_name": "Checkers",
-  "description": "Skill-based real-money checkers on Base",
+  "description": "Skill-based real-money checkers on Base. Play for real money with USDC stakes.",
   "start_url": "/",
   "display": "standalone",
+  "orientation": "portrait",
   "background_color": "#0f172a",
   "theme_color": "#3b82f6",
+  "scope": "/",
   "icons": [
     {
       "src": "/logo.png",
       "sizes": "512x512",
-      "type": "image/png"
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "categories": ["games", "entertainment"],
+  "shortcuts": [
+    {
+      "name": "Play Now",
+      "short_name": "Play",
+      "description": "Start a new game",
+      "url": "/",
+      "icons": [
+        {
+          "src": "/logo.png",
+          "sizes": "512x512"
+        }
+      ]
     }
   ]
 }

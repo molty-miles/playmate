@@ -2,29 +2,45 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Providers } from "./providers";
 
+const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+
 export const metadata: Metadata = {
   title: "Onchain Checkers",
-  description: "Skill-based real-money checkers on Base",
-  metadataBase: new URL(process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000"),
+  description: "Skill-based real-money checkers on Base. Play for real money with USDC stakes.",
+  metadataBase: new URL(appUrl),
   manifest: "/manifest.json",
   openGraph: {
     title: "Onchain Checkers",
-    description: "Skill-based real-money checkers on Base",
-    images: ["/logo.png"],
+    description: "Skill-based real-money checkers on Base. Play for real money with USDC stakes.",
+    url: appUrl,
+    siteName: "Onchain Checkers",
+    images: [
+      {
+        url: "/logo.png",
+        width: 512,
+        height: 512,
+        alt: "Onchain Checkers Logo",
+      },
+    ],
+    locale: "en_US",
     type: "website",
   },
   twitter: {
     card: "summary_large_image",
     title: "Onchain Checkers",
-    description: "Skill-based real-money checkers on Base",
+    description: "Skill-based real-money checkers on Base. Play for real money with USDC stakes.",
     images: ["/logo.png"],
+    creator: "@onchain_checkers",
   },
   other: {
     "fc:frame": "vNext",
-    "fc:frame:image": "/logo.png",
+    "fc:frame:image": `${appUrl}/logo.png`,
+    "fc:frame:image:aspect_ratio": "1:1",
     "fc:frame:button:1": "Play Checkers",
     "fc:frame:button:1:action": "link",
-    "fc:frame:button:1:target": process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000",
+    "fc:frame:button:1:target": appUrl,
+    "og:image:width": "512",
+    "og:image:height": "512",
   },
 };
 
