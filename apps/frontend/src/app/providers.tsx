@@ -7,9 +7,11 @@ import { useState, useEffect, useMemo } from "react";
 import { ThemeProvider } from "@/lib/ThemeContext";
 import { useSocket } from "@/lib/useSocket";
 import { BackgroundMusic } from "@/components/BackgroundMusic";
+import { useFarcasterContext } from "@/lib/farcaster";
 
 function SocketInitializer({ children }: { children: React.ReactNode }) {
   const { address, isConnected } = useAccount();
+  const { context, isFarcaster, user } = useFarcasterContext();
   const [isMounted, setIsMounted] = useState(false);
 
   // Ensure client-side only rendering to avoid hydration errors
@@ -21,10 +23,10 @@ function SocketInitializer({ children }: { children: React.ReactNode }) {
   const auth = useMemo(() => {
     if (!isMounted || !isConnected || !address) return undefined;
     return {
-      farcaster_id: address, // Using wallet address as farcaster_id for now
+      farcaster_id: isFarcaster && user ? user.fid.toString() : address,
       wallet_address: address,
     };
-  }, [isMounted, isConnected, address]);
+  }, [isMounted, isConnected, address, isFarcaster, user]);
 
   // Initialize socket when wallet is connected
   useSocket(auth);

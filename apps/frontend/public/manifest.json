@@ -1,0 +1,16 @@
+{
+  "name": "Onchain Checkers",
+  "short_name": "Checkers",
+  "description": "Skill-based real-money checkers on Base",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#0f172a",
+  "theme_color": "#3b82f6",
+  "icons": [
+    {
+      "src": "/logo.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

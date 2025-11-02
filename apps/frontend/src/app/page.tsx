@@ -16,6 +16,7 @@ import { ConnectWallet } from "@/components/ConnectWallet";
 import { useTheme } from "@/lib/ThemeContext";
 import { useExistingSocket } from "@/lib/useSocket";
 import { disconnectSocket } from "@/lib/socket";
+import { useFarcasterContext } from "@/lib/farcaster";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -63,6 +64,7 @@ export default function Home() {
   const { disconnect } = useDisconnect();
   const { theme, toggleTheme } = useTheme();
   const { socket } = useExistingSocket();
+  const { isFarcaster, user } = useFarcasterContext();
   const [currentView, setCurrentView] = useState<View>("play");
   const [currentGameId, setCurrentGameId] = useState<string | null>(null);
   const [copyState, setCopyState] = useState<"idle" | "copied">("idle");
@@ -126,19 +128,9 @@ export default function Home() {
   const avatarFallback = address ? address.slice(2, 4).toUpperCase() : "??";
   const isGameScreen = currentView === "game";
 
-  /**
-   * Farcaster Profile Picture Integration
-
-   * 
-   * When Farcaster authentication is implemented:
-   * 1. Fetch user's Farcaster profile from backend API
-   * 2. Extract profile picture URL from Farcaster user data
-   * 3. Use it here: const farcasterProfilePicture = userProfile?.pfp_url
-   * 
-   * For non-Farcaster users, this will remain null and show the fallback avatar
-   * with the address initials instead.
-   */
-  const farcasterProfilePicture = null;
+  // Use Farcaster profile picture if available
+  const farcasterProfilePicture = isFarcaster && user?.pfpUrl ? user.pfpUrl : null;
+  const displayName = isFarcaster && user ? user.displayName || user.username : truncatedAddress;
 
   if (!isConnected) {
     return (
