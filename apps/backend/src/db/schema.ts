@@ -46,8 +46,11 @@ export const aiDifficultyEnum = pgEnum("ai_difficulty", ["easy", "medium", "hard
 
 export const users = pgTable("users", {
   id: uuid("id").primaryKey().defaultRandom(),
-  farcaster_id: varchar("farcaster_id", { length: 255 }).notNull().unique(),
+  farcaster_id: varchar("farcaster_id", { length: 255 }).unique(),
   wallet_address: varchar("wallet_address", { length: 42 }).notNull(),
+  username: varchar("username", { length: 255 }),
+  display_name: varchar("display_name", { length: 255 }),
+  pfp_url: text("pfp_url"),
   total_games: integer("total_games").default(0).notNull(),
   total_wins: integer("total_wins").default(0).notNull(),
   total_earned: bigint("total_earned", { mode: "bigint" }).$defaultFn(() => BigInt(0)).notNull(),

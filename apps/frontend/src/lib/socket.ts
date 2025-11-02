@@ -9,8 +9,11 @@ type TypedSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 let socket: TypedSocket | null = null;
 
 export interface SocketAuthData {
-  farcaster_id: string;
-  wallet_address: string;
+  farcaster_id: string | null;
+  wallet_address: string | null;
+  username?: string;
+  display_name?: string;
+  pfp_url?: string;
 }
 
 /**

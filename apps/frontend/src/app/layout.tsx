@@ -32,7 +32,25 @@ export const metadata: Metadata = {
     images: ["/opengraph-image"],
     creator: "@onchain_checkers",
   },
+  icons: {
+    icon: "/logo.png",
+    apple: "/logo.png",
+  },
   other: {
+    // Farcaster Mini App metadata
+    "fc:miniapp": JSON.stringify({
+      version: "1",
+      name: "Onchain Checkers",
+      iconUrl: `${appUrl}/logo.png`,
+      homeUrl: appUrl,
+      imageUrl: `${appUrl}/opengraph-image`,
+      button: {
+        title: "Play Checkers",
+        action: {
+          type: "launch_miniapp"
+        }
+      }
+    }),
     "fc:frame": "vNext",
     "fc:frame:image": `${appUrl}/opengraph-image`,
     "fc:frame:image:aspect_ratio": "1.91:1",
