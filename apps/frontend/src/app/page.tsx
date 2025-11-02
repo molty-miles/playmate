@@ -133,6 +133,33 @@ export default function Home() {
   const displayName = isFarcaster && user ? user.displayName || user.username : truncatedAddress;
 
   if (!isConnected) {
+    // Show loading state for Farcaster users while auto-connecting
+    if (isFarcaster && user) {
+      return (
+        <div className="min-h-screen flex items-center justify-center bg-[color:var(--bg-primary)] px-4">
+          <Card className="w-full max-w-md">
+            <CardHeader className="space-y-2 text-center">
+              <div className="flex items-center justify-center gap-3 mb-2">
+                <Image
+                  src="/logo.png"
+                  alt="Onchain Checkers Logo"
+                  width={48}
+                  height={48}
+                  className="w-12 h-12"
+                />
+                <CardTitle className="text-3xl">Onchain Checkers</CardTitle>
+              </div>
+              <CardDescription>Connecting your Farcaster wallet...</CardDescription>
+            </CardHeader>
+            <CardContent className="flex justify-center">
+              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[color:var(--text-primary)]"></div>
+            </CardContent>
+          </Card>
+        </div>
+      );
+    }
+    
+    // Show wallet connect button for non-Farcaster users
     return (
       <div className="min-h-screen flex items-center justify-center bg-[color:var(--bg-primary)] px-4">
         <Card className="w-full max-w-md">

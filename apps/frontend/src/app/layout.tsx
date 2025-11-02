@@ -16,10 +16,10 @@ export const metadata: Metadata = {
     siteName: "Onchain Checkers",
     images: [
       {
-        url: "/logo.png",
-        width: 512,
-        height: 512,
-        alt: "Onchain Checkers Logo",
+        url: "/opengraph-image",
+        width: 1200,
+        height: 630,
+        alt: "Onchain Checkers - Play for Real Money",
       },
     ],
     locale: "en_US",
@@ -29,18 +29,18 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Onchain Checkers",
     description: "Skill-based real-money checkers on Base. Play for real money with USDC stakes.",
-    images: ["/logo.png"],
+    images: ["/opengraph-image"],
     creator: "@onchain_checkers",
   },
   other: {
     "fc:frame": "vNext",
-    "fc:frame:image": `${appUrl}/logo.png`,
-    "fc:frame:image:aspect_ratio": "1:1",
+    "fc:frame:image": `${appUrl}/opengraph-image`,
+    "fc:frame:image:aspect_ratio": "1.91:1",
     "fc:frame:button:1": "Play Checkers",
     "fc:frame:button:1:action": "link",
     "fc:frame:button:1:target": appUrl,
-    "og:image:width": "512",
-    "og:image:height": "512",
+    "og:image:width": "1200",
+    "og:image:height": "630",
   },
 };
 
