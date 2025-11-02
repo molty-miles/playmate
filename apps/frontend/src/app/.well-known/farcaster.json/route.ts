@@ -11,6 +11,9 @@ export async function GET() {
     },
     frame: {
       version: "next",
+      name: "Onchain Checkers",
+      iconUrl: `${appUrl}/logo.png`,
+      homeUrl: appUrl,
       imageUrl: `${appUrl}/logo.png`,
       button: {
         title: "Play Checkers",
