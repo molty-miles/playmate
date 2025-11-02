@@ -1,7 +1,7 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { WagmiProvider, useAccount } from "wagmi";
+import { WagmiProvider, useAccount, useConnect } from "wagmi";
 import { config } from "@/lib/wagmi";
 import { useState, useEffect, useMemo } from "react";
 import { ThemeProvider } from "@/lib/ThemeContext";
@@ -11,13 +11,32 @@ import { useFarcasterContext } from "@/lib/farcaster";
 
 function SocketInitializer({ children }: { children: React.ReactNode }) {
   const { address, isConnected } = useAccount();
-  const { context, isFarcaster, user } = useFarcasterContext();
+  const { connect, connectors } = useConnect();
+  const { context, isFarcaster, user, isReady } = useFarcasterContext();
   const [isMounted, setIsMounted] = useState(false);
+  const [autoConnectAttempted, setAutoConnectAttempted] = useState(false);
 
   // Ensure client-side only rendering to avoid hydration errors
   useEffect(() => {
     setIsMounted(true);
   }, []);
+
+  // Auto-connect wallet when in Farcaster environment
+  useEffect(() => {
+    if (!isMounted || !isReady || autoConnectAttempted || isConnected) return;
+    
+    if (isFarcaster && user && connectors.length > 0) {
+      console.log("🎯 Farcaster detected, auto-connecting wallet for FID:", user.fid);
+      setAutoConnectAttempted(true);
+      
+      // Connect using the first available connector (injected wallet)
+      try {
+        connect({ connector: connectors[0] });
+      } catch (error) {
+        console.error("Failed to auto-connect Farcaster wallet:", error);
+      }
+    }
+  }, [isMounted, isReady, isFarcaster, user, isConnected, autoConnectAttempted, connect, connectors]);
 
   // Memoize auth data to prevent unnecessary re-renders
   const auth = useMemo(() => {
@@ -34,8 +53,11 @@ function SocketInitializer({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (isMounted && isConnected && address) {
       console.log("🔌 Initializing socket for wallet:", address);
+      if (isFarcaster && user) {
+        console.log("📱 Farcaster user:", user.username || user.fid);
+      }
     }
-  }, [isMounted, isConnected, address]);
+  }, [isMounted, isConnected, address, isFarcaster, user]);
 
   // Don't initialize socket until mounted client-side
   if (!isMounted) {

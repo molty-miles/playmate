@@ -1,12 +1,13 @@
 {
-  "accountAssociation": {
-    "header": "eyJmaWQiOjEsInR5cGUiOiJjdXN0b2R5Iiwia2V5IjoiMHgwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwIn0",
-    "payload": "eyJkb21haW4iOiJvbmNoYWluLWNoZWNrZXJzLnZlcmNlbC5hcHAifQ",
-    "signature": "MHg..."
-  },
   "frame": {
     "version": "next",
-    "imageUrl": "https://onchain-checkers.vercel.app/logo.png",
+    "name": "Onchain Checkers",
+    "iconUrl": "https://onchain-checkers.vercel.app/logo.png",
+    "homeUrl": "https://onchain-checkers.vercel.app",
+    "imageUrl": "https://onchain-checkers.vercel.app/farcaster-image",
+    "splashImageUrl": "https://onchain-checkers.vercel.app/logo.png",
+    "splashBackgroundColor": "#0f172a",
+    "webhookUrl": "https://onchain-checkers.vercel.app/api/farcaster/webhook",
     "button": {
       "title": "Play Checkers",
       "action": {
@@ -17,12 +18,5 @@
         "splashBackgroundColor": "#0f172a"
       }
     }
-  },
-  "miniApp": {
-    "name": "Onchain Checkers",
-    "version": "1.0.0",
-    "description": "Skill-based real-money checkers on Base",
-    "icon": "https://onchain-checkers.vercel.app/logo.png",
-    "homeUrl": "https://onchain-checkers.vercel.app"
   }
 }
