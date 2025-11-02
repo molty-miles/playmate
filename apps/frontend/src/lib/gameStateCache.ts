@@ -24,10 +24,16 @@ class GameStateCache {
   private readonly maxEntries = 10; // Keep only 10 most recent games in memory
   private readonly storageKey = "onchain_checkers_cache";
   private readonly maxStorageAge = 24 * 60 * 60 * 1000; // 24 hours
+  private isClient: boolean = false;
 
   constructor() {
-    this.loadFromStorage();
-    this.startCleanupInterval();
+    // Check if we're running in the browser
+    this.isClient = typeof window !== 'undefined';
+    
+    if (this.isClient) {
+      this.loadFromStorage();
+      this.startCleanupInterval();
+    }
   }
 
   /**
@@ -131,6 +137,8 @@ class GameStateCache {
    * Load cache from localStorage
    */
   private loadFromStorage(): void {
+    if (!this.isClient) return;
+    
     try {
       const stored = localStorage.getItem(this.storageKey);
       if (!stored) return;
@@ -158,6 +166,8 @@ class GameStateCache {
    * Persist cache to localStorage (throttled)
    */
   private persistToStorage = this.throttle(() => {
+    if (!this.isClient) return;
+    
     try {
       const serializable: Record<string, CacheEntry> = {};
       
@@ -181,6 +191,8 @@ class GameStateCache {
    * Clear localStorage
    */
   private clearStorage(): void {
+    if (!this.isClient) return;
+    
     try {
       localStorage.removeItem(this.storageKey);
     } catch (error) {
@@ -192,6 +204,8 @@ class GameStateCache {
    * Periodically clean up old cached entries
    */
   private startCleanupInterval(): void {
+    if (!this.isClient) return;
+    
     setInterval(() => {
       const now = Date.now();
       const idsToRemove: string[] = [];

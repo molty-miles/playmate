@@ -39,12 +39,12 @@ try {
   const packageJson = JSON.parse(
     fs.readFileSync(path.join(__dirname, '../package.json'), 'utf-8')
   );
-  const hasSdk = packageJson.dependencies['@farcaster/frame-sdk'];
+  const hasSdk = packageJson.dependencies['@farcaster/miniapp-sdk'];
   check(
     'Farcaster SDK',
     !!hasSdk,
     `✅ SDK installed (v${hasSdk})`,
-    '❌ SDK not installed. Run: pnpm add @farcaster/frame-sdk'
+    '❌ SDK not installed. Run: pnpm add @farcaster/miniapp-sdk'
   );
 } catch (error) {
   check('Farcaster SDK', false, '', '❌ Could not read package.json');

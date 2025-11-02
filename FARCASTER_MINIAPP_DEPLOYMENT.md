@@ -102,13 +102,14 @@ Test your MiniApp integration:
 
 ### Farcaster SDK Integration
 
-The app uses `@farcaster/frame-sdk` for Farcaster integration:
+The app uses `@farcaster/miniapp-sdk` for Farcaster integration:
 
 **Key Components:**
 - `src/lib/farcaster.tsx` - Farcaster context provider
 - `src/app/layout.tsx` - Metadata and Open Graph configuration
 - `src/app/providers.tsx` - SDK initialization and auth integration
 - `src/app/page.tsx` - Profile integration (avatars, display names)
+- `src/app/.well-known/farcaster.json/route.ts` - Farcaster manifest endpoint
 
 **Features:**
 ```typescript
@@ -270,7 +271,7 @@ socket.on("authenticate", (data) => {
 
 - [Farcaster MiniApp Documentation](https://miniapps.farcaster.xyz/)
 - [Base MiniApp Quickstart](https://docs.base.org/mini-apps/quickstart/migrate-existing-apps)
-- [Farcaster Frame SDK](https://github.com/farcasterxyz/frame-sdk)
+- [Farcaster MiniApp SDK](https://github.com/farcasterxyz/miniapp-sdk)
 - [Next.js Deployment](https://nextjs.org/docs/deployment)
 
 ## Support
