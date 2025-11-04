@@ -38,6 +38,8 @@ export function useFarcasterContext() {
   const [context, setContext] = useState<MiniAppContext | null>(null);
   const [isReady, setIsReady] = useState(false);
   const [isFarcasterApp, setIsFarcasterApp] = useState(false);
+  const [hasEthereumProvider, setHasEthereumProvider] = useState(false);
+  const [detectedWalletAddress, setDetectedWalletAddress] = useState<string | null>(null);
 
   useEffect(() => {
     let isActive = true;
@@ -74,23 +76,108 @@ export function useFarcasterContext() {
 
       if (isActive) {
         setIsFarcasterApp(detected);
+        if (!detected) {
+          setHasEthereumProvider(false);
+          setDetectedWalletAddress(null);
+        }
       }
 
       try {
         if (detected) {
-          // Signal ready immediately to dismiss splash screen
           signalReady();
-          
-          // Then fetch context in parallel
-          const ctx = await sdk.context;
-          if (isActive) {
-            setContext(ctx);
+
+          let ctx: MiniAppContext | null = null;
+          try {
+            ctx = await sdk.context;
+          } catch (ctxError) {
+            console.error("Failed to retrieve Farcaster context:", ctxError);
+          }
+
+          let provider: any | undefined;
+          if (sdk.wallet?.getEthereumProvider) {
+            try {
+              provider = await sdk.wallet.getEthereumProvider();
+            } catch (providerError) {
+              console.warn("Failed to acquire Farcaster Ethereum provider:", providerError);
+            }
+          }
+
+          if (!isActive) {
+            return;
+          }
+
+          setContext(ctx ?? null);
+
+          if (provider) {
+            setHasEthereumProvider(true);
+
+            if (typeof window !== "undefined") {
+              const globalWindow = window as typeof window & { ethereum?: any };
+              try {
+                const existingEthereum = globalWindow.ethereum;
+                const farcasterProvider = provider as any;
+
+                if (!farcasterProvider.isFarcaster) {
+                  try {
+                    farcasterProvider.isFarcaster = true;
+                  } catch {
+                    // Property might be read-only – ignore
+                  }
+                }
+
+                if (existingEthereum && existingEthereum !== farcasterProvider) {
+                  const providersSet = new Set<any>();
+                  if (Array.isArray(existingEthereum.providers)) {
+                    existingEthereum.providers.forEach((prov: any) => providersSet.add(prov));
+                  } else {
+                    providersSet.add(existingEthereum);
+                  }
+                  providersSet.add(farcasterProvider);
+                  farcasterProvider.providers = Array.from(providersSet);
+                } else if (!Array.isArray(farcasterProvider.providers)) {
+                  farcasterProvider.providers = [farcasterProvider];
+                }
+
+                globalWindow.ethereum = farcasterProvider;
+              } catch (assignError) {
+                console.warn("Unable to attach Farcaster provider to window.ethereum:", assignError);
+              }
+            }
+
+            try {
+              setDetectedWalletAddress(null);
+              const providerAny = provider as any;
+              if (typeof providerAny?.request === "function") {
+                let accounts: unknown;
+                try {
+                  accounts = await providerAny.request({ method: "eth_accounts" });
+                } catch (accountsError) {
+                  console.warn("Farcaster provider eth_accounts failed:", accountsError);
+                }
+
+                if ((!Array.isArray(accounts) || accounts.length === 0) && typeof providerAny.request === "function") {
+                  try {
+                    accounts = await providerAny.request({ method: "eth_requestAccounts" });
+                  } catch (requestError) {
+                    console.warn("Farcaster provider eth_requestAccounts failed:", requestError);
+                  }
+                }
+
+                if (isActive && Array.isArray(accounts) && accounts.length > 0) {
+                  setDetectedWalletAddress(accounts[0] ?? null);
+                }
+              }
+            } catch (walletError) {
+              console.warn("Failed to initialize Farcaster wallet provider:", walletError);
+            }
+          } else {
+            setHasEthereumProvider(false);
+            setDetectedWalletAddress(null);
           }
         }
       } catch (error) {
-        console.error("Failed to initialize Farcaster SDK:", error);
+        console.error("Failed to initialize Farcaster environment:", error);
         if (detected) {
-          // Ensure ready is signaled even on error
           signalReady();
         }
       } finally {
@@ -112,6 +199,8 @@ export function useFarcasterContext() {
     isReady,
     isFarcaster: isFarcasterApp,
     user: context?.user,
+    walletAddress: detectedWalletAddress,
+    hasWalletProvider: hasEthereumProvider,
   };
 }
 
