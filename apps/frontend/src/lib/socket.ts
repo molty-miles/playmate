@@ -31,8 +31,10 @@ export function initializeSocket(auth: SocketAuthData): TypedSocket {
     auth,
     autoConnect: true,
     reconnection: true,
-    reconnectionAttempts: 5,
-    reconnectionDelay: 1000,
+    reconnectionAttempts: 10,
+    reconnectionDelay: 500,
+    reconnectionDelayMax: 3000,
+    timeout: 10000,
   });
 
   // Connection events

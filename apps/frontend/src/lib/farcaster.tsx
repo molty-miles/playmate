@@ -78,7 +78,10 @@ export function useFarcasterContext() {
 
       try {
         if (detected) {
+          // Signal ready immediately to dismiss splash screen
           signalReady();
+          
+          // Then fetch context in parallel
           const ctx = await sdk.context;
           if (isActive) {
             setContext(ctx);
@@ -87,6 +90,7 @@ export function useFarcasterContext() {
       } catch (error) {
         console.error("Failed to initialize Farcaster SDK:", error);
         if (detected) {
+          // Ensure ready is signaled even on error
           signalReady();
         }
       } finally {

@@ -68,14 +68,14 @@ export function useExistingSocket() {
       setIsConnected(isSocketConnected());
     };
 
-    // Poll for socket initialization
+    // Poll for socket initialization with faster interval for better responsiveness
     const checkSocketInterval = setInterval(() => {
       const currentSocket = getSocket();
       if (currentSocket && currentSocket !== socket) {
         setSocket(currentSocket);
         updateConnectionState();
       }
-    }, 100); // Check every 100ms
+    }, 50); // Check every 50ms (reduced from 100ms)
 
     // Set up listeners if socket exists
     if (socket) {
