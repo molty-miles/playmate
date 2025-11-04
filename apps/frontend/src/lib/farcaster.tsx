@@ -37,36 +37,76 @@ type MiniAppContext = {
 export function useFarcasterContext() {
   const [context, setContext] = useState<MiniAppContext | null>(null);
   const [isReady, setIsReady] = useState(false);
+  const [isFarcasterApp, setIsFarcasterApp] = useState(false);
 
   useEffect(() => {
-    const initFarcaster = async () => {
+    let isActive = true;
+    let readySignaled = false;
+
+    const signalReady = () => {
+      if (readySignaled) return;
       try {
-        // Check if running in Farcaster
-        const isFarcasterContext = window.self !== window.top;
-        
-        if (isFarcasterContext) {
-          // Initialize Farcaster SDK
-          const ctx = await sdk.context;
-          setContext(ctx);
-          
-          // Signal to Farcaster that the frame is ready
-          sdk.actions.ready();
+        sdk.actions.ready();
+      } catch (error) {
+        console.warn("Failed to signal Farcaster ready state:", error);
+      }
+      readySignaled = true;
+    };
+
+    const initFarcaster = async () => {
+      if (typeof window === "undefined") {
+        if (isActive) {
+          setIsReady(true);
         }
-        
-        setIsReady(true);
+        return;
+      }
+
+      const userAgent = window.navigator.userAgent ?? "";
+      const isEmbedded = (() => {
+        try {
+          return window.parent !== window || window.self !== window.top;
+        } catch (_error) {
+          return true;
+        }
+      })();
+      const isNativeFarcaster = /Farcaster|Warpcast/i.test(userAgent);
+      const detected = isEmbedded || isNativeFarcaster;
+
+      if (isActive) {
+        setIsFarcasterApp(detected);
+      }
+
+      try {
+        if (detected) {
+          signalReady();
+          const ctx = await sdk.context;
+          if (isActive) {
+            setContext(ctx);
+          }
+        }
       } catch (error) {
         console.error("Failed to initialize Farcaster SDK:", error);
-        setIsReady(true);
+        if (detected) {
+          signalReady();
+        }
+      } finally {
+        if (isActive) {
+          setIsReady(true);
+        }
       }
     };
 
     initFarcaster();
+
+    return () => {
+      isActive = false;
+    };
   }, []);
 
   return {
     context,
     isReady,
-    isFarcaster: context !== null,
+    isFarcaster: isFarcasterApp,
     user: context?.user,
   };
 }
