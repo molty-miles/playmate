@@ -5,7 +5,8 @@ import { Providers } from "./providers";
 const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://onchain-checkers.vercel.app";
 const normalizedAppUrl = appUrl.endsWith("/") ? appUrl.slice(0, -1) : appUrl;
 const previewImageUrl = `${normalizedAppUrl}/preview-1200x630.png`;
-const iconUrl = `${normalizedAppUrl}/icon-512.png`;
+const miniappImageUrl = `${normalizedAppUrl}/og/miniapp.png`;
+const iconUrl = `${normalizedAppUrl}/checkers-logo.png`;
 
 export const metadata: Metadata = {
   title: "Onchain Checkers",
@@ -40,26 +41,32 @@ export const metadata: Metadata = {
     apple: iconUrl,
   },
   other: {
-    // Farcaster Mini App metadata
+    // Farcaster Mini App embed meta tag (3:2 aspect ratio image)
     "fc:miniapp": JSON.stringify({
       version: "1",
-      name: "Onchain Checkers",
-      iconUrl,
-      homeUrl: normalizedAppUrl,
-      imageUrl: previewImageUrl,
+      imageUrl: miniappImageUrl,
       button: {
-        title: "Play Checkers",
+        title: "Play now",
         action: {
-          type: "launch_miniapp"
+          type: "launch_miniapp",
+          name: "Onchain Checkers",
+          url: normalizedAppUrl
         }
       }
     }),
-    "fc:frame": "vNext",
-    "fc:frame:image": previewImageUrl,
-    "fc:frame:image:aspect_ratio": "1.91:1",
-    "fc:frame:button:1": "Play Checkers",
-    "fc:frame:button:1:action": "link",
-    "fc:frame:button:1:target": normalizedAppUrl,
+    // Farcaster Frame embed meta tag (3:2 aspect ratio image)
+    "fc:frame": JSON.stringify({
+      version: "1",
+      imageUrl: miniappImageUrl,
+      button: {
+        title: "Play now",
+        action: {
+          type: "launch_frame",
+          name: "Onchain Checkers",
+          url: normalizedAppUrl
+        }
+      }
+    }),
     "og:image:width": "1200",
     "og:image:height": "630",
     "og:image:type": "image/png",

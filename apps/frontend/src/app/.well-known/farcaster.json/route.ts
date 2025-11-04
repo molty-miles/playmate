@@ -33,14 +33,14 @@ export async function GET() {
     miniapp: {
       version: "1",
       name: "Onchain Checkers",
-      iconUrl: `${appUrl}/logo.png`,
+      iconUrl: `${appUrl}/checkers-logo.png`,
       homeUrl: appUrl,
-      imageUrl: `${appUrl}/farcaster-image`,
-      buttonTitle: "Play",
+      imageUrl: `${appUrl}/og/miniapp.png`,
+      buttonTitle: "Play now",
       subtitle: "Stake, Play, Win",
       primaryCategory: "games",
       description: "Skill-based real-money checkers on Base blockchain",
-      splashImageUrl: `${appUrl}/checkerslogo.PNG`,
+      splashImageUrl: `${appUrl}/checkers-logo.png`,
       splashBackgroundColor: "#6B4226"
     }
   };
