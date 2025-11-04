@@ -93,7 +93,7 @@ export default function Home() {
           console.warn("Auto-connect timeout - showing manual connect button");
           setShowManualConnect(true);
         }
-      }, 15000); // 15 second timeout
+      }, 5000); // 5 second timeout (reduced from 15s for better UX)
 
       return () => clearTimeout(timer);
     }
@@ -147,58 +147,42 @@ export default function Home() {
   const farcasterProfilePicture = isFarcaster && user?.pfpUrl ? user.pfpUrl : null;
   const displayName = isFarcaster && user ? user.displayName || user.username : truncatedAddress;
 
-  // Show loading state while Farcaster context is initializing
+  // Show minimal loading state while Farcaster context is initializing
   if (!isFarcasterReady) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[color:var(--bg-primary)] px-4">
-        <Card className="w-full max-w-md">
-          <CardHeader className="space-y-2 text-center">
-            <div className="flex items-center justify-center gap-3 mb-2">
-              <Image
-                src="/logo.png"
-                alt="Onchain Checkers Logo"
-                width={48}
-                height={48}
-                className="w-12 h-12"
-              />
-              <CardTitle className="text-3xl">Onchain Checkers</CardTitle>
-            </div>
-            <CardDescription>Loading...</CardDescription>
-          </CardHeader>
-          <CardContent className="flex justify-center">
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[color:var(--text-primary)]"></div>
-          </CardContent>
-        </Card>
+        <div className="flex flex-col items-center gap-4">
+          <Image
+            src="/logo.png"
+            alt="Onchain Checkers Logo"
+            width={64}
+            height={64}
+            className="w-16 h-16 animate-pulse"
+          />
+          <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[color:var(--text-primary)]"></div>
+        </div>
       </div>
     );
   }
 
   if (!isConnected) {
-    // Show loading state for Farcaster users while auto-connecting
+    // Show streamlined loading state for Farcaster users while auto-connecting
     if (isFarcaster && user && !showManualConnect) {
       return (
         <div className="min-h-screen flex items-center justify-center bg-[color:var(--bg-primary)] px-4">
-          <Card className="w-full max-w-md">
-            <CardHeader className="space-y-2 text-center">
-              <div className="flex items-center justify-center gap-3 mb-2">
-                <Image
-                  src="/logo.png"
-                  alt="Onchain Checkers Logo"
-                  width={48}
-                  height={48}
-                  className="w-12 h-12"
-                />
-                <CardTitle className="text-3xl">Onchain Checkers</CardTitle>
-              </div>
-              <CardDescription>Connecting your Farcaster wallet...</CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col items-center gap-4">
-              <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[color:var(--text-primary)]"></div>
-              <p className="text-xs text-[color:var(--text-secondary)] text-center">
-                Please approve the connection request in your wallet if prompted
-              </p>
-            </CardContent>
-          </Card>
+          <div className="flex flex-col items-center gap-4 text-center max-w-md">
+            <Image
+              src="/logo.png"
+              alt="Onchain Checkers Logo"
+              width={64}
+              height={64}
+              className="w-16 h-16 animate-pulse"
+            />
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[color:var(--text-primary)]"></div>
+            <p className="text-sm text-[color:var(--text-secondary)]">
+              Connecting your wallet...
+            </p>
+          </div>
         </div>
       );
     }

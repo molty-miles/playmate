@@ -31,20 +31,20 @@ function SocketInitializer({ children }: { children: React.ReactNode }) {
         console.log("🎯 Farcaster detected, auto-connecting wallet for FID:", user.fid);
         setAutoConnectAttempted(true);
         
-        // Small delay to ensure wallet provider is ready
+        // Minimal delay to ensure wallet provider is ready
         const timer = setTimeout(() => {
           try {
             connect({ connector: connectors[0] });
           } catch (error) {
             console.error("Failed to auto-connect Farcaster wallet:", error);
-            // Retry up to 3 times with increasing delay
+            // Retry up to 3 times with minimal delay
             if (retryCount < 3) {
               console.log(`Retrying auto-connect (attempt ${retryCount + 1}/3)...`);
               setAutoConnectAttempted(false);
               setRetryCount(retryCount + 1);
             }
           }
-        }, 100 * (retryCount + 1)); // Increasing delay: 100ms, 200ms, 300ms
+        }, 50); // Reduced from 100ms to 50ms for faster connection
         
         return () => clearTimeout(timer);
       }
@@ -61,15 +61,18 @@ function SocketInitializer({ children }: { children: React.ReactNode }) {
     return {
       farcaster_id: isFarcaster && user ? user.fid.toString() : address,
       wallet_address: address,
+      username: isFarcaster && user ? user.username : undefined,
+      display_name: isFarcaster && user ? user.displayName : undefined,
+      pfp_url: isFarcaster && user ? user.pfpUrl : undefined,
     };
   }, [isMounted, isConnected, address, isFarcaster, user]);
 
-  // Initialize socket when wallet is connected
+  // Initialize socket when wallet is connected (with optimistic connection)
   useSocket(auth);
 
   useEffect(() => {
     if (isMounted && isConnected && address) {
-      console.log("🔌 Initializing socket for wallet:", address);
+      console.log("🔌 Socket connection initiated for wallet:", address);
       if (isFarcaster && user) {
         console.log("📱 Farcaster user:", user.username || user.fid);
       }
