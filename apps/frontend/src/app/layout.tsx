@@ -2,21 +2,24 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Providers } from "./providers";
 
-const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
+const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://onchain-checkers.vercel.app";
+const normalizedAppUrl = appUrl.endsWith("/") ? appUrl.slice(0, -1) : appUrl;
+const previewImageUrl = `${normalizedAppUrl}/preview-1200x630.png`;
+const iconUrl = `${normalizedAppUrl}/icon-512.png`;
 
 export const metadata: Metadata = {
   title: "Onchain Checkers",
   description: "Skill-based real-money checkers on Base. Play for real money with USDC stakes.",
-  metadataBase: new URL(appUrl),
+  metadataBase: new URL(normalizedAppUrl),
   manifest: "/manifest.json",
   openGraph: {
     title: "Onchain Checkers",
     description: "Skill-based real-money checkers on Base. Play for real money with USDC stakes.",
-    url: appUrl,
+    url: normalizedAppUrl,
     siteName: "Onchain Checkers",
     images: [
       {
-        url: "/opengraph-image",
+        url: previewImageUrl,
         width: 1200,
         height: 630,
         alt: "Onchain Checkers - Play for Real Money",
@@ -29,21 +32,21 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Onchain Checkers",
     description: "Skill-based real-money checkers on Base. Play for real money with USDC stakes.",
-    images: ["/opengraph-image"],
+    images: [previewImageUrl],
     creator: "@onchain_checkers",
   },
   icons: {
-    icon: "/logo.png",
-    apple: "/logo.png",
+    icon: iconUrl,
+    apple: iconUrl,
   },
   other: {
     // Farcaster Mini App metadata
     "fc:miniapp": JSON.stringify({
       version: "1",
       name: "Onchain Checkers",
-      iconUrl: `${appUrl}/logo.png`,
-      homeUrl: appUrl,
-      imageUrl: `${appUrl}/opengraph-image`,
+      iconUrl,
+      homeUrl: normalizedAppUrl,
+      imageUrl: previewImageUrl,
       button: {
         title: "Play Checkers",
         action: {
@@ -52,13 +55,14 @@ export const metadata: Metadata = {
       }
     }),
     "fc:frame": "vNext",
-    "fc:frame:image": `${appUrl}/opengraph-image`,
+    "fc:frame:image": previewImageUrl,
     "fc:frame:image:aspect_ratio": "1.91:1",
     "fc:frame:button:1": "Play Checkers",
     "fc:frame:button:1:action": "link",
-    "fc:frame:button:1:target": appUrl,
+    "fc:frame:button:1:target": normalizedAppUrl,
     "og:image:width": "1200",
     "og:image:height": "630",
+    "og:image:type": "image/png",
   },
 };
 
