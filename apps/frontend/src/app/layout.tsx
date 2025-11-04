@@ -6,7 +6,7 @@ const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://onchain-checkers.verc
 const normalizedAppUrl = appUrl.endsWith("/") ? appUrl.slice(0, -1) : appUrl;
 const previewImageUrl = `${normalizedAppUrl}/preview-1200x630.png`;
 const miniappImageUrl = `${normalizedAppUrl}/og/miniapp.png`;
-const iconUrl = `${normalizedAppUrl}/checkers-logo.png`;
+const iconUrl = `${normalizedAppUrl}/icon-1024.png`;
 
 export const metadata: Metadata = {
   title: "Onchain Checkers",
