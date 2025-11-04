@@ -30,24 +30,19 @@ export async function GET() {
 
   const manifest = {
     accountAssociation,
-    frame: {
-      version: "next",
+    miniapp: {
+      version: "1",
+      name: "Onchain Checkers",
+      iconUrl: `${appUrl}/logo.png`,
+      homeUrl: appUrl,
       imageUrl: `${appUrl}/opengraph-image`,
-      button: {
-        title: "Play Checkers",
-        action: {
-          type: "launch_frame"
-        }
-      }
-    },
-    version: "1",
-    name: "Onchain Checkers",
-    iconUrl: `${appUrl}/logo.png`,
-    homeUrl: appUrl,
-    imageUrl: `${appUrl}/opengraph-image`,
-    splashImageUrl: `${appUrl}/logo.png`,
-    splashBackgroundColor: "#6B4226",
-    buttonTitle: "Play Now"
+      buttonTitle: "Play",
+      subtitle: "Stake, Play, Win",
+      primaryCategory: "games",
+      description: "Skill-based real-money checkers on Base blockchain",
+      splashImageUrl: `${appUrl}/logo.png`,
+      splashBackgroundColor: "#6B4226"
+    }
   };
 
   return NextResponse.json(manifest, {
