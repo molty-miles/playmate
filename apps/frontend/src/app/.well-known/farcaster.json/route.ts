@@ -35,12 +35,12 @@ export async function GET() {
       name: "Onchain Checkers",
       iconUrl: `${appUrl}/logo.png`,
       homeUrl: appUrl,
-      imageUrl: `${appUrl}/opengraph-image`,
+      imageUrl: `${appUrl}/farcaster-image`,
       buttonTitle: "Play",
       subtitle: "Stake, Play, Win",
       primaryCategory: "games",
       description: "Skill-based real-money checkers on Base blockchain",
-      splashImageUrl: `${appUrl}/logo.png`,
+      splashImageUrl: `${appUrl}/checkerslogo.PNG`,
       splashBackgroundColor: "#6B4226"
     }
   };
