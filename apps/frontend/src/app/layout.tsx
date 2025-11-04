@@ -5,7 +5,9 @@ import { Providers } from "./providers";
 const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://onchain-checkers.vercel.app";
 const normalizedAppUrl = appUrl.endsWith("/") ? appUrl.slice(0, -1) : appUrl;
 const previewImageUrl = `${normalizedAppUrl}/preview-1200x630.png`;
-const miniappImageUrl = `${normalizedAppUrl}/og/miniapp.png`;
+const farcasterImageUrl = `${normalizedAppUrl}/og/miniapp.png`;
+const farcasterSplashImageUrl = `${normalizedAppUrl}/splash-200.png`;
+const farcasterSplashBackgroundColor = "#0f172a";
 const iconUrl = `${normalizedAppUrl}/icon-1024.png`;
 
 export const metadata: Metadata = {
@@ -44,7 +46,10 @@ export const metadata: Metadata = {
     // Farcaster Mini App embed meta tag (3:2 aspect ratio image)
     "fc:miniapp": JSON.stringify({
       version: "1",
-      imageUrl: miniappImageUrl,
+      imageUrl: farcasterImageUrl,
+      aspectRatio: "3:2",
+      splashImageUrl: farcasterSplashImageUrl,
+      splashBackgroundColor: farcasterSplashBackgroundColor,
       button: {
         title: "Play now",
         action: {
@@ -57,7 +62,10 @@ export const metadata: Metadata = {
     // Farcaster Frame embed meta tag (3:2 aspect ratio image)
     "fc:frame": JSON.stringify({
       version: "1",
-      imageUrl: miniappImageUrl,
+      imageUrl: farcasterImageUrl,
+      aspectRatio: "3:2",
+      splashImageUrl: farcasterSplashImageUrl,
+      splashBackgroundColor: farcasterSplashBackgroundColor,
       button: {
         title: "Play now",
         action: {
