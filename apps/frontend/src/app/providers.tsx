@@ -15,6 +15,7 @@ function SocketInitializer({ children }: { children: React.ReactNode }) {
   const { context, isFarcaster, user, isReady } = useFarcasterContext();
   const [isMounted, setIsMounted] = useState(false);
   const [autoConnectAttempted, setAutoConnectAttempted] = useState(false);
+  const [retryCount, setRetryCount] = useState(0);
 
   // Ensure client-side only rendering to avoid hydration errors
   useEffect(() => {
@@ -23,20 +24,36 @@ function SocketInitializer({ children }: { children: React.ReactNode }) {
 
   // Auto-connect wallet when in Farcaster environment
   useEffect(() => {
-    if (!isMounted || !isReady || autoConnectAttempted || isConnected) return;
+    if (!isMounted || !isReady || isConnected) return;
     
     if (isFarcaster && user && connectors.length > 0) {
-      console.log("🎯 Farcaster detected, auto-connecting wallet for FID:", user.fid);
-      setAutoConnectAttempted(true);
-      
-      // Connect using the first available connector (injected wallet)
-      try {
-        connect({ connector: connectors[0] });
-      } catch (error) {
-        console.error("Failed to auto-connect Farcaster wallet:", error);
+      if (!autoConnectAttempted) {
+        console.log("🎯 Farcaster detected, auto-connecting wallet for FID:", user.fid);
+        setAutoConnectAttempted(true);
+        
+        // Small delay to ensure wallet provider is ready
+        const timer = setTimeout(() => {
+          try {
+            connect({ connector: connectors[0] });
+          } catch (error) {
+            console.error("Failed to auto-connect Farcaster wallet:", error);
+            // Retry up to 3 times with increasing delay
+            if (retryCount < 3) {
+              console.log(`Retrying auto-connect (attempt ${retryCount + 1}/3)...`);
+              setAutoConnectAttempted(false);
+              setRetryCount(retryCount + 1);
+            }
+          }
+        }, 100 * (retryCount + 1)); // Increasing delay: 100ms, 200ms, 300ms
+        
+        return () => clearTimeout(timer);
       }
+    } else if (!isFarcaster && autoConnectAttempted) {
+      // Reset if we're not in Farcaster (shouldn't happen, but for safety)
+      setAutoConnectAttempted(false);
+      setRetryCount(0);
     }
-  }, [isMounted, isReady, isFarcaster, user, isConnected, autoConnectAttempted, connect, connectors]);
+  }, [isMounted, isReady, isFarcaster, user, isConnected, autoConnectAttempted, connect, connectors, retryCount]);
 
   // Memoize auth data to prevent unnecessary re-renders
   const auth = useMemo(() => {
