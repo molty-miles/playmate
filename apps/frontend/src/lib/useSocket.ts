@@ -64,25 +64,34 @@ export function useExistingSocket() {
   const [isConnected, setIsConnected] = useState(isSocketConnected());
 
   useEffect(() => {
-    const currentSocket = getSocket();
-    setSocket(currentSocket);
-
-    if (!currentSocket) {
-      return;
-    }
-
     const updateConnectionState = () => {
       setIsConnected(isSocketConnected());
     };
 
-    currentSocket.on("connect", updateConnectionState);
-    currentSocket.on("disconnect", updateConnectionState);
+    // Poll for socket initialization
+    const checkSocketInterval = setInterval(() => {
+      const currentSocket = getSocket();
+      if (currentSocket && currentSocket !== socket) {
+        setSocket(currentSocket);
+        updateConnectionState();
+      }
+    }, 100); // Check every 100ms
+
+    // Set up listeners if socket exists
+    if (socket) {
+      updateConnectionState();
+      socket.on("connect", updateConnectionState);
+      socket.on("disconnect", updateConnectionState);
+    }
 
     return () => {
-      currentSocket.off("connect", updateConnectionState);
-      currentSocket.off("disconnect", updateConnectionState);
+      clearInterval(checkSocketInterval);
+      if (socket) {
+        socket.off("connect", updateConnectionState);
+        socket.off("disconnect", updateConnectionState);
+      }
     };
-  }, []);
+  }, [socket]);
 
   return {
     socket,
