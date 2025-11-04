@@ -59,7 +59,9 @@
     "frame": {
       "image_url": "https://onchain-checkers.vercel.app/preview-1200x630.png",
       "button_title": "Play Checkers",
-      "button_action_url": "https://onchain-checkers.vercel.app/"
+      "button_action_url": "https://onchain-checkers.vercel.app/",
+      "splash_image_url": "https://onchain-checkers.vercel.app/splash-200.png",
+      "splash_background_color": "#0f172a"
     }
   }
 }
