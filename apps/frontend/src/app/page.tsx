@@ -64,10 +64,11 @@ export default function Home() {
   const { disconnect } = useDisconnect();
   const { theme, toggleTheme } = useTheme();
   const { socket } = useExistingSocket();
-  const { isFarcaster, user } = useFarcasterContext();
+  const { isFarcaster, user, isReady: isFarcasterReady } = useFarcasterContext();
   const [currentView, setCurrentView] = useState<View>("play");
   const [currentGameId, setCurrentGameId] = useState<string | null>(null);
   const [copyState, setCopyState] = useState<"idle" | "copied">("idle");
+  const [showManualConnect, setShowManualConnect] = useState(false);
 
   useEffect(() => {
     if (!socket) return;
@@ -83,6 +84,20 @@ export default function Home() {
       socket.off("game_matched", handleGameMatched);
     };
   }, [socket]);
+
+  // Timeout for auto-connect in Farcaster environment
+  useEffect(() => {
+    if (isFarcasterReady && isFarcaster && user && !isConnected) {
+      const timer = setTimeout(() => {
+        if (!isConnected) {
+          console.warn("Auto-connect timeout - showing manual connect button");
+          setShowManualConnect(true);
+        }
+      }, 15000); // 15 second timeout
+
+      return () => clearTimeout(timer);
+    }
+  }, [isFarcasterReady, isFarcaster, user, isConnected]);
 
   const handleGameCreated = (gameId: string) => {
     setCurrentGameId(gameId);
@@ -132,9 +147,35 @@ export default function Home() {
   const farcasterProfilePicture = isFarcaster && user?.pfpUrl ? user.pfpUrl : null;
   const displayName = isFarcaster && user ? user.displayName || user.username : truncatedAddress;
 
+  // Show loading state while Farcaster context is initializing
+  if (!isFarcasterReady) {
+    return (
+      <div className="min-h-screen flex items-center justify-center bg-[color:var(--bg-primary)] px-4">
+        <Card className="w-full max-w-md">
+          <CardHeader className="space-y-2 text-center">
+            <div className="flex items-center justify-center gap-3 mb-2">
+              <Image
+                src="/logo.png"
+                alt="Onchain Checkers Logo"
+                width={48}
+                height={48}
+                className="w-12 h-12"
+              />
+              <CardTitle className="text-3xl">Onchain Checkers</CardTitle>
+            </div>
+            <CardDescription>Loading...</CardDescription>
+          </CardHeader>
+          <CardContent className="flex justify-center">
+            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[color:var(--text-primary)]"></div>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
   if (!isConnected) {
     // Show loading state for Farcaster users while auto-connecting
-    if (isFarcaster && user) {
+    if (isFarcaster && user && !showManualConnect) {
       return (
         <div className="min-h-screen flex items-center justify-center bg-[color:var(--bg-primary)] px-4">
           <Card className="w-full max-w-md">
@@ -151,15 +192,18 @@ export default function Home() {
               </div>
               <CardDescription>Connecting your Farcaster wallet...</CardDescription>
             </CardHeader>
-            <CardContent className="flex justify-center">
+            <CardContent className="flex flex-col items-center gap-4">
               <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[color:var(--text-primary)]"></div>
+              <p className="text-xs text-[color:var(--text-secondary)] text-center">
+                Please approve the connection request in your wallet if prompted
+              </p>
             </CardContent>
           </Card>
         </div>
       );
     }
     
-    // Show wallet connect button for non-Farcaster users
+    // Show wallet connect button for non-Farcaster users or if auto-connect timed out
     return (
       <div className="min-h-screen flex items-center justify-center bg-[color:var(--bg-primary)] px-4">
         <Card className="w-full max-w-md">
@@ -174,7 +218,11 @@ export default function Home() {
               />
               <CardTitle className="text-3xl">Onchain Checkers</CardTitle>
             </div>
-            <CardDescription>Stake. Play. Win.</CardDescription>
+            <CardDescription>
+              {isFarcaster && showManualConnect 
+                ? "Please connect your wallet to continue" 
+                : "Stake. Play. Win."}
+            </CardDescription>
           </CardHeader>
           <CardContent>
             <ConnectWallet />
