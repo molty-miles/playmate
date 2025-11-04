@@ -41,6 +41,9 @@ export function FarcasterProvider({ children }: { children: ReactNode }) {
         setIsInFarcaster(isFC);
 
         if (isFC) {
+          // CRITICAL: Call ready() immediately to prevent splash screen timeout
+          sdk.actions.ready();
+
           // Initialize Farcaster SDK
           const ctx = await sdk.context;
           setContext(ctx);
@@ -55,8 +58,6 @@ export function FarcasterProvider({ children }: { children: ReactNode }) {
             });
           }
 
-          // Signal that the app is ready
-          sdk.actions.ready();
           setIsReady(true);
         } else {
           // Not in Farcaster, ready immediately
@@ -65,6 +66,14 @@ export function FarcasterProvider({ children }: { children: ReactNode }) {
       } catch (err) {
         console.error('Error initializing Farcaster:', err);
         setError(err instanceof Error ? err.message : 'Failed to initialize Farcaster');
+        // Call ready even on error to prevent infinite loading
+        if (isInFarcaster) {
+          try {
+            sdk.actions.ready();
+          } catch (readyErr) {
+            console.error('Failed to call sdk.actions.ready():', readyErr);
+          }
+        }
         setIsReady(true); // Still mark as ready to not block the app
       }
     };

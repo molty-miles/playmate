@@ -29,28 +29,25 @@ export async function GET() {
   };
 
   const manifest = {
-    // This was missing! Adding it fixes the "account association invalid" error
     accountAssociation,
     frame: {
       version: "next",
-      name: "Onchain Checkers",
-      iconUrl: `${appUrl}/logo.png`,
-      homeUrl: appUrl,
-      imageUrl: `${appUrl}/farcaster-image`,
-      splashImageUrl: `${appUrl}/logo.png`,
-      splashBackgroundColor: "#0f172a",
-      webhookUrl: `${appUrl}/api/farcaster/webhook`,
+      imageUrl: `${appUrl}/opengraph-image`,
       button: {
         title: "Play Checkers",
         action: {
-          type: "launch_frame",
-          name: "Onchain Checkers",
-          url: appUrl,
-          splashImageUrl: `${appUrl}/logo.png`,
-          splashBackgroundColor: "#0f172a"
+          type: "launch_frame"
         }
       }
-    }
+    },
+    version: "1",
+    name: "Onchain Checkers",
+    iconUrl: `${appUrl}/logo.png`,
+    homeUrl: appUrl,
+    imageUrl: `${appUrl}/opengraph-image`,
+    splashImageUrl: `${appUrl}/logo.png`,
+    splashBackgroundColor: "#6B4226",
+    buttonTitle: "Play Now"
   };
 
   return NextResponse.json(manifest, {
