@@ -22,7 +22,9 @@
       "Bash(node --version:*)",
       "Bash(chmod:*)",
       "Bash(sh:*)",
-      "Bash(railway link:*)"
+      "Bash(railway link:*)",
+      "Bash(convert:*)",
+      "Bash(node -e:*)"
     ],
     "deny": [],
     "ask": []
