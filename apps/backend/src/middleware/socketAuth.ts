@@ -2,17 +2,33 @@ import { Socket } from "socket.io";
 import { db, users } from "../db";
 import { eq } from "drizzle-orm";
 import { logger } from "../utils/logger";
+import type {
+  ServerToClientEvents,
+  ClientToServerEvents,
+} from "@onchain-checkers/shared-types";
 
 interface SocketAuthData {
-  farcaster_id: string;
-  wallet_address: string;
+  farcaster_id?: string | null;
+  wallet_address?: string | null;
+  username?: string;
+  display_name?: string;
+  pfp_url?: string;
 }
 
 /**
- * Socket.IO middleware for Farcaster authentication
- * Expects auth data in socket.handshake.auth containing:
- * - farcaster_id: User's Farcaster ID
- * - wallet_address: User's wallet address
+ * Authenticated Socket with user data attached
+ */
+export interface AuthenticatedSocket extends Socket<ClientToServerEvents, ServerToClientEvents> {
+  userId: string;
+  farcasterID: string | null;
+  walletAddress: string;
+}
+
+/**
+ * Socket.IO middleware for authentication
+ * Supports two authentication modes:
+ * 1. Farcaster: Uses farcaster_id (wallet_address optional)
+ * 2. Wallet: Uses wallet_address (for non-Farcaster environments)
  */
 export async function socketAuthMiddleware(
   socket: Socket,
@@ -21,51 +37,103 @@ export async function socketAuthMiddleware(
   try {
     const auth = socket.handshake.auth as SocketAuthData;
 
-    // Validate auth data
-    if (!auth || !auth.farcaster_id || !auth.wallet_address) {
-      logger.warn(`Socket connection rejected: Missing auth data`);
+    if (!auth) {
+      logger.warn(`Socket connection rejected: No auth data provided`);
       return next(new Error("Authentication required"));
     }
 
-    const walletAddress = auth.wallet_address.toLowerCase();
+    // Validate wallet address format if provided (Ethereum address: 0x + 40 hex chars)
+    const isValidWallet = auth.wallet_address &&
+                          typeof auth.wallet_address === 'string' &&
+                          /^0x[a-fA-F0-9]{40}$/.test(auth.wallet_address);
+
+    // Validate Farcaster ID if provided
+    const isValidFarcaster = auth.farcaster_id &&
+                             typeof auth.farcaster_id === 'string' &&
+                             auth.farcaster_id.trim().length > 0;
+
+    // Require at least one valid authentication method
+    if (!isValidFarcaster && !isValidWallet) {
+      logger.warn(`Socket connection rejected: Invalid auth credentials`, {
+        hasFarcaster: !!auth.farcaster_id,
+        hasWallet: !!auth.wallet_address,
+        walletFormat: auth.wallet_address ? 'invalid' : 'missing'
+      });
+      return next(new Error("Invalid authentication credentials"));
+    }
+
+    const walletAddress = isValidWallet ? auth.wallet_address!.toLowerCase() : null;
 
     // Find or create user in database
-    let [user] = await db
-      .select()
-      .from(users)
-      .where(eq(users.farcaster_id, auth.farcaster_id));
+    // Priority: Farcaster ID > Wallet Address
+    let user;
+    if (isValidFarcaster) {
+      [user] = await db
+        .select()
+        .from(users)
+        .where(eq(users.farcaster_id, auth.farcaster_id!));
+    } else if (walletAddress) {
+      [user] = await db
+        .select()
+        .from(users)
+        .where(eq(users.wallet_address, walletAddress));
+    }
 
     if (!user) {
       // Create new user if doesn't exist
       [user] = await db
         .insert(users)
         .values({
-          farcaster_id: auth.farcaster_id,
-          wallet_address: walletAddress,
+          farcaster_id: auth.farcaster_id || null,
+          wallet_address: walletAddress!,
+          username: auth.username,
+          display_name: auth.display_name,
+          pfp_url: auth.pfp_url,
         })
         .returning();
 
-      logger.info(`New user created: ${user.id} (Farcaster: ${auth.farcaster_id})`);
+      logger.info(`New user created: ${user.id}`, {
+        farcaster: auth.farcaster_id || 'none',
+        wallet: walletAddress || 'none'
+      });
     } else {
-      // Update wallet address if changed
-      if (user.wallet_address !== walletAddress) {
+      // Update user data if changed
+      const updates: any = { updated_at: new Date() };
+      let hasUpdates = false;
+
+      if (walletAddress && user.wallet_address !== walletAddress) {
+        updates.wallet_address = walletAddress;
+        hasUpdates = true;
+      }
+      if (auth.username && user.username !== auth.username) {
+        updates.username = auth.username;
+        hasUpdates = true;
+      }
+      if (auth.display_name && user.display_name !== auth.display_name) {
+        updates.display_name = auth.display_name;
+        hasUpdates = true;
+      }
+      if (auth.pfp_url && user.pfp_url !== auth.pfp_url) {
+        updates.pfp_url = auth.pfp_url;
+        hasUpdates = true;
+      }
+
+      if (hasUpdates) {
         [user] = await db
           .update(users)
-          .set({
-            wallet_address: walletAddress,
-            updated_at: new Date(),
-          })
+          .set(updates)
           .where(eq(users.id, user.id))
           .returning();
 
-        logger.info(`User wallet updated: ${user.id}`);
+        logger.info(`User data updated: ${user.id}`);
       }
     }
 
-    // Attach user data to socket
-    (socket as any).userId = user.id;
-    (socket as any).farcasterID = user.farcaster_id;
-    (socket as any).walletAddress = walletAddress;
+    // Attach user data to socket (type-safe via AuthenticatedSocket interface)
+    const authenticatedSocket = socket as AuthenticatedSocket;
+    authenticatedSocket.userId = user.id;
+    authenticatedSocket.farcasterID = user.farcaster_id;
+    authenticatedSocket.walletAddress = user.wallet_address;
 
     logger.info(`Socket authenticated: ${socket.id} (User: ${user.id})`);
     next();

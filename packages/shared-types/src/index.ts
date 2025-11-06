@@ -192,7 +192,7 @@ export interface LeaderboardEntry {
 export interface SessionPayload {
   userId: string;
   walletAddress: string;
-  farcasterId: string;
+  farcasterId: string | null;
 }
 
 export interface ServerToClientEvents {

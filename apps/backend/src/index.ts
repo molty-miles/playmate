@@ -2,12 +2,6 @@
 import dotenv from "dotenv";
 dotenv.config();
 
-// Debug: Log environment variables
-console.log("🔍 Environment check:");
-console.log("- NODE_ENV:", process.env.NODE_ENV);
-console.log("- DATABASE_URL exists:", !!process.env.DATABASE_URL);
-console.log("- PORT:", process.env.PORT);
-
 // Now import everything else
 import express from "express";
 import { createServer } from "http";
@@ -23,6 +17,13 @@ import { errorHandler } from "./middleware/errorHandler";
 import { logger } from "./utils/logger";
 import { db } from "./db";
 import { sql } from "drizzle-orm";
+
+// Log environment info after logger is available
+logger.info("🔍 Environment check:", {
+  nodeEnv: process.env.NODE_ENV,
+  hasDatabaseUrl: !!process.env.DATABASE_URL,
+  port: process.env.PORT,
+});
 
 const app = express();
 const httpServer = createServer(app);
@@ -135,12 +136,72 @@ async function startServer() {
 startServer();
 
 // Graceful shutdown
-process.on("SIGTERM", () => {
-  logger.info("SIGTERM signal received: closing HTTP server");
-  httpServer.close(() => {
+process.on("SIGTERM", async () => {
+  logger.info("SIGTERM signal received: closing HTTP server and database connections");
+
+  httpServer.close(async () => {
     logger.info("HTTP server closed");
+
+    try {
+      const { queryClient } = await import("./db");
+      await queryClient.end({ timeout: 5 });
+      logger.info("Database connections closed");
+    } catch (error) {
+      logger.error("Error closing database connections:", error);
+    }
+
     process.exit(0);
   });
+});
+
+// Handle unhandled promise rejections
+process.on("unhandledRejection", (reason: any, promise: Promise<any>) => {
+  logger.error("Unhandled Promise Rejection detected:", {
+    reason: reason?.message || reason,
+    stack: reason?.stack,
+    promise: promise.toString(),
+  });
+
+  // Log detailed error information for debugging
+  if (reason instanceof Error) {
+    logger.error("Error details:", {
+      name: reason.name,
+      message: reason.message,
+      stack: reason.stack,
+    });
+  }
+});
+
+// Handle uncaught exceptions
+process.on("uncaughtException", async (error: Error) => {
+  logger.error("Uncaught Exception detected:", {
+    name: error.name,
+    message: error.message,
+    stack: error.stack,
+  });
+
+  // For uncaught exceptions, we should gracefully shut down
+  // as the process is in an undefined state
+  logger.error("Process is in an undefined state. Gracefully shutting down...");
+
+  httpServer.close(async () => {
+    try {
+      const { queryClient } = await import("./db");
+      await queryClient.end({ timeout: 2 });
+      logger.info("Database connections closed");
+    } catch (dbError) {
+      logger.error("Error closing database connections:", dbError);
+    }
+
+    logger.info("HTTP server closed after uncaught exception");
+    process.exit(1);
+  });
+
+  // Force exit after 10 seconds if graceful shutdown fails
+  setTimeout(() => {
+    logger.error("Forced shutdown after timeout");
+    process.exit(1);
+  }, 10000);
 });
 
 export { io };

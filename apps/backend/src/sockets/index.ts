@@ -3,6 +3,7 @@ import { GameService } from "../services/GameService";
 import { MatchmakingService } from "../services/MatchmakingService";
 import { AIService } from "../services/AIService";
 import { logger } from "../utils/logger";
+import { AuthenticatedSocket } from "../middleware/socketAuth";
 import type {
   CreateGameRequest,
   JoinGameRequest,
@@ -92,7 +93,7 @@ async function makeAIMove(io: Server, gameId: string) {
 export function setupSocketHandlers(io: Server) {
   let activeGamesBroadcastTimeout: NodeJS.Timeout | null = null;
 
-  const emitActiveGamesSnapshot = async (target?: TypedSocket) => {
+  const emitActiveGamesSnapshot = async (target?: AuthenticatedSocket) => {
     try {
       const activeGames = await gameService.getActiveCompetitiveGames();
       if (target) {
@@ -125,12 +126,15 @@ export function setupSocketHandlers(io: Server) {
     scheduleActiveGamesBroadcast
   );
 
-  io.on("connection", (socket: TypedSocket) => {
+  io.on("connection", (socketConnection: TypedSocket) => {
+    // Cast to AuthenticatedSocket after socketAuth middleware has attached user data
+    const socket = socketConnection as AuthenticatedSocket;
     logger.info(`Client connected: ${socket.id}`);
 
-    const userId = (socket as any).userId;
-    const walletAddress = (socket as any).walletAddress;
-    const farcasterId = (socket as any).farcasterID;
+    // Type-safe access to authenticated user data
+    const userId = socket.userId;
+    const walletAddress = socket.walletAddress;
+    const farcasterId = socket.farcasterID;
 
     socket.emit("session", {
       userId,
@@ -143,7 +147,7 @@ export function setupSocketHandlers(io: Server) {
     // Create game
     socket.on("create_game", async (data: CreateGameRequest) => {
       try {
-        const sessionUserId = (socket as any).userId;
+        const sessionUserId = socket.userId;
         if (!sessionUserId) {
           logger.warn("Create game attempt without authentication");
           socket.emit("error", {
@@ -189,7 +193,7 @@ export function setupSocketHandlers(io: Server) {
         logger.error("Error creating game:", {
           error: error.message,
           stack: error.stack,
-          userId: (socket as any).userId,
+          userId: socket.userId,
           data,
         });
         socket.emit("error", {
@@ -202,7 +206,7 @@ export function setupSocketHandlers(io: Server) {
     // Join game
     socket.on("join_game", async (data: JoinGameRequest) => {
       try {
-        const sessionUserId = (socket as any).userId;
+        const sessionUserId = socket.userId;
         if (!sessionUserId) {
           socket.emit("error", {
             code: "UNAUTHORIZED",
@@ -296,7 +300,7 @@ export function setupSocketHandlers(io: Server) {
     // Make move
     socket.on("make_move", async (data: { game_id: string; move: Move }) => {
       try {
-        const sessionUserId = (socket as any).userId;
+        const sessionUserId = socket.userId;
         if (!sessionUserId) {
           socket.emit("error", {
             code: "UNAUTHORIZED",
@@ -352,7 +356,7 @@ export function setupSocketHandlers(io: Server) {
     // Pause game
     socket.on("pause_game", async (data: { game_id: string }) => {
       try {
-        const sessionUserId = (socket as any).userId;
+        const sessionUserId = socket.userId;
         if (!sessionUserId) {
           socket.emit("error", {
             code: "UNAUTHORIZED",
@@ -378,7 +382,7 @@ export function setupSocketHandlers(io: Server) {
     // Resume game
     socket.on("resume_game", async (data: { game_id: string }) => {
       try {
-        const sessionUserId = (socket as any).userId;
+        const sessionUserId = socket.userId;
         if (!sessionUserId) {
           socket.emit("error", {
             code: "UNAUTHORIZED",

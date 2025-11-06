@@ -7,6 +7,7 @@ import {
   getSocket,
   disconnectSocket,
   isSocketConnected,
+  onSocketChange,
   SocketAuthData,
 } from "./socket";
 import type {
@@ -64,34 +65,22 @@ export function useExistingSocket() {
   const [isConnected, setIsConnected] = useState(isSocketConnected());
 
   useEffect(() => {
-    const updateConnectionState = () => {
-      setIsConnected(isSocketConnected());
-    };
+    // Event-based socket updates (no polling!)
+    const unsubscribe = onSocketChange((event) => {
+      const { socket: newSocket, connected } = event.detail;
+      setSocket(newSocket);
+      setIsConnected(connected);
+    });
 
-    // Poll for socket initialization with faster interval for better responsiveness
-    const checkSocketInterval = setInterval(() => {
-      const currentSocket = getSocket();
-      if (currentSocket && currentSocket !== socket) {
-        setSocket(currentSocket);
-        updateConnectionState();
-      }
-    }, 50); // Check every 50ms (reduced from 100ms)
-
-    // Set up listeners if socket exists
-    if (socket) {
-      updateConnectionState();
-      socket.on("connect", updateConnectionState);
-      socket.on("disconnect", updateConnectionState);
-    }
+    // Initial sync
+    const currentSocket = getSocket();
+    setSocket(currentSocket);
+    setIsConnected(isSocketConnected());
 
     return () => {
-      clearInterval(checkSocketInterval);
-      if (socket) {
-        socket.off("connect", updateConnectionState);
-        socket.off("disconnect", updateConnectionState);
-      }
+      unsubscribe();
     };
-  }, [socket]);
+  }, []);
 
   return {
     socket,

@@ -182,19 +182,59 @@ class GameStateCache {
       localStorage.setItem(this.storageKey, JSON.stringify(serializable));
     } catch (error) {
       console.warn("Failed to persist game cache to storage:", error);
-      // If storage is full, clear old data
-      this.clearStorage();
+
+      // If quota exceeded, use LRU eviction instead of clearing everything
+      if (error instanceof Error && error.name === 'QuotaExceededError') {
+        this.evictOldestGames(5); // Remove 5 oldest games
+
+        // Retry save after eviction
+        try {
+          // Rebuild serializable after eviction
+          const retrySerializable: Record<string, CacheEntry> = {};
+          this.cache.forEach((entry, gameId) => {
+            const status = entry.data.game.status;
+            if (status === GameStatus.PLAYING || status === GameStatus.PAUSED) {
+              retrySerializable[gameId] = entry;
+            }
+          });
+          localStorage.setItem(this.storageKey, JSON.stringify(retrySerializable));
+        } catch (retryError) {
+          console.error("Storage still full after eviction. Clearing all cache.");
+          this.clearStorage();
+        }
+      }
     }
   }, 1000); // Throttle to once per second
+
+  /**
+   * Evict oldest games using LRU (Least Recently Used) strategy
+   */
+  private evictOldestGames(count: number): void {
+    if (!this.isClient || this.cache.size === 0) return;
+
+    // Sort games by last accessed time (oldest first)
+    const sortedGames = Array.from(this.cache.entries())
+      .sort((a, b) => a[1].lastAccessed - b[1].lastAccessed)
+      .slice(0, count);
+
+    console.warn(`Evicting ${sortedGames.length} oldest games due to storage quota`, {
+      evicted: sortedGames.map(([id]) => id)
+    });
+
+    sortedGames.forEach(([gameId]) => {
+      this.cache.delete(gameId);
+    });
+  }
 
   /**
    * Clear localStorage
    */
   private clearStorage(): void {
     if (!this.isClient) return;
-    
+
     try {
       localStorage.removeItem(this.storageKey);
+      console.warn("Cleared all game cache from storage");
     } catch (error) {
       console.warn("Failed to clear storage:", error);
     }

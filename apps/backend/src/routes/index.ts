@@ -4,6 +4,7 @@ import { desc, eq, inArray } from "drizzle-orm";
 import { SignatureService } from "../services/SignatureService";
 import { GameService } from "../services/GameService";
 import { AppError } from "../middleware/errorHandler";
+import { logger } from "../utils/logger";
 
 export const apiRouter: ExpressRouter = Router();
 
@@ -130,7 +131,7 @@ apiRouter.get("/users/:address/stats", async (req, res, next) => {
       }),
     });
   } catch (error: any) {
-    console.error("Error fetching user stats:", error);
+    logger.error("Error fetching user stats:", error);
     next(error);
   }
 });
@@ -219,7 +220,7 @@ apiRouter.get("/games/active", async (req, res, next) => {
     const activeGames = await gameService.getActiveCompetitiveGames();
     res.json({ success: true, data: { games: serializeBigInts(activeGames) } });
   } catch (error: any) {
-    console.error("Error fetching active games:", error);
+    logger.error("Error fetching active games:", error);
     next(error);
   }
 });

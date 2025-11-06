@@ -1,4 +1,4 @@
-import { db, games, moves, users } from "../db";
+import { db, games, moves, users, type Game as DBGame, type Move as DBMove } from "../db";
 import { desc, eq, or, sql } from "drizzle-orm";
 import { GameEngine, getRuleConfig } from "@onchain-checkers/game-engine";
 import { GameMode } from "@onchain-checkers/shared-types";
@@ -15,8 +15,27 @@ import type {
 } from "@onchain-checkers/shared-types";
 import { createLogger } from "../utils/logger";
 import { AppError } from "../middleware/errorHandler";
+import crypto from "crypto";
 
 const logger = createLogger("GameService");
+
+// Helper to safely get error message
+function getErrorMessage(error: unknown): string {
+  if (error instanceof Error) return error.message;
+  return String(error);
+}
+
+// Helper to safely get error properties
+function getErrorProperties(error: unknown): { message: string; code?: string; stack?: string } {
+  if (error instanceof Error) {
+    return {
+      message: error.message,
+      code: 'code' in error ? String(error.code) : undefined,
+      stack: error.stack,
+    };
+  }
+  return { message: String(error) };
+}
 
 interface MoveResult {
   isValid: boolean;
@@ -34,24 +53,39 @@ export class GameService {
   /**
    * Convert database game record to Game interface
    */
-  private toGame(dbGame: any): Game {
+  private toGame(dbGame: DBGame): Game {
     return {
-      ...dbGame,
+      id: dbGame.id,
+      rule_type: dbGame.rule_type as RuleType,
       stake: dbGame.stake.toString(),
-      game_mode: dbGame.game_mode || "competitive",
-      ai_difficulty: dbGame.ai_difficulty || null,
+      status: dbGame.status as Game['status'],
+      player1_id: dbGame.player1_id,
+      player2_id: dbGame.player2_id,
+      winner_id: dbGame.winner_id,
+      current_turn: dbGame.current_turn as Game['current_turn'],
+      board_state: dbGame.board_state as Game['board_state'],
+      contract_game_id: dbGame.contract_game_id,
+      invite_code: dbGame.invite_code,
+      matchmaking_type: dbGame.matchmaking_type as Game['matchmaking_type'],
+      game_mode: (dbGame.game_mode || "competitive") as GameMode,
+      ai_difficulty: (dbGame.ai_difficulty || null) as AIDifficulty | null,
+      paused_by: dbGame.paused_by,
+      paused_at: dbGame.paused_at,
+      created_at: dbGame.created_at,
+      started_at: dbGame.started_at,
+      ended_at: dbGame.ended_at,
     };
   }
 
   /**
    * Convert database move record to MoveData interface
    */
-  private toMoveData(dbMove: any): MoveData {
+  private toMoveData(dbMove: DBMove): MoveData {
     return {
       id: dbMove.id,
       game_id: dbMove.game_id,
       move_sequence: dbMove.move_sequence,
-      player_color: dbMove.player_color,
+      player_color: dbMove.player_color as PlayerColor,
       move: dbMove.move_data as Move,
       board_state_after: dbMove.board_state_after as BoardState,
       timestamp: dbMove.timestamp,
@@ -135,11 +169,8 @@ export class GameService {
 
         this.hasEnsuredFreePlayColumns = true;
         logger.info("Successfully ensured free play columns exist");
-      } catch (error: any) {
-        logger.error("Failed to ensure free play columns", {
-          error: error.message,
-          stack: error.stack,
-        });
+      } catch (error: unknown) {
+        logger.error("Failed to ensure free play columns", getErrorProperties(error));
         throw error;
       }
     })();
@@ -151,10 +182,10 @@ export class GameService {
     }
   }
 
-  private isFreePlaySchemaError(error: any): boolean {
-    if (!error) return false;
-    const code = error.code;
-    const message = String(error.message || "").toLowerCase();
+  private isFreePlaySchemaError(error: unknown): boolean {
+    if (!error || typeof error !== 'object') return false;
+    const code = 'code' in error ? error.code : undefined;
+    const message = String('message' in error ? error.message : "").toLowerCase();
 
     if (
       (code === "42703" || code === "42704") &&
@@ -191,11 +222,8 @@ export class GameService {
       if (!this.hasEnsuredFreePlayColumns) {
         try {
           await this.ensureFreePlaySchema();
-        } catch (schemaError: any) {
-          logger.warn("Unable to verify free play columns before game creation", {
-            error: schemaError.message,
-            code: schemaError.code,
-          });
+        } catch (schemaError: unknown) {
+          logger.warn("Unable to verify free play columns before game creation", getErrorProperties(schemaError));
         }
       }
 
@@ -235,13 +263,13 @@ export class GameService {
           player2_id: player2Id,
           rule_type: data.rule_type,
           stake: BigInt(data.stake),
-          board_state: initialBoard as any,
+          board_state: initialBoard as unknown,
           matchmaking_type: data.matchmaking_type,
           invite_code: inviteCode,
-          status: status as any,
+          status: status,
           current_turn: "red",
-          game_mode: gameMode as any,
-          ai_difficulty: isFreePlay ? (data.ai_difficulty as any) : null,
+          game_mode: gameMode,
+          ai_difficulty: isFreePlay ? data.ai_difficulty : null,
           started_at: startedAt,
         })
         .returning();
@@ -251,36 +279,27 @@ export class GameService {
       logger.info(`Game created successfully: ${game.id} (${gameMode})`);
 
       return this.toGame(game);
-    } catch (error: any) {
+    } catch (error: unknown) {
       if (allowRetry && this.isFreePlaySchemaError(error)) {
         logger.warn(
           "Encountered missing free play schema during game creation - attempting automatic remediation",
-          {
-            error: error.message,
-            code: error.code,
-          }
+          getErrorProperties(error)
         );
 
         try {
           await this.ensureFreePlaySchema();
           return this.createGameInternal(userId, data, false);
-        } catch (schemaError: any) {
-          logger.error("Automatic remediation for free play schema failed", {
-            error: schemaError.message,
-            stack: schemaError.stack,
-            code: schemaError.code,
-          });
+        } catch (schemaError: unknown) {
+          logger.error("Automatic remediation for free play schema failed", getErrorProperties(schemaError));
         }
       }
 
       logger.error("Error creating game:", {
-        error: error.message,
-        stack: error.stack,
-        code: error.code,
+        ...getErrorProperties(error),
         userId,
         data,
       });
-      throw new AppError(500, `Failed to create game: ${error.message}`);
+      throw new AppError(500, `Failed to create game: ${getErrorMessage(error)}`);
     }
   }
 
@@ -442,27 +461,34 @@ export class GameService {
 
       const moveSequence = Number(moveCountResult[0]?.count ?? 0) + 1;
 
-      // Save move
-      const [savedMove] = await db
-        .insert(moves)
-        .values({
-          game_id: gameId,
-          move_sequence: moveSequence,
-          player_color: playerColor,
-          move_data: move as any,
-          board_state_after: newBoardState as any,
-        })
-        .returning();
+      // Atomic transaction: Save move + Update game state together
+      const result = await db.transaction(async (tx) => {
+        // Save move
+        const [savedMove] = await tx
+          .insert(moves)
+          .values({
+            game_id: gameId,
+            move_sequence: moveSequence,
+            player_color: playerColor,
+            move_data: move as unknown,
+            board_state_after: newBoardState as unknown,
+          })
+          .returning();
 
-      // Update game state
-      const nextTurn = playerColor === "red" ? "black" : "red";
-      await db
-        .update(games)
-        .set({
-          board_state: newBoardState as any,
-          current_turn: nextTurn as any,
-        })
-        .where(eq(games.id, gameId));
+        // Update game state
+        const nextTurn = playerColor === "red" ? "black" : "red";
+        await tx
+          .update(games)
+          .set({
+            board_state: newBoardState as unknown,
+            current_turn: nextTurn,
+          })
+          .where(eq(games.id, gameId));
+
+        return { savedMove, nextTurn };
+      });
+
+      const { savedMove, nextTurn } = result;
 
       // Check for game end
       const gameResult = engine.checkGameEnd(newBoardState, nextTurn as PlayerColor);
@@ -498,24 +524,46 @@ export class GameService {
    * End a game
    */
   async endGame(gameId: string, winnerId: string): Promise<Game> {
-    const [game] = await db
-      .update(games)
-      .set({
-        status: "completed",
-        winner_id: winnerId,
-        ended_at: new Date(),
-      })
-      .where(eq(games.id, gameId))
-      .returning();
+    // Atomic transaction: End game + Update user stats together
+    const game = await db.transaction(async (tx) => {
+      const [updatedGame] = await tx
+        .update(games)
+        .set({
+          status: "completed",
+          winner_id: winnerId,
+          ended_at: new Date(),
+        })
+        .where(eq(games.id, gameId))
+        .returning();
 
-    // Update user stats only for competitive games
-    const isFreePlay = this.isFreePlayGame(game);
-    if (!isFreePlay) {
-      await this.updateUserStats(game.player1_id, winnerId === game.player1_id);
-      if (game.player2_id && game.player2_id !== game.player1_id) {
-        await this.updateUserStats(game.player2_id, winnerId === game.player2_id);
+      // Update user stats only for competitive games
+      const isFreePlay = this.isFreePlayGame(updatedGame);
+      if (!isFreePlay) {
+        // Update winner's stats
+        await tx
+          .update(users)
+          .set({
+            total_games: sql`${users.total_games} + 1`,
+            total_wins: sql`${users.total_wins} + ${winnerId === updatedGame.player1_id ? 1 : 0}`,
+            updated_at: new Date(),
+          })
+          .where(eq(users.id, updatedGame.player1_id));
+
+        // Update loser's stats
+        if (updatedGame.player2_id && updatedGame.player2_id !== updatedGame.player1_id) {
+          await tx
+            .update(users)
+            .set({
+              total_games: sql`${users.total_games} + 1`,
+              total_wins: sql`${users.total_wins} + ${winnerId === updatedGame.player2_id ? 1 : 0}`,
+              updated_at: new Date(),
+            })
+            .where(eq(users.id, updatedGame.player2_id));
+        }
       }
-    }
+
+      return updatedGame;
+    });
 
     // Clean up engine
     this.gameEngines.delete(gameId);
@@ -739,7 +787,7 @@ export class GameService {
         .values({
           game_id: gameId,
           move_sequence: moveSequence,
-          player_color: aiColor as any,
+          player_color: aiColor,
           move_data: move as any,
           board_state_after: newBoardState as any,
         })
@@ -806,13 +854,15 @@ export class GameService {
   }
 
   /**
-   * Generate a random invite code
+   * Generate a cryptographically secure random invite code
+   * Uses crypto.randomBytes() instead of Math.random() for security
    */
   private generateInviteCode(): string {
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const randomBytes = crypto.randomBytes(8);
     let code = "";
     for (let i = 0; i < 8; i++) {
-      code += chars.charAt(Math.floor(Math.random() * chars.length));
+      code += chars.charAt(randomBytes[i] % chars.length);
     }
     return code;
   }

@@ -1,4 +1,4 @@
-import { pgTable, uuid, varchar, bigint, integer, timestamp, json, text, pgEnum } from "drizzle-orm/pg-core";
+import { pgTable, uuid, varchar, bigint, integer, timestamp, json, text, pgEnum, index } from "drizzle-orm/pg-core";
 import { relations } from "drizzle-orm";
 
 // Enums
@@ -56,7 +56,9 @@ export const users = pgTable("users", {
   total_earned: bigint("total_earned", { mode: "bigint" }).$defaultFn(() => BigInt(0)).notNull(),
   created_at: timestamp("created_at").defaultNow().notNull(),
   updated_at: timestamp("updated_at").defaultNow().notNull(),
-});
+}, (table) => ({
+  walletAddressIdx: index("users_wallet_address_idx").on(table.wallet_address),
+}));
 
 export const games = pgTable("games", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -80,7 +82,14 @@ export const games = pgTable("games", {
   created_at: timestamp("created_at").defaultNow().notNull(),
   started_at: timestamp("started_at"),
   ended_at: timestamp("ended_at"),
-});
+}, (table) => ({
+  player1Idx: index("games_player1_id_idx").on(table.player1_id),
+  player2Idx: index("games_player2_id_idx").on(table.player2_id),
+  statusIdx: index("games_status_idx").on(table.status),
+  createdAtIdx: index("games_created_at_idx").on(table.created_at),
+  gameModeIdx: index("games_game_mode_idx").on(table.game_mode),
+  statusCreatedAtIdx: index("games_status_created_at_idx").on(table.status, table.created_at),
+}));
 
 export const moves = pgTable("moves", {
   id: uuid("id").primaryKey().defaultRandom(),
@@ -108,7 +117,9 @@ export const transactions = pgTable("transactions", {
   status: transactionStatusEnum("status").default("pending").notNull(),
   created_at: timestamp("created_at").defaultNow().notNull(),
   confirmed_at: timestamp("confirmed_at"),
-});
+}, (table) => ({
+  userIdIdx: index("transactions_user_id_idx").on(table.user_id),
+}));
 
 export const leaderboard = pgTable("leaderboard", {
   user_id: uuid("user_id")

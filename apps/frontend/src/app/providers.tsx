@@ -21,6 +21,33 @@ function SocketInitializer({ children }: { children: React.ReactNode }) {
   // Ensure client-side only rendering to avoid hydration errors
   useEffect(() => {
     setIsMounted(true);
+
+    // Handle unhandled promise rejections globally
+    const handleUnhandledRejection = (event: PromiseRejectionEvent) => {
+      console.error("Unhandled promise rejection:", {
+        reason: event.reason,
+        promise: event.promise,
+      });
+
+      // Log detailed error information for debugging
+      if (event.reason instanceof Error) {
+        console.error("Error details:", {
+          name: event.reason.name,
+          message: event.reason.message,
+          stack: event.reason.stack,
+        });
+      }
+
+      // Prevent default browser behavior (logging to console)
+      // We've already logged it with more details
+      // event.preventDefault();
+    };
+
+    window.addEventListener("unhandledrejection", handleUnhandledRejection);
+
+    return () => {
+      window.removeEventListener("unhandledrejection", handleUnhandledRejection);
+    };
   }, []);
 
   useEffect(() => {
