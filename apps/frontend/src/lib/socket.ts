@@ -88,12 +88,38 @@ export function initializeSocket(auth: SocketAuthData): TypedSocket {
   });
 
   socket.on("connect_error", (error) => {
-    console.error("Socket connection error:", error.message);
+    // Distinguish between network and database errors
+    const errorMessage = error.message.toLowerCase();
+
+    if (errorMessage.includes("database") ||
+        errorMessage.includes("timeout") ||
+        errorMessage.includes("connection pool") ||
+        errorMessage.includes("too many clients")) {
+      console.error("🔴 Database connection issue:", error.message);
+      console.warn("The game server is experiencing database connectivity issues. Retrying...");
+    } else if (errorMessage.includes("unauthorized") || errorMessage.includes("auth")) {
+      console.error("🔴 Authentication error:", error.message);
+      console.warn("Authentication failed. Please reconnect your wallet.");
+    } else {
+      console.error("🔴 Socket connection error:", error.message);
+      console.warn("Connection failed. Retrying...");
+    }
+
     emitSocketChange();
   });
 
   socket.on("error", (error) => {
-    console.error("Socket error:", error);
+    // Handle specific socket errors with better context
+    if (typeof error === "object" && error !== null) {
+      const errorObj = error as { message?: string; type?: string };
+      if (errorObj.type === "TransportError") {
+        console.error("🔴 Network transport error:", errorObj.message || error);
+      } else {
+        console.error("🔴 Socket error:", error);
+      }
+    } else {
+      console.error("🔴 Socket error:", error);
+    }
   });
 
   // Emit initial socket change

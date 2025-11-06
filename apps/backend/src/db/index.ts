@@ -8,12 +8,16 @@ if (!process.env.DATABASE_URL) {
 }
 
 // Configure postgres client with connection pooling
+// Optimized for real-time gameplay with concurrent connections
 const queryClient = postgres(process.env.DATABASE_URL, {
-  max: 20,                           // Maximum number of connections in the pool
-  idle_timeout: 30,                  // Close idle connections after 30 seconds
-  connect_timeout: 30,               // Connection timeout in seconds
+  max: 50,                           // Increased from 20 to handle concurrent gameplay
+  idle_timeout: 120,                 // Increased from 30s to 2min - reduce reconnection overhead
+  connect_timeout: 10,               // Reduced from 30s to 10s - fail faster
   max_lifetime: 60 * 30,             // Max connection lifetime: 30 minutes
-  // Note: statement_timeout and application_name can be set via connection string
+
+  // Connection health and monitoring
+  fetch_types: false,                // Disable automatic type fetching for performance
+  prepare: false,                    // Disable prepared statements for serverless compatibility
 
   // Connection event handlers
   onnotice: (notice) => {

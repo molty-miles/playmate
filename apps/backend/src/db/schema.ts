@@ -101,7 +101,10 @@ export const moves = pgTable("moves", {
   move_data: json("move_data").notNull(),
   board_state_after: json("board_state_after").notNull(),
   timestamp: timestamp("timestamp").defaultNow().notNull(),
-});
+}, (table) => ({
+  gameIdIdx: index("moves_game_id_idx").on(table.game_id),
+  gameIdSequenceIdx: index("moves_game_id_sequence_idx").on(table.game_id, table.move_sequence),
+}));
 
 export const transactions = pgTable("transactions", {
   id: uuid("id").primaryKey().defaultRandom(),

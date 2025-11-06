@@ -1,5 +1,5 @@
 import { db, games, moves, users, type Game as DBGame, type Move as DBMove } from "../db";
-import { desc, eq, or, sql } from "drizzle-orm";
+import { desc, eq, or, sql, max } from "drizzle-orm";
 import { GameEngine, getRuleConfig } from "@onchain-checkers/game-engine";
 import { GameMode } from "@onchain-checkers/shared-types";
 import type {
@@ -16,6 +16,7 @@ import type {
 import { createLogger } from "../utils/logger";
 import { AppError } from "../middleware/errorHandler";
 import crypto from "crypto";
+import { withTimeoutAndRetry } from "../utils/db-helpers";
 
 const logger = createLogger("GameService");
 
@@ -453,13 +454,20 @@ export class GameService {
         };
       }
 
-      // Get move sequence
-      const moveCountResult = await db
-        .select({ count: sql<number>`count(*)::int` })
-        .from(moves)
-        .where(eq(moves.game_id, gameId));
+      // Get move sequence using MAX instead of COUNT for better performance with index
+      // The new composite index on (game_id, move_sequence) makes this very fast
+      const maxSequenceResult = await withTimeoutAndRetry(
+        async () =>
+          db
+            .select({ maxSeq: max(moves.move_sequence) })
+            .from(moves)
+            .where(eq(moves.game_id, gameId)),
+        3000, // 3 second timeout
+        { maxAttempts: 2 }, // Retry once
+        "Get move sequence"
+      );
 
-      const moveSequence = Number(moveCountResult[0]?.count ?? 0) + 1;
+      const moveSequence = (maxSequenceResult[0]?.maxSeq ?? 0) + 1;
 
       // Atomic transaction: Save move + Update game state together
       const result = await db.transaction(async (tx) => {
@@ -773,13 +781,20 @@ export class GameService {
         };
       }
 
-      // Get move sequence
-      const moveCountResult = await db
-        .select({ count: sql<number>`count(*)::int` })
-        .from(moves)
-        .where(eq(moves.game_id, gameId));
+      // Get move sequence using MAX instead of COUNT for better performance with index
+      // The new composite index on (game_id, move_sequence) makes this very fast
+      const maxSequenceResult = await withTimeoutAndRetry(
+        async () =>
+          db
+            .select({ maxSeq: max(moves.move_sequence) })
+            .from(moves)
+            .where(eq(moves.game_id, gameId)),
+        3000, // 3 second timeout
+        { maxAttempts: 2 }, // Retry once
+        "Get AI move sequence"
+      );
 
-      const moveSequence = Number(moveCountResult[0]?.count ?? 0) + 1;
+      const moveSequence = (maxSequenceResult[0]?.maxSeq ?? 0) + 1;
 
       // Save move
       const [savedMove] = await db
