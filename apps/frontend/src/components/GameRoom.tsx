@@ -46,8 +46,12 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
   const [error, setError] = useState<string>("");
   const [pendingMove, setPendingMove] = useState<Move | null>(null);
   const [moveSequence, setMoveSequence] = useState<number>(0);
+  const [isFetching, setIsFetching] = useState<boolean>(false);
 
   const gameRef = useRef<GameWithPlayers | null>(null);
+  const fetchAttemptsRef = useRef<number>(0);
+  const lastFetchTimeRef = useRef<number>(0);
+  const MAX_FETCH_ATTEMPTS = 5;
 
   const applyGameSnapshot = useCallback((snapshot: GameWithPlayers) => {
     setGame((prev) => {
@@ -99,7 +103,37 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
   }, [moveSequence]);
 
   const fetchGame = useCallback(async () => {
-    if (!gameId) return;
+    if (!gameId || isFetching) return;
+
+    // Exponential backoff: prevent rapid retries
+    const now = Date.now();
+    const timeSinceLastFetch = now - lastFetchTimeRef.current;
+    const minDelay = Math.min(1000 * Math.pow(2, fetchAttemptsRef.current), 30000); // Max 30s
+
+    if (timeSinceLastFetch < minDelay && fetchAttemptsRef.current > 0) {
+      console.log(`Waiting ${minDelay - timeSinceLastFetch}ms before next fetch attempt`);
+      return;
+    }
+
+    // Stop retrying after max attempts
+    if (fetchAttemptsRef.current >= MAX_FETCH_ATTEMPTS) {
+      console.error("Max fetch attempts reached. Using cached data only.");
+      setError("Unable to connect to server. Using cached game state.");
+
+      // Try to load from cache as fallback
+      const cached = gameStateCache.getState(gameId);
+      if (cached) {
+        applyGameSnapshot(cached.game as GameWithPlayers);
+        setBoardState(cached.boardState);
+        setCurrentTurn(cached.currentTurn);
+        setMoveSequence(cached.moveSequence);
+      }
+      return;
+    }
+
+    setIsFetching(true);
+    lastFetchTimeRef.current = now;
+    fetchAttemptsRef.current += 1;
 
     try {
       // Try to load from cache first
@@ -112,9 +146,12 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
       }
 
       const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
-      const response = await fetch(`${baseUrl}/api/games/${gameId}`);
+      const response = await fetch(`${baseUrl}/api/games/${gameId}`, {
+        signal: AbortSignal.timeout(10000), // 10 second timeout
+      });
+
       if (!response.ok) {
-        throw new Error("Failed to fetch game");
+        throw new Error(`HTTP ${response.status}: ${response.statusText}`);
       }
 
       const result = await response.json();
@@ -122,25 +159,34 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
 
       applyGameSnapshot(rawData);
       setError("");
+
+      // Reset fetch attempts on success
+      fetchAttemptsRef.current = 0;
     } catch (err) {
-      console.error("Error fetching game:", err);
-      setError("Failed to load game");
-      
-      // If network fails, rely on cached state
+      console.error(`Error fetching game (attempt ${fetchAttemptsRef.current}/${MAX_FETCH_ATTEMPTS}):`, err);
+
       const cached = gameStateCache.getState(gameId);
-      if (cached && !boardState) {
-        console.log("Using cached game state due to network failure");
+      if (cached) {
+        console.log("Using cached game state due to fetch failure");
         applyGameSnapshot(cached.game as GameWithPlayers);
         setBoardState(cached.boardState);
         setCurrentTurn(cached.currentTurn);
         setMoveSequence(cached.moveSequence);
+        setError(`Connection issue (attempt ${fetchAttemptsRef.current}/${MAX_FETCH_ATTEMPTS}). Using cached data.`);
+      } else {
+        setError(`Failed to load game (attempt ${fetchAttemptsRef.current}/${MAX_FETCH_ATTEMPTS})`);
       }
+    } finally {
+      setIsFetching(false);
     }
-  }, [gameId, applyGameSnapshot, boardState]);
+  }, [gameId, applyGameSnapshot, isFetching, MAX_FETCH_ATTEMPTS]);
 
   useEffect(() => {
+    // Only fetch on mount and when gameId changes
+    // fetchGame is intentionally NOT in dependencies to prevent infinite retry loop
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     fetchGame();
-  }, [fetchGame]);
+  }, [gameId]);
 
   useEffect(() => {
     if (!game || !address) {
