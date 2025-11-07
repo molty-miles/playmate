@@ -581,24 +581,30 @@ export class GameService {
 
   /**
    * Get a snapshot of active competitive games for lobby/active views.
+   * Optimized: Filter at database level instead of in JavaScript
    */
   async getActiveCompetitiveGames(limit = 50): Promise<Game[]> {
+    const { and } = await import('drizzle-orm');
+
     const activeGames = await db
       .select()
       .from(games)
       .where(
-        or(
-          eq(games.status, "waiting"),
-          eq(games.status, "matched"),
-          eq(games.status, "playing")
+        and(
+          // Filter for competitive mode at database level
+          eq(games.game_mode, "competitive"),
+          or(
+            eq(games.status, "waiting"),
+            eq(games.status, "matched"),
+            eq(games.status, "playing")
+          )
         )
       )
       .orderBy(desc(games.created_at))
       .limit(limit);
 
-    return activeGames
-      .filter((game) => game.game_mode !== GameMode.FREE_PLAY)
-      .map((game) => this.toGame(game));
+    // No need to filter in JavaScript anymore - done at DB level
+    return activeGames.map((game) => this.toGame(game));
   }
 
   /**

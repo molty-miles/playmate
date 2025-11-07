@@ -232,56 +232,54 @@ apiRouter.get("/games/:gameId", async (req, res, next) => {
   try {
     const { gameId } = req.params;
 
-    const [game] = await db.select().from(games).where(eq(games.id, gameId));
+    // Optimized: Single query with JOINs instead of N+1 queries
+    // Uses aliases to join users table twice (for player1 and player2)
+    const { alias } = await import('drizzle-orm/pg-core');
+    const player1 = alias(users, 'player1');
+    const player2 = alias(users, 'player2');
 
-    if (!game) {
+    const result = await db
+      .select({
+        // Game fields
+        id: games.id,
+        rule_type: games.rule_type,
+        stake: games.stake,
+        status: games.status,
+        player1_id: games.player1_id,
+        player2_id: games.player2_id,
+        winner_id: games.winner_id,
+        current_turn: games.current_turn,
+        board_state: games.board_state,
+        contract_game_id: games.contract_game_id,
+        invite_code: games.invite_code,
+        matchmaking_type: games.matchmaking_type,
+        game_mode: games.game_mode,
+        ai_difficulty: games.ai_difficulty,
+        paused_by: games.paused_by,
+        paused_at: games.paused_at,
+        created_at: games.created_at,
+        started_at: games.started_at,
+        ended_at: games.ended_at,
+        // Player 1 fields
+        player1_wallet_address: player1.wallet_address,
+        player1_farcaster_id: player1.farcaster_id,
+        // Player 2 fields
+        player2_wallet_address: player2.wallet_address,
+        player2_farcaster_id: player2.farcaster_id,
+      })
+      .from(games)
+      .leftJoin(player1, eq(games.player1_id, player1.id))
+      .leftJoin(player2, eq(games.player2_id, player2.id))
+      .where(eq(games.id, gameId))
+      .limit(1);
+
+    if (!result.length) {
       throw new AppError(404, "Game not found");
-    }
-
-    let player1Wallet: string | null = null;
-    let player2Wallet: string | null = null;
-    let player1Farcaster: string | null = null;
-    let player2Farcaster: string | null = null;
-
-    if (game.player1_id) {
-      const [player1] = await db
-        .select({
-          wallet_address: users.wallet_address,
-          farcaster_id: users.farcaster_id,
-        })
-        .from(users)
-        .where(eq(users.id, game.player1_id));
-
-      if (player1) {
-        player1Wallet = player1.wallet_address;
-        player1Farcaster = player1.farcaster_id;
-      }
-    }
-
-    if (game.player2_id) {
-      const [player2] = await db
-        .select({
-          wallet_address: users.wallet_address,
-          farcaster_id: users.farcaster_id,
-        })
-        .from(users)
-        .where(eq(users.id, game.player2_id));
-
-      if (player2) {
-        player2Wallet = player2.wallet_address;
-        player2Farcaster = player2.farcaster_id;
-      }
     }
 
     res.json({
       success: true,
-      data: serializeBigInts({
-        ...game,
-        player1_wallet_address: player1Wallet,
-        player2_wallet_address: player2Wallet,
-        player1_farcaster_id: player1Farcaster,
-        player2_farcaster_id: player2Farcaster,
-      }),
+      data: serializeBigInts(result[0]),
     });
   } catch (error) {
     next(error);

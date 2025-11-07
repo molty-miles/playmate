@@ -2,6 +2,7 @@ import { Socket } from "socket.io";
 import { db, users } from "../db";
 import { eq } from "drizzle-orm";
 import { logger } from "../utils/logger";
+import { authCache } from "../utils/auth-cache";
 import type {
   ServerToClientEvents,
   ClientToServerEvents,
@@ -63,6 +64,35 @@ export async function socketAuthMiddleware(
     }
 
     const walletAddress = isValidWallet ? auth.wallet_address!.toLowerCase() : null;
+
+    // Check cache first to avoid database queries
+    const cacheKey = isValidFarcaster
+      ? `fid:${auth.farcaster_id}`
+      : `wallet:${walletAddress}`;
+
+    let cachedUser = authCache.get(cacheKey);
+
+    // If cached user exists and no profile updates, use it
+    if (cachedUser) {
+      const hasProfileUpdates =
+        (auth.username && cachedUser.username !== auth.username) ||
+        (auth.display_name && cachedUser.display_name !== auth.display_name) ||
+        (auth.pfp_url && cachedUser.pfp_url !== auth.pfp_url);
+
+      if (!hasProfileUpdates) {
+        // Use cached user data
+        const authenticatedSocket = socket as AuthenticatedSocket;
+        authenticatedSocket.userId = cachedUser.id;
+        authenticatedSocket.farcasterID = cachedUser.farcaster_id;
+        authenticatedSocket.walletAddress = cachedUser.wallet_address;
+
+        logger.info(`Socket authenticated from cache: ${socket.id} (User: ${cachedUser.id})`);
+        return next();
+      } else {
+        // Invalidate cache if profile data changed
+        authCache.invalidate(auth.farcaster_id, walletAddress);
+      }
+    }
 
     // Find or create user in database
     // Priority: Farcaster ID > Wallet Address
@@ -128,6 +158,16 @@ export async function socketAuthMiddleware(
         logger.info(`User data updated: ${user.id}`);
       }
     }
+
+    // Cache the user data for future connections
+    authCache.set({
+      id: user.id,
+      farcaster_id: user.farcaster_id,
+      wallet_address: user.wallet_address,
+      username: user.username,
+      display_name: user.display_name,
+      pfp_url: user.pfp_url
+    });
 
     // Attach user data to socket (type-safe via AuthenticatedSocket interface)
     const authenticatedSocket = socket as AuthenticatedSocket;

@@ -21,13 +21,21 @@ const aiService = new AIService();
 type TypedSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
 
 /**
+ * Helper function to calculate piece count for complexity factor
+ */
+function countPieces(game: any): number {
+  if (!game.board_state || !game.board_state.pieces) {
+    return 0;
+  }
+  return game.board_state.pieces.length;
+}
+
+/**
  * Helper function to make AI move after a delay
+ * Dynamic delay based on difficulty and board complexity
  */
 async function makeAIMove(io: Server, gameId: string) {
   try {
-    // Add a small delay to make it feel more natural
-    await new Promise((resolve) => setTimeout(resolve, 800));
-
     const game = await gameService.getGame(gameId);
     if (!game) {
       logger.error(`Game ${gameId} not found for AI move`);
@@ -46,6 +54,33 @@ async function makeAIMove(io: Server, gameId: string) {
 
     // Get AI difficulty
     const aiDifficulty = game.ai_difficulty || "medium";
+
+    // Dynamic delay calculation based on difficulty
+    const baseDelay = {
+      'easy': 300,
+      'medium': 600,
+      'hard': 900
+    }[aiDifficulty] || 600;
+
+    // Add random variation (±20%) for more natural feel
+    const variation = baseDelay * 0.2;
+    const randomDelay = baseDelay + (Math.random() * variation * 2 - variation);
+
+    // Add complexity factor (more pieces = longer thinking)
+    const pieceCount = countPieces(game);
+    const complexityMultiplier = pieceCount > 20 ? 1.2 : 1.0;
+
+    const finalDelay = Math.floor(randomDelay * complexityMultiplier);
+
+    // Wait before making the AI move
+    await new Promise((resolve) => setTimeout(resolve, finalDelay));
+
+    // Re-fetch game to ensure it's still in valid state after delay
+    const currentGame = await gameService.getGame(gameId);
+    if (!currentGame || currentGame.status !== "playing" || currentGame.current_turn !== "black") {
+      return;
+    }
+
     const engine = gameService.getGameEngine(gameId, game.rule_type);
 
     // Get AI move
@@ -93,6 +128,26 @@ async function makeAIMove(io: Server, gameId: string) {
 export function setupSocketHandlers(io: Server) {
   let activeGamesBroadcastTimeout: NodeJS.Timeout | null = null;
 
+  // WebSocket heartbeat mechanism to detect dead connections
+  const HEARTBEAT_INTERVAL = 30000; // 30 seconds
+  const heartbeatInterval = setInterval(() => {
+    io.sockets.sockets.forEach((socket: any) => {
+      if (socket.isAlive === false) {
+        logger.warn(`Terminating dead socket: ${socket.id}`);
+        socket.disconnect(true);
+        return;
+      }
+
+      socket.isAlive = false;
+      socket.emit("ping");
+    });
+  }, HEARTBEAT_INTERVAL);
+
+  // Cleanup heartbeat interval on server shutdown
+  process.on("SIGTERM", () => {
+    clearInterval(heartbeatInterval);
+  });
+
   const emitActiveGamesSnapshot = async (target?: AuthenticatedSocket) => {
     try {
       const activeGames = await gameService.getActiveCompetitiveGames();
@@ -130,6 +185,15 @@ export function setupSocketHandlers(io: Server) {
     // Cast to AuthenticatedSocket after socketAuth middleware has attached user data
     const socket = socketConnection as AuthenticatedSocket;
     logger.info(`Client connected: ${socket.id}`);
+
+    // Initialize heartbeat tracking
+    (socket as any).isAlive = true;
+    (socket as any).connectedAt = Date.now();
+
+    // Handle pong response for heartbeat mechanism
+    (socket as any).on("pong", () => {
+      (socket as any).isAlive = true;
+    });
 
     // Type-safe access to authenticated user data
     const userId = socket.userId;

@@ -89,6 +89,8 @@ export const games = pgTable("games", {
   createdAtIdx: index("games_created_at_idx").on(table.created_at),
   gameModeIdx: index("games_game_mode_idx").on(table.game_mode),
   statusCreatedAtIdx: index("games_status_created_at_idx").on(table.status, table.created_at),
+  // Composite index for active games queries (game_mode, status, created_at)
+  gameModeStatusCreatedAtIdx: index("games_mode_status_created_idx").on(table.game_mode, table.status, table.created_at),
 }));
 
 export const moves = pgTable("moves", {

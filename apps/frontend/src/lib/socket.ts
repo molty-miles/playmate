@@ -122,6 +122,13 @@ export function initializeSocket(auth: SocketAuthData): TypedSocket {
     }
   });
 
+  // Heartbeat mechanism - respond to server pings
+  socket.on("ping" as any, () => {
+    if (socket) {
+      socket.emit("pong" as any);
+    }
+  });
+
   // Emit initial socket change
   emitSocketChange();
 
