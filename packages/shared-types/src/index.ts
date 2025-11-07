@@ -15,7 +15,8 @@ export enum RuleType {
   FRENCH = 'french',
   BRAZILIAN = 'brazilian',
   TURKISH = 'turkish',
-  RUSSIAN = 'russian'
+  RUSSIAN = 'russian',
+  AFRICAN = 'african'
 }
 
 export enum PieceType {
