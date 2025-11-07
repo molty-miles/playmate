@@ -73,6 +73,8 @@ export const games = pgTable("games", {
   winner_id: uuid("winner_id").references(() => users.id),
   current_turn: playerColorEnum("current_turn").default("red"),
   board_state: json("board_state").notNull(),
+  active_capture_position: json("active_capture_position"),
+  must_continue_capture: integer("must_continue_capture").default(0).notNull(),
   contract_game_id: varchar("contract_game_id", { length: 100 }),
   invite_code: varchar("invite_code", { length: 20 }).unique(),
   matchmaking_type: matchmakingTypeEnum("matchmaking_type").notNull(),

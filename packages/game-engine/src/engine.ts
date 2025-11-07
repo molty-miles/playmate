@@ -4,6 +4,7 @@ import {
   RuleConfig,
   PlayerColor,
   PieceType,
+  Position,
 } from "@onchain-checkers/shared-types";
 import {
   initializeBoard,
@@ -20,6 +21,12 @@ export interface GameResult {
   winner: PlayerColor | null;
   isDraw: boolean;
   reason: string;
+}
+
+export interface ApplyMoveResult {
+  newBoard: BoardState;
+  capturesAvailable: boolean;
+  capturePosition: Position | null;
 }
 
 export class GameEngine {
@@ -45,9 +52,29 @@ export class GameEngine {
     move: Move,
     playerColor: PlayerColor
   ): BoardState | null {
-    // Validate the move
-    const validation = this.validator.validateMove(board, move, playerColor);
+    const result = this.applyMoveWithContinuation(board, move, playerColor, null);
+    return result ? result.newBoard : null;
+  }
+
+  /**
+   * Apply a move to the board with continuation capture detection
+   * Returns enhanced result with capture continuation info or null if move is invalid
+   */
+  applyMoveWithContinuation(
+    board: BoardState,
+    move: Move,
+    playerColor: PlayerColor,
+    activeCapturePosition: Position | null
+  ): ApplyMoveResult | null {
+    // Validate the move (with active capture position context)
+    const validation = this.validator.validateMove(
+      board,
+      move,
+      playerColor,
+      activeCapturePosition
+    );
     if (!validation.isValid) {
+      console.log(`[Engine] Move validation failed: ${validation.reason}`);
       return null;
     }
 
@@ -56,11 +83,16 @@ export class GameEngine {
 
     // Get the piece
     const piece = getPieceAt(newBoard, move.from);
-    if (!piece) return null;
+    if (!piece) {
+      console.log('[Engine] No piece found at from position');
+      return null;
+    }
+
+    const wasCapture = validation.move.captures && validation.move.captures.length > 0;
 
     // Remove captured pieces
-    if (validation.move.captures && validation.move.captures.length > 0) {
-      for (const capturePos of validation.move.captures) {
+    if (wasCapture) {
+      for (const capturePos of validation.move.captures!) {
         removePieceAt(newBoard, capturePos);
       }
     }
@@ -69,11 +101,29 @@ export class GameEngine {
     piece.position = { ...move.to };
 
     // Check for promotion to king
+    const wasPromotedBefore = piece.type === PieceType.KING;
     if (shouldPromoteToKing(piece, newBoard.boardSize)) {
       piece.type = PieceType.KING;
     }
+    const wasPromotion = !wasPromotedBefore && piece.type === PieceType.KING;
 
-    return newBoard;
+    // Check for continuation captures (only if this was a capture move)
+    let capturesAvailable = false;
+    if (wasCapture && this.config.multipleCaptures) {
+      capturesAvailable = this.checkContinuationCaptures(
+        newBoard,
+        piece.position,
+        playerColor,
+        wasPromotion
+      );
+      console.log(`[Engine] Continuation captures available: ${capturesAvailable}`);
+    }
+
+    return {
+      newBoard,
+      capturesAvailable,
+      capturePosition: capturesAvailable ? { ...piece.position } : null,
+    };
   }
 
   /**
@@ -171,6 +221,27 @@ export class GameEngine {
   ): boolean {
     const validation = this.validator.validateMove(board, move, playerColor);
     return validation.isValid;
+  }
+
+  /**
+   * Check if a piece has continuation captures available after a capture move
+   * This is used to determine if a multi-jump sequence must continue
+   */
+  checkContinuationCaptures(
+    board: BoardState,
+    position: Position,
+    playerColor: PlayerColor,
+    wasPromotion: boolean
+  ): boolean {
+    // If the piece was just promoted to king, it cannot continue capturing (African Draft rule)
+    if (wasPromotion) {
+      return false;
+    }
+
+    // Get all capture moves available from this position
+    const captures = this.validator.getAvailableCaptures(board, position);
+
+    return captures.length > 0;
   }
 
   /**

@@ -27,9 +27,25 @@ export class MoveValidator {
   validateMove(
     board: BoardState,
     move: Move,
-    playerColor: PlayerColor
+    playerColor: PlayerColor,
+    activeCapturePosition: Position | null = null
   ): ValidMove {
     const piece = getPieceAt(board, move.from);
+
+    console.log(`[Validator] Validating move from (${move.from.row},${move.from.col}) to (${move.to.row},${move.to.col})`);
+    console.log(`[Validator] Active capture position: ${activeCapturePosition ? `(${activeCapturePosition.row},${activeCapturePosition.col})` : 'none'}`);
+
+    // If there's an active capture position, the move MUST be from that position
+    if (activeCapturePosition) {
+      if (move.from.row !== activeCapturePosition.row || move.from.col !== activeCapturePosition.col) {
+        console.log('[Validator] Move rejected: must continue capture with same piece');
+        return {
+          move,
+          isValid: false,
+          reason: "Must continue multi-jump capture with the same piece",
+        };
+      }
+    }
 
     // Check if there's a piece at the source position
     if (!piece) {
@@ -124,8 +140,10 @@ export class MoveValidator {
         );
 
         if (captureResult) {
+          console.log(`[Validator] Valid capture move with ${captureResult.captures?.length || 0} captures`);
           return { move: captureResult, isValid: true };
         } else {
+          console.log('[Validator] No valid capture path found to destination');
           return {
             move,
             isValid: false,
@@ -137,7 +155,16 @@ export class MoveValidator {
       // Legacy single-capture validation
       return this.validateCaptureMove(board, move, piece);
     } else {
-      return this.validateSimpleMove(board, move, piece);
+      // Simple moves are not allowed during active capture sequences
+      if (activeCapturePosition) {
+        console.log('[Validator] Simple move rejected: must continue capturing');
+        return {
+          move,
+          isValid: false,
+          reason: "Must complete multi-jump capture sequence before making other moves",
+        };
+      }
+      return this.validateSimpleMove(board, move, piece, activeCapturePosition);
     }
   }
 
@@ -258,13 +285,15 @@ export class MoveValidator {
   private validateSimpleMove(
     board: BoardState,
     move: Move,
-    piece: any
+    piece: any,
+    activeCapturePosition: Position | null = null
   ): ValidMove {
     const distance = getDistance(move.from, move.to);
     const direction = getDirection(move.from, move.to);
 
     // Check if mandatory capture rule requires a capture
-    if (this.config.mandatoryCapture) {
+    // Skip this check if we're in a continuation capture (shouldn't happen, but safety check)
+    if (this.config.mandatoryCapture && !activeCapturePosition) {
       const hasCaptures = this.hasAvailableCaptures(board, piece.color);
       if (hasCaptures) {
         return {
@@ -455,7 +484,7 @@ export class MoveValidator {
    * Get all available capture moves for a piece
    * For variants with mandatory maximum capture, this returns all capture sequences
    */
-  private getAvailableCaptures(board: BoardState, from: Position): Move[] {
+  public getAvailableCaptures(board: BoardState, from: Position): Move[] {
     const piece = getPieceAt(board, from);
     if (!piece) return [];
 

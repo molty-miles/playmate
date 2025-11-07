@@ -12,6 +12,7 @@ import type {
   MoveData,
   RuleType,
   AIDifficulty,
+  Position,
 } from "@onchain-checkers/shared-types";
 import { createLogger } from "../utils/logger";
 import { AppError } from "../middleware/errorHandler";
@@ -65,6 +66,8 @@ export class GameService {
       winner_id: dbGame.winner_id,
       current_turn: dbGame.current_turn as Game['current_turn'],
       board_state: dbGame.board_state as Game['board_state'],
+      active_capture_position: (dbGame.active_capture_position as Position) || null,
+      must_continue_capture: dbGame.must_continue_capture === 1,
       contract_game_id: dbGame.contract_game_id,
       invite_code: dbGame.invite_code,
       matchmaking_type: dbGame.matchmaking_type as Game['matchmaking_type'],
@@ -443,16 +446,31 @@ export class GameService {
         this.gameEngines.set(gameId, engine);
       }
 
-      // Apply move
+      // Apply move with continuation tracking
       const boardState = game.board_state as BoardState;
-      const newBoardState = engine.applyMove(boardState, move, playerColor);
+      const activeCapturePosition = game.active_capture_position as Position | null;
 
-      if (!newBoardState) {
+      console.log(`[GameService] Making move for game ${gameId}`);
+      console.log(`[GameService] Active capture position:`, activeCapturePosition);
+      console.log(`[GameService] Move from (${move.from.row},${move.from.col}) to (${move.to.row},${move.to.col})`);
+
+      const moveResult = engine.applyMoveWithContinuation(
+        boardState,
+        move,
+        playerColor,
+        activeCapturePosition
+      );
+
+      if (!moveResult) {
+        console.log('[GameService] Move validation failed');
         return {
           isValid: false,
           reason: "Invalid move",
         };
       }
+
+      const { newBoard: newBoardState, capturesAvailable, capturePosition } = moveResult;
+      console.log(`[GameService] Move applied successfully. Captures available: ${capturesAvailable}`);
 
       // Get move sequence using MAX instead of COUNT for better performance with index
       // The new composite index on (game_id, move_sequence) makes this very fast
@@ -484,12 +502,18 @@ export class GameService {
           .returning();
 
         // Update game state
-        const nextTurn = playerColor === "red" ? "black" : "red";
+        // Only switch turns if there are no continuation captures
+        const nextTurn = capturesAvailable ? playerColor : (playerColor === "red" ? "black" : "red");
+
+        console.log(`[GameService] Updating game state - nextTurn: ${nextTurn}, capturesAvailable: ${capturesAvailable}`);
+
         await tx
           .update(games)
           .set({
             board_state: newBoardState as unknown,
             current_turn: nextTurn,
+            active_capture_position: capturePosition as unknown,
+            must_continue_capture: capturesAvailable ? 1 : 0,
           })
           .where(eq(games.id, gameId));
 

@@ -84,6 +84,8 @@ export interface Game {
   winner_id: string | null;
   current_turn: PlayerColor;
   board_state: BoardState;
+  active_capture_position: Position | null;
+  must_continue_capture: boolean;
   contract_game_id: string | null;
   invite_code: string | null;
   matchmaking_type: MatchmakingType;
