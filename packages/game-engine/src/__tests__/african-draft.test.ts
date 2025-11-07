@@ -169,7 +169,7 @@ describe('African Draft Rules', () => {
       expect(result.reason).toContain('Must make a capture');
     });
 
-    it('should require the maximum number of captures', () => {
+    it('should NOT require the maximum number of captures (African rule)', () => {
       const board: BoardState = {
         boardSize: 8,
         pieces: [
@@ -179,16 +179,16 @@ describe('African Draft Rules', () => {
         ]
       };
 
-      const legalMoves = validator.getAllLegalMoves(board, { row: 2, col: 1 }, PlayerColor.RED);
+      // Test that both single and double captures are valid
+      const singleCapture = { from: { row: 2, col: 1 }, to: { row: 4, col: 3 } };
+      const doubleCapture = { from: { row: 2, col: 1 }, to: { row: 6, col: 5 } };
 
-      // Should only return moves that capture the maximum number (2 captures)
-      const maxCaptures = Math.max(...legalMoves.map(m => m.captures?.length || 0));
-      expect(maxCaptures).toBe(2);
+      const singleResult = validator.validateMove(board, singleCapture, PlayerColor.RED);
+      const doubleResult = validator.validateMove(board, doubleCapture, PlayerColor.RED);
 
-      // All returned moves should have maximum captures
-      legalMoves.forEach(move => {
-        expect(move.captures?.length).toBe(maxCaptures);
-      });
+      // Both should be valid in African Draft (no maximum capture rule)
+      expect(singleResult.isValid).toBe(true);
+      expect(doubleResult.isValid).toBe(true);
     });
   });
 
@@ -385,6 +385,86 @@ describe('African Draft Rules', () => {
     });
   });
 
+  describe('Multi-Capture Validation (Client-Server Sync)', () => {
+    it('should validate multi-jump move sent by client (only from/to)', () => {
+      const board: BoardState = {
+        boardSize: 8,
+        pieces: [
+          { color: PlayerColor.RED, type: PieceType.REGULAR, position: { row: 2, col: 1 } },
+          { color: PlayerColor.BLACK, type: PieceType.REGULAR, position: { row: 3, col: 2 } },
+          { color: PlayerColor.BLACK, type: PieceType.REGULAR, position: { row: 5, col: 4 } }
+        ]
+      };
+
+      // Client sends only from and to (no captures array)
+      const move = { from: { row: 2, col: 1 }, to: { row: 6, col: 5 } };
+      const result = validator.validateMove(board, move, PlayerColor.RED);
+
+      // Should be valid and should compute the captures array
+      expect(result.isValid).toBe(true);
+      expect(result.move.captures).toBeDefined();
+      expect(result.move.captures?.length).toBe(2);
+    });
+
+    it('should accept shorter capture sequence (non-maximum)', () => {
+      const board: BoardState = {
+        boardSize: 8,
+        pieces: [
+          { color: PlayerColor.RED, type: PieceType.REGULAR, position: { row: 2, col: 1 } },
+          { color: PlayerColor.BLACK, type: PieceType.REGULAR, position: { row: 3, col: 2 } },
+          { color: PlayerColor.BLACK, type: PieceType.REGULAR, position: { row: 5, col: 4 } }
+        ]
+      };
+
+      // Client chooses to capture only one piece (not maximum)
+      const move = { from: { row: 2, col: 1 }, to: { row: 4, col: 3 } };
+      const result = validator.validateMove(board, move, PlayerColor.RED);
+
+      // Should be valid in African Draft (no maximum capture rule)
+      expect(result.isValid).toBe(true);
+      expect(result.move.captures?.length).toBe(1);
+    });
+
+    it('should reject invalid multi-jump destination', () => {
+      const board: BoardState = {
+        boardSize: 8,
+        pieces: [
+          { color: PlayerColor.RED, type: PieceType.REGULAR, position: { row: 2, col: 1 } },
+          { color: PlayerColor.BLACK, type: PieceType.REGULAR, position: { row: 3, col: 2 } }
+        ]
+      };
+
+      // Client sends invalid destination
+      const move = { from: { row: 2, col: 1 }, to: { row: 5, col: 5 } };
+      const result = validator.validateMove(board, move, PlayerColor.RED);
+
+      // Should be invalid
+      expect(result.isValid).toBe(false);
+    });
+
+    it('should validate flying king multi-capture with landing flexibility', () => {
+      const board: BoardState = {
+        boardSize: 8,
+        pieces: [
+          { color: PlayerColor.RED, type: PieceType.KING, position: { row: 1, col: 0 } },
+          { color: PlayerColor.BLACK, type: PieceType.REGULAR, position: { row: 2, col: 1 } },
+          { color: PlayerColor.BLACK, type: PieceType.REGULAR, position: { row: 4, col: 3 } }
+        ]
+      };
+
+      // King can land on different squares after capturing both pieces
+      const landing1 = { from: { row: 1, col: 0 }, to: { row: 5, col: 4 } };
+      const landing2 = { from: { row: 1, col: 0 }, to: { row: 6, col: 5 } };
+
+      const result1 = validator.validateMove(board, landing1, PlayerColor.RED);
+      const result2 = validator.validateMove(board, landing2, PlayerColor.RED);
+
+      // Both landing positions should be valid
+      expect(result1.isValid).toBe(true);
+      expect(result2.isValid).toBe(true);
+    });
+  });
+
   describe('Integration Tests', () => {
     it('should complete a full game sequence', () => {
       const board = engine.initializeGame();
@@ -406,6 +486,7 @@ describe('African Draft Rules', () => {
       expect(config.boardSize).toBe(8);
       expect(config.flyingKings).toBe(true);
       expect(config.mandatoryCapture).toBe(true);
+      expect(config.mandatoryMaximumCapture).toBe(false); // African Draft does NOT require maximum
       expect(config.menCaptureBackward).toBe(true);
       expect(config.multipleCaptures).toBe(true);
     });

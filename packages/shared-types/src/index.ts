@@ -157,6 +157,7 @@ export interface RuleConfig {
   boardSize: number;
   rows: number;
   mandatoryCapture: boolean;
+  mandatoryMaximumCapture: boolean; // If true, must choose longest capture sequence
   flyingKings: boolean;
   backwardCapture: boolean;
   captureWithKing: boolean;

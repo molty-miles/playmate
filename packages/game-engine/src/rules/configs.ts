@@ -7,6 +7,7 @@ export const RULE_CONFIGS: Record<RuleType, RuleConfig> = {
     boardSize: 8,
     rows: 3,
     mandatoryCapture: true,
+    mandatoryMaximumCapture: false,
     flyingKings: false,
     backwardCapture: false,
     captureWithKing: true,
@@ -20,6 +21,7 @@ export const RULE_CONFIGS: Record<RuleType, RuleConfig> = {
     boardSize: 10,
     rows: 4,
     mandatoryCapture: true,
+    mandatoryMaximumCapture: true, // International requires maximum capture
     flyingKings: true,
     backwardCapture: true,
     captureWithKing: true,
@@ -33,6 +35,7 @@ export const RULE_CONFIGS: Record<RuleType, RuleConfig> = {
     boardSize: 10,
     rows: 4,
     mandatoryCapture: true,
+    mandatoryMaximumCapture: true, // French requires maximum capture
     flyingKings: true,
     backwardCapture: true,
     captureWithKing: true,
@@ -46,6 +49,7 @@ export const RULE_CONFIGS: Record<RuleType, RuleConfig> = {
     boardSize: 8,
     rows: 3,
     mandatoryCapture: true,
+    mandatoryMaximumCapture: true, // Brazilian requires maximum capture
     flyingKings: true,
     backwardCapture: true,
     captureWithKing: true,
@@ -59,6 +63,7 @@ export const RULE_CONFIGS: Record<RuleType, RuleConfig> = {
     boardSize: 8,
     rows: 2,
     mandatoryCapture: true,
+    mandatoryMaximumCapture: true, // Turkish requires maximum capture
     flyingKings: true,
     backwardCapture: true,
     captureWithKing: true,
@@ -72,6 +77,7 @@ export const RULE_CONFIGS: Record<RuleType, RuleConfig> = {
     boardSize: 8,
     rows: 3,
     mandatoryCapture: true,
+    mandatoryMaximumCapture: true, // Russian requires maximum capture
     flyingKings: true,
     backwardCapture: true,
     captureWithKing: true,
@@ -85,6 +91,7 @@ export const RULE_CONFIGS: Record<RuleType, RuleConfig> = {
     boardSize: 8,
     rows: 3,
     mandatoryCapture: true,
+    mandatoryMaximumCapture: false, // African does NOT require maximum capture
     flyingKings: true,
     backwardCapture: true,
     captureWithKing: true,

@@ -91,6 +91,29 @@ export class MoveValidator {
     }
 
     if (isCapture) {
+      // For multi-capture variants, use efficient path validation
+      if (this.config.multipleCaptures) {
+        // Try to find a valid capture path to the destination
+        const captureResult = this.findCapturePathToDestination(
+          board,
+          piece,
+          move.from,
+          move.to,
+          playerColor
+        );
+
+        if (captureResult) {
+          return { move: captureResult, isValid: true };
+        } else {
+          return {
+            move,
+            isValid: false,
+            reason: "Move does not match any valid capture sequence",
+          };
+        }
+      }
+
+      // Legacy single-capture validation
       return this.validateCaptureMove(board, move, piece);
     } else {
       return this.validateSimpleMove(board, move, piece);
@@ -304,12 +327,13 @@ export class MoveValidator {
     const piece = getPieceAt(board, from);
     if (!piece) return [];
 
-    // For African Draft and similar variants, find all multi-jump sequences
+    // For variants with multi-jump support, find all capture sequences
     if (this.config.multipleCaptures) {
       const sequences = this.findAllCaptureSequences(board, piece);
 
-      // If mandatory capture requires maximum, return only longest sequences
-      if (this.config.mandatoryCapture && sequences.length > 0) {
+      // If mandatory MAXIMUM capture rule applies, return only longest sequences
+      // African Draft does NOT have this rule, so all capture sequences are valid
+      if (this.config.mandatoryMaximumCapture && sequences.length > 0) {
         const maxCaptures = Math.max(...sequences.map(s => s.captures?.length || 0));
         return sequences.filter(s => (s.captures?.length || 0) === maxCaptures);
       }
@@ -497,6 +521,226 @@ export class MoveValidator {
   }
 
   /**
+   * Find a valid capture path from start to destination (efficient version)
+   * Returns the move with captures array if valid, null otherwise
+   */
+  private findCapturePathToDestination(
+    board: BoardState,
+    piece: any,
+    from: Position,
+    to: Position,
+    playerColor: PlayerColor
+  ): Move | null {
+    const MAX_DEPTH = 10;
+
+    // DFS to find a path
+    const dfs = (
+      currentBoard: BoardState,
+      currentPos: Position,
+      captureChain: Position[],
+      currentPieceType: PieceType,
+      capturedSet: Set<string>,
+      depth: number
+    ): Move | null => {
+      if (depth > MAX_DEPTH) return null;
+
+      // Check if we reached the destination
+      if (currentPos.row === to.row && currentPos.col === to.col && captureChain.length > 0) {
+        return {
+          from,
+          to,
+          captures: captureChain,
+        };
+      }
+
+      const directions = this.getDirections();
+
+      for (const dir of directions) {
+        if (this.config.flyingKings && currentPieceType === PieceType.KING) {
+          // Try flying king captures in this direction
+          const result = this.tryFlyingKingCapture(
+            currentBoard,
+            currentPos,
+            to,
+            piece.color,
+            currentPieceType,
+            dir,
+            captureChain,
+            capturedSet,
+            from,
+            depth,
+            dfs
+          );
+          if (result) return result;
+        } else {
+          // Try adjacent capture
+          const result = this.tryAdjacentCapture(
+            currentBoard,
+            currentPos,
+            to,
+            piece.color,
+            currentPieceType,
+            dir,
+            captureChain,
+            capturedSet,
+            from,
+            depth,
+            dfs
+          );
+          if (result) return result;
+        }
+      }
+
+      return null;
+    };
+
+    return dfs(board, from, [], piece.type, new Set<string>(), 0);
+  }
+
+  /**
+   * Helper for finding flying king capture paths to destination
+   */
+  private tryFlyingKingCapture(
+    board: BoardState,
+    currentPos: Position,
+    targetDest: Position,
+    pieceColor: PlayerColor,
+    pieceType: PieceType,
+    direction: { rowDir: number; colDir: number },
+    captureChain: Position[],
+    capturedSet: Set<string>,
+    originalFrom: Position,
+    depth: number,
+    dfs: (
+      board: BoardState,
+      pos: Position,
+      chain: Position[],
+      type: PieceType,
+      captured: Set<string>,
+      depth: number
+    ) => Move | null
+  ): Move | null {
+    let foundOpponent = false;
+    let opponentPos: Position | null = null;
+    let current = {
+      row: currentPos.row + direction.rowDir,
+      col: currentPos.col + direction.colDir,
+    };
+
+    while (isValidPosition(board, current)) {
+      const targetPiece = getPieceAt(board, current);
+
+      if (targetPiece) {
+        if (targetPiece.color === pieceColor) break;
+
+        const posKey = `${current.row},${current.col}`;
+        if (capturedSet.has(posKey)) break;
+
+        if (foundOpponent) break;
+
+        foundOpponent = true;
+        opponentPos = { ...current };
+      } else if (foundOpponent && opponentPos) {
+        // Valid landing spot
+        const newBoard = cloneBoard(board);
+        removePieceAt(newBoard, opponentPos);
+
+        const newCaptureChain = [...captureChain, opponentPos];
+        const newCapturedSet = new Set(capturedSet);
+        newCapturedSet.add(`${opponentPos.row},${opponentPos.col}`);
+
+        let newPieceType = pieceType;
+        if (pieceType === PieceType.REGULAR) {
+          const tempPiece = { color: pieceColor, type: PieceType.REGULAR, position: current };
+          if (shouldPromoteToKing(tempPiece, board.boardSize)) {
+            newPieceType = PieceType.KING;
+          }
+        }
+
+        const result = dfs(newBoard, current, newCaptureChain, newPieceType, newCapturedSet, depth + 1);
+        if (result) return result;
+      }
+
+      current.row += direction.rowDir;
+      current.col += direction.colDir;
+    }
+
+    return null;
+  }
+
+  /**
+   * Helper for finding adjacent capture paths to destination
+   */
+  private tryAdjacentCapture(
+    board: BoardState,
+    currentPos: Position,
+    targetDest: Position,
+    pieceColor: PlayerColor,
+    pieceType: PieceType,
+    direction: { rowDir: number; colDir: number },
+    captureChain: Position[],
+    capturedSet: Set<string>,
+    originalFrom: Position,
+    depth: number,
+    dfs: (
+      board: BoardState,
+      pos: Position,
+      chain: Position[],
+      type: PieceType,
+      captured: Set<string>,
+      depth: number
+    ) => Move | null
+  ): Move | null {
+    if (pieceType === PieceType.REGULAR) {
+      if (!this.config.menCaptureBackward && !this.isForwardMove(pieceColor, direction)) {
+        return null;
+      }
+    }
+
+    const jumpOver = {
+      row: currentPos.row + direction.rowDir,
+      col: currentPos.col + direction.colDir,
+    };
+    const landOn = {
+      row: jumpOver.row + direction.rowDir,
+      col: jumpOver.col + direction.colDir,
+    };
+
+    if (!isValidPosition(board, jumpOver) || !isValidPosition(board, landOn)) {
+      return null;
+    }
+
+    const jumpOverPiece = getPieceAt(board, jumpOver);
+    const landOnPiece = getPieceAt(board, landOn);
+
+    const posKey = `${jumpOver.row},${jumpOver.col}`;
+    if (capturedSet.has(posKey)) {
+      return null;
+    }
+
+    if (jumpOverPiece && jumpOverPiece.color !== pieceColor && !landOnPiece) {
+      const newBoard = cloneBoard(board);
+      removePieceAt(newBoard, jumpOver);
+
+      const newCaptureChain = [...captureChain, jumpOver];
+      const newCapturedSet = new Set(capturedSet);
+      newCapturedSet.add(posKey);
+
+      let newPieceType = pieceType;
+      if (pieceType === PieceType.REGULAR) {
+        const tempPiece = { color: pieceColor, type: PieceType.REGULAR, position: landOn };
+        if (shouldPromoteToKing(tempPiece, board.boardSize)) {
+          newPieceType = PieceType.KING;
+        }
+      }
+
+      return dfs(newBoard, landOn, newCaptureChain, newPieceType, newCapturedSet, depth + 1);
+    }
+
+    return null;
+  }
+
+  /**
    * Find all possible capture sequences using DFS
    * Supports multi-jumps with direction changes and promotion mid-capture
    */
@@ -505,14 +749,22 @@ export class MoveValidator {
     piece: { position: Position; color: PlayerColor; type: PieceType }
   ): Move[] {
     const allSequences: Move[] = [];
-    const capturedSet = new Set<string>();
+    const MAX_DEPTH = 8; // Prevent infinite recursion
+    const MAX_SEQUENCES = 100; // Hard limit on number of sequences
 
     const dfs = (
       currentBoard: BoardState,
       currentPos: Position,
       captureChain: Position[],
-      currentPieceType: PieceType
+      currentPieceType: PieceType,
+      capturedSet: Set<string>,
+      depth: number
     ) => {
+      // Prevent infinite recursion and memory explosion
+      if (depth > MAX_DEPTH || allSequences.length >= MAX_SEQUENCES) {
+        return;
+      }
+
       const initialSequenceCount = allSequences.length;
       const directions = this.getDirections();
 
@@ -528,7 +780,8 @@ export class MoveValidator {
             captureChain,
             capturedSet,
             allSequences,
-            dfs
+            dfs,
+            depth
           );
         } else {
           // Regular piece or non-flying king: adjacent captures only
@@ -541,7 +794,8 @@ export class MoveValidator {
             captureChain,
             capturedSet,
             allSequences,
-            dfs
+            dfs,
+            depth
           );
         }
       }
@@ -549,16 +803,25 @@ export class MoveValidator {
       // If no further captures were found and we have at least one capture, save this as a terminal sequence
       const foundNewCaptures = allSequences.length > initialSequenceCount;
       if (!foundNewCaptures && captureChain.length > 0) {
-        allSequences.push({
-          from: piece.position,
-          to: currentPos,
-          captures: [...captureChain],
+        // Check for duplicate before adding
+        const sequenceKey = `${currentPos.row},${currentPos.col}:${captureChain.map(c => `${c.row},${c.col}`).join('-')}`;
+        const isDuplicate = allSequences.some(seq => {
+          const seqKey = `${seq.to.row},${seq.to.col}:${(seq.captures || []).map(c => `${c.row},${c.col}`).join('-')}`;
+          return seqKey === sequenceKey;
         });
+
+        if (!isDuplicate) {
+          allSequences.push({
+            from: piece.position,
+            to: currentPos,
+            captures: [...captureChain],
+          });
+        }
       }
     };
 
     // Start DFS from initial position
-    dfs(board, piece.position, [], piece.type);
+    dfs(board, piece.position, [], piece.type, new Set<string>(), 0);
 
     return allSequences;
   }
@@ -579,8 +842,11 @@ export class MoveValidator {
       board: BoardState,
       pos: Position,
       chain: Position[],
-      type: PieceType
-    ) => void
+      type: PieceType,
+      capturedSet: Set<string>,
+      depth: number
+    ) => void,
+    depth: number
   ): void {
     let foundOpponent = false;
     let opponentPos: Position | null = null;
@@ -632,7 +898,7 @@ export class MoveValidator {
         }
 
         // Continue DFS from landing position
-        dfs(newBoard, current, newCaptureChain, newPieceType);
+        dfs(newBoard, current, newCaptureChain, newPieceType, newCapturedSet, depth + 1);
       }
 
       current.row += direction.rowDir;
@@ -656,8 +922,11 @@ export class MoveValidator {
       board: BoardState,
       pos: Position,
       chain: Position[],
-      type: PieceType
-    ) => void
+      type: PieceType,
+      capturedSet: Set<string>,
+      depth: number
+    ) => void,
+    depth: number
   ): void {
     // Check if this direction is valid for non-king pieces
     if (pieceType === PieceType.REGULAR) {
@@ -716,7 +985,7 @@ export class MoveValidator {
       }
 
       // Continue DFS from landing position
-      dfs(newBoard, landOn, newCaptureChain, newPieceType);
+      dfs(newBoard, landOn, newCaptureChain, newPieceType, newCapturedSet, depth + 1);
     }
   }
 }
