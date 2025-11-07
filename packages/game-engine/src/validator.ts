@@ -91,6 +91,29 @@ export class MoveValidator {
     }
 
     if (isCapture) {
+      // For multi-capture variants, use efficient path validation
+      if (this.config.multipleCaptures) {
+        // Try to find a valid capture path to the destination
+        const captureResult = this.findCapturePathToDestination(
+          board,
+          piece,
+          move.from,
+          move.to,
+          playerColor
+        );
+
+        if (captureResult) {
+          return { move: captureResult, isValid: true };
+        } else {
+          return {
+            move,
+            isValid: false,
+            reason: "Move does not match any valid capture sequence",
+          };
+        }
+      }
+
+      // Legacy single-capture validation
       return this.validateCaptureMove(board, move, piece);
     } else {
       return this.validateSimpleMove(board, move, piece);
