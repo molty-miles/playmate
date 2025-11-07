@@ -14,6 +14,8 @@ import {
   getDistance,
   getPositionsBetween,
   cloneBoard,
+  removePieceAt,
+  shouldPromoteToKing,
 } from "./utils/board";
 
 export class MoveValidator {
@@ -78,7 +80,15 @@ export class MoveValidator {
     }
 
     // Determine if it's a capture move
-    const isCapture = distance > 1 || (move.captures && move.captures.length > 0);
+    // For flying kings, distance > 1 doesn't automatically mean capture
+    let isCapture = false;
+    if (move.captures && move.captures.length > 0) {
+      isCapture = true;
+    } else if (distance > 1) {
+      // Check if there are pieces between from and to
+      const betweenPositions = getPositionsBetween(move.from, move.to);
+      isCapture = betweenPositions.some(pos => getPieceAt(board, pos) !== null);
+    }
 
     if (isCapture) {
       return this.validateCaptureMove(board, move, piece);
@@ -288,11 +298,26 @@ export class MoveValidator {
 
   /**
    * Get all available capture moves for a piece
+   * For variants with mandatory maximum capture, this returns all capture sequences
    */
   private getAvailableCaptures(board: BoardState, from: Position): Move[] {
     const piece = getPieceAt(board, from);
     if (!piece) return [];
 
+    // For African Draft and similar variants, find all multi-jump sequences
+    if (this.config.multipleCaptures) {
+      const sequences = this.findAllCaptureSequences(board, piece);
+
+      // If mandatory capture requires maximum, return only longest sequences
+      if (this.config.mandatoryCapture && sequences.length > 0) {
+        const maxCaptures = Math.max(...sequences.map(s => s.captures?.length || 0));
+        return sequences.filter(s => (s.captures?.length || 0) === maxCaptures);
+      }
+
+      return sequences;
+    }
+
+    // Legacy path for simple single captures
     const captures: Move[] = [];
     const directions = this.getDirections();
 
@@ -469,5 +494,229 @@ export class MoveValidator {
     }
 
     return legalMoves;
+  }
+
+  /**
+   * Find all possible capture sequences using DFS
+   * Supports multi-jumps with direction changes and promotion mid-capture
+   */
+  private findAllCaptureSequences(
+    board: BoardState,
+    piece: { position: Position; color: PlayerColor; type: PieceType }
+  ): Move[] {
+    const allSequences: Move[] = [];
+    const capturedSet = new Set<string>();
+
+    const dfs = (
+      currentBoard: BoardState,
+      currentPos: Position,
+      captureChain: Position[],
+      currentPieceType: PieceType
+    ) => {
+      const initialSequenceCount = allSequences.length;
+      const directions = this.getDirections();
+
+      for (const dir of directions) {
+        if (this.config.flyingKings && currentPieceType === PieceType.KING) {
+          // Flying king: scan in direction for captures at any distance
+          this.findFlyingKingCapturesForSequence(
+            currentBoard,
+            currentPos,
+            piece.color,
+            currentPieceType,
+            dir,
+            captureChain,
+            capturedSet,
+            allSequences,
+            dfs
+          );
+        } else {
+          // Regular piece or non-flying king: adjacent captures only
+          this.findAdjacentCapturesForSequence(
+            currentBoard,
+            currentPos,
+            piece.color,
+            currentPieceType,
+            dir,
+            captureChain,
+            capturedSet,
+            allSequences,
+            dfs
+          );
+        }
+      }
+
+      // If no further captures were found and we have at least one capture, save this as a terminal sequence
+      const foundNewCaptures = allSequences.length > initialSequenceCount;
+      if (!foundNewCaptures && captureChain.length > 0) {
+        allSequences.push({
+          from: piece.position,
+          to: currentPos,
+          captures: [...captureChain],
+        });
+      }
+    };
+
+    // Start DFS from initial position
+    dfs(board, piece.position, [], piece.type);
+
+    return allSequences;
+  }
+
+  /**
+   * Find flying king captures for multi-jump sequences
+   */
+  private findFlyingKingCapturesForSequence(
+    board: BoardState,
+    currentPos: Position,
+    pieceColor: PlayerColor,
+    pieceType: PieceType,
+    direction: { rowDir: number; colDir: number },
+    captureChain: Position[],
+    capturedSet: Set<string>,
+    allSequences: Move[],
+    dfs: (
+      board: BoardState,
+      pos: Position,
+      chain: Position[],
+      type: PieceType
+    ) => void
+  ): void {
+    let foundOpponent = false;
+    let opponentPos: Position | null = null;
+    let current = {
+      row: currentPos.row + direction.rowDir,
+      col: currentPos.col + direction.colDir,
+    };
+
+    while (isValidPosition(board, current)) {
+      const targetPiece = getPieceAt(board, current);
+
+      if (targetPiece) {
+        if (targetPiece.color === pieceColor) {
+          break; // Blocked by own piece
+        }
+
+        // Check if this piece was already captured in this sequence
+        const posKey = `${current.row},${current.col}`;
+        if (capturedSet.has(posKey)) {
+          break;
+        }
+
+        if (foundOpponent) {
+          break; // Already found an opponent in this direction
+        }
+
+        foundOpponent = true;
+        opponentPos = { ...current };
+      } else if (foundOpponent && opponentPos) {
+        // Empty square after opponent - valid landing spot
+        const newBoard = cloneBoard(board);
+        removePieceAt(newBoard, opponentPos);
+
+        const newCaptureChain = [...captureChain, opponentPos];
+        const newCapturedSet = new Set(capturedSet);
+        newCapturedSet.add(`${opponentPos.row},${opponentPos.col}`);
+
+        // Check for promotion mid-capture
+        let newPieceType = pieceType;
+        if (pieceType === PieceType.REGULAR) {
+          const tempPiece = {
+            color: pieceColor,
+            type: PieceType.REGULAR,
+            position: current
+          };
+          if (shouldPromoteToKing(tempPiece, board.boardSize)) {
+            newPieceType = PieceType.KING;
+          }
+        }
+
+        // Continue DFS from landing position
+        dfs(newBoard, current, newCaptureChain, newPieceType);
+      }
+
+      current.row += direction.rowDir;
+      current.col += direction.colDir;
+    }
+  }
+
+  /**
+   * Find adjacent captures for multi-jump sequences
+   */
+  private findAdjacentCapturesForSequence(
+    board: BoardState,
+    currentPos: Position,
+    pieceColor: PlayerColor,
+    pieceType: PieceType,
+    direction: { rowDir: number; colDir: number },
+    captureChain: Position[],
+    capturedSet: Set<string>,
+    allSequences: Move[],
+    dfs: (
+      board: BoardState,
+      pos: Position,
+      chain: Position[],
+      type: PieceType
+    ) => void
+  ): void {
+    // Check if this direction is valid for non-king pieces
+    if (pieceType === PieceType.REGULAR) {
+      // Regular pieces can only capture in allowed directions
+      if (!this.config.menCaptureBackward && !this.isForwardMove(pieceColor, direction)) {
+        return;
+      }
+    }
+
+    const jumpOver = {
+      row: currentPos.row + direction.rowDir,
+      col: currentPos.col + direction.colDir,
+    };
+    const landOn = {
+      row: jumpOver.row + direction.rowDir,
+      col: jumpOver.col + direction.colDir,
+    };
+
+    if (!isValidPosition(board, jumpOver) || !isValidPosition(board, landOn)) {
+      return;
+    }
+
+    const jumpOverPiece = getPieceAt(board, jumpOver);
+    const landOnPiece = getPieceAt(board, landOn);
+
+    // Check if position was already captured
+    const posKey = `${jumpOver.row},${jumpOver.col}`;
+    if (capturedSet.has(posKey)) {
+      return;
+    }
+
+    if (
+      jumpOverPiece &&
+      jumpOverPiece.color !== pieceColor &&
+      !landOnPiece
+    ) {
+      // Valid capture
+      const newBoard = cloneBoard(board);
+      removePieceAt(newBoard, jumpOver);
+
+      const newCaptureChain = [...captureChain, jumpOver];
+      const newCapturedSet = new Set(capturedSet);
+      newCapturedSet.add(posKey);
+
+      // Check for promotion mid-capture
+      let newPieceType = pieceType;
+      if (pieceType === PieceType.REGULAR) {
+        const tempPiece = {
+          color: pieceColor,
+          type: PieceType.REGULAR,
+          position: landOn
+        };
+        if (shouldPromoteToKing(tempPiece, board.boardSize)) {
+          newPieceType = PieceType.KING;
+        }
+      }
+
+      // Continue DFS from landing position
+      dfs(newBoard, landOn, newCaptureChain, newPieceType);
+    }
   }
 }

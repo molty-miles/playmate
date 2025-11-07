@@ -78,6 +78,19 @@ export const RULE_CONFIGS: Record<RuleType, RuleConfig> = {
     multipleCaptures: true,
     menCaptureBackward: true,
   },
+
+  [RuleType.AFRICAN]: {
+    name: "African Draft",
+    ruleType: RuleType.AFRICAN,
+    boardSize: 8,
+    rows: 3,
+    mandatoryCapture: true,
+    flyingKings: true,
+    backwardCapture: true,
+    captureWithKing: true,
+    multipleCaptures: true,
+    menCaptureBackward: true,
+  },
 };
 
 export function getRuleConfig(ruleType: RuleType): RuleConfig {
