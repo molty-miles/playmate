@@ -171,6 +171,7 @@ export class MoveValidator {
   /**
    * Validate a provided capture path (client already computed the path)
    * This is much faster than searching for paths
+   * FIXED: Properly handles flying kings with multi-captures
    */
   private validateProvidedCapturePath(
     board: BoardState,
@@ -187,65 +188,153 @@ export class MoveValidator {
     let currentPieceType = piece.type;
 
     // Validate each capture in sequence
-    for (const capturePos of move.captures) {
+    for (let i = 0; i < move.captures.length; i++) {
+      const capturePos = move.captures[i];
+      const isLastCapture = i === move.captures.length - 1;
+      
       // Check if captured piece exists and is opponent
       const capturedPiece = getPieceAt(currentBoard, capturePos);
       if (!capturedPiece || capturedPiece.color === playerColor) {
         return false;
       }
 
-      // Find valid landing position after this capture
-      const direction = getDirection(currentPos, capturePos);
+      // Calculate direction from current position to captured piece
+      const directionToCapture = getDirection(currentPos, capturePos);
 
-      if (currentPieceType === PieceType.KING && this.config.flyingKings) {
-        // Flying king: can land on any empty square beyond captured piece
-        const afterCapture = {
-          row: capturePos.row + direction.rowDir,
-          col: capturePos.col + direction.colDir,
-        };
+      // Verify the captured piece is on a valid diagonal from current position
+      if (!this.isValidDirection(directionToCapture)) {
+        return false;
+      }
 
-        // Check if we can reach the next position (or final destination)
-        const isLastCapture = capturePos === move.captures[move.captures.length - 1];
-        const nextPos = isLastCapture ? move.to : move.captures[move.captures.indexOf(capturePos) + 1];
-
-        // Verify we can reach nextPos from afterCapture along this direction
-        if (!this.isOnSameDiagonal(afterCapture, nextPos, direction)) {
+      // Verify path from current position to captured piece is clear
+      const pathToCapture = getPositionsBetween(currentPos, capturePos);
+      for (const pos of pathToCapture) {
+        if (getPieceAt(currentBoard, pos)) {
           return false;
-        }
-      } else {
-        // Regular piece or non-flying king: must land immediately after captured piece
-        const expectedLanding = {
-          row: capturePos.row + direction.rowDir,
-          col: capturePos.col + direction.colDir,
-        };
-
-        if (!isValidPosition(currentBoard, expectedLanding)) {
-          return false;
-        }
-
-        const landingPiece = getPieceAt(currentBoard, expectedLanding);
-        if (landingPiece) {
-          return false; // Landing square must be empty
         }
       }
 
-      // Remove captured piece and update position
+      // Remove captured piece from board
       removePieceAt(currentBoard, capturePos);
 
-      // Update current position for next iteration
-      const isLastCapture = capturePos === move.captures[move.captures.length - 1];
+      // Determine landing position after this capture
       if (isLastCapture) {
+        // Last capture: landing position is move.to
+        if (currentPieceType === PieceType.KING && this.config.flyingKings) {
+          // Flying king: can land anywhere beyond captured piece on same diagonal
+          const afterCapture = {
+            row: capturePos.row + directionToCapture.rowDir,
+            col: capturePos.col + directionToCapture.colDir,
+          };
+
+          if (!isValidPosition(currentBoard, afterCapture)) {
+            return false;
+          }
+
+          // Verify move.to is on same diagonal beyond captured piece
+          const directionToLanding = getDirection(capturePos, move.to);
+          if (directionToLanding.rowDir !== directionToCapture.rowDir ||
+              directionToLanding.colDir !== directionToCapture.colDir) {
+            return false;
+          }
+
+          // Check path from capture to landing is clear
+          const pathToLanding = getPositionsBetween(capturePos, move.to);
+          for (const pos of pathToLanding) {
+            if (getPieceAt(currentBoard, pos)) {
+              return false;
+            }
+          }
+        } else {
+          // Non-flying piece must land immediately after capture
+          const expectedLanding = {
+            row: capturePos.row + directionToCapture.rowDir,
+            col: capturePos.col + directionToCapture.colDir,
+          };
+
+          if (!isValidPosition(currentBoard, expectedLanding)) {
+            return false;
+          }
+
+          if (getPieceAt(currentBoard, expectedLanding)) {
+            return false;
+          }
+
+          if (move.to.row !== expectedLanding.row || move.to.col !== expectedLanding.col) {
+            return false;
+          }
+        }
+
         currentPos = move.to;
       } else {
-        // For flying kings, next position might not be immediately after capture
-        // We'll validate the full path in the next iteration
-        currentPos = {
-          row: capturePos.row + direction.rowDir,
-          col: capturePos.col + direction.colDir,
-        };
+        // Intermediate capture: need to find a valid landing position
+        const nextCapturePos = move.captures[i + 1];
+
+        if (currentPieceType === PieceType.KING && this.config.flyingKings) {
+          // Flying king: find a valid landing position that can reach next capture
+          let foundValidLanding = false;
+          let testPos = {
+            row: capturePos.row + directionToCapture.rowDir,
+            col: capturePos.col + directionToCapture.colDir,
+          };
+
+          // Try positions along the diagonal after the captured piece
+          while (isValidPosition(currentBoard, testPos) && !foundValidLanding) {
+            // Check if this position is empty
+            if (!getPieceAt(currentBoard, testPos)) {
+              // Check if we can reach the next capture from here
+              const directionToNext = getDirection(testPos, nextCapturePos);
+              
+              if (this.isValidDirection(directionToNext)) {
+                // Check if path to next capture is clear
+                const pathToNext = getPositionsBetween(testPos, nextCapturePos);
+                let pathClear = true;
+                
+                for (const pos of pathToNext) {
+                  if (getPieceAt(currentBoard, pos)) {
+                    pathClear = false;
+                    break;
+                  }
+                }
+
+                if (pathClear) {
+                  foundValidLanding = true;
+                  currentPos = testPos;
+                  break;
+                }
+              }
+            }
+
+            // Move to next position on the diagonal
+            testPos = {
+              row: testPos.row + directionToCapture.rowDir,
+              col: testPos.col + directionToCapture.colDir,
+            };
+          }
+
+          if (!foundValidLanding) {
+            return false;
+          }
+        } else {
+          // Non-flying piece must land immediately after capture
+          const expectedLanding = {
+            row: capturePos.row + directionToCapture.rowDir,
+            col: capturePos.col + directionToCapture.colDir,
+          };
+
+          if (!isValidPosition(currentBoard, expectedLanding)) {
+            return false;
+          }
+
+          if (getPieceAt(currentBoard, expectedLanding)) {
+            return false;
+          }
+
+          currentPos = expectedLanding;
+        }
       }
 
-      // Check for promotion
+      // Check for promotion after landing
       if (currentPieceType === PieceType.REGULAR) {
         const tempPiece = { color: playerColor, type: PieceType.REGULAR, position: currentPos };
         if (shouldPromoteToKing(tempPiece, board.boardSize)) {
@@ -257,6 +346,7 @@ export class MoveValidator {
     // Verify final position matches
     return currentPos.row === move.to.row && currentPos.col === move.to.col;
   }
+
 
   /**
    * Helper to check if two positions are on the same diagonal
