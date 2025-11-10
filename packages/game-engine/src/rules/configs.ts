@@ -90,22 +90,6 @@ export const RULE_CONFIGS: Record<RuleType, RuleConfig> = {
     menCaptureBackward: true,
     allowOrthogonalMovement: false,
   },
-
-  // TEMPORARILY COMMENTED OUT - African rules are identical to International for testing
-  [RuleType.AFRICAN]: {
-    name: "African Draft",
-    ruleType: RuleType.AFRICAN,
-    boardSize: 10,
-    rows: 4,
-    mandatoryCapture: true,
-    mandatoryMaximumCapture: false, // African does NOT require maximum capture
-    flyingKings: true,
-    backwardCapture: true,
-    captureWithKing: true,
-    multipleCaptures: true,
-    menCaptureBackward: true,
-    allowOrthogonalMovement: true, // TESTING: Allow orthogonal movement like International
-  },
 };
 
 export function getRuleConfig(ruleType: RuleType): RuleConfig {

@@ -248,7 +248,7 @@ export class GameEngine {
     playerColor: PlayerColor,
     wasPromotion: boolean
   ): boolean {
-    // If the piece was just promoted to king, it cannot continue capturing (African Draft rule)
+    // If the piece was just promoted to king, it cannot continue capturing
     if (wasPromotion) {
       return false;
     }

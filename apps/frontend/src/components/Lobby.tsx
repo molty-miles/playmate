@@ -27,7 +27,6 @@ interface LobbyProps {
 const RULE_OPTIONS = [
   { value: RuleType.INTERNATIONAL, name: "International", flag: "🌍" },
   { value: RuleType.AMERICAN, name: "American", flag: "🇺🇸" },
-  { value: RuleType.AFRICAN, name: "African Draft", flag: "🌍" },
   { value: RuleType.FRENCH, name: "French", flag: "🇫🇷" },
   { value: RuleType.BRAZILIAN, name: "Brazilian", flag: "🇧🇷" },
   { value: RuleType.TURKISH, name: "Turkish", flag: "🇹🇷" },

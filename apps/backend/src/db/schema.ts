@@ -19,7 +19,6 @@ export const ruleTypeEnum = pgEnum("rule_type", [
   "brazilian",
   "turkish",
   "russian",
-  "african",
 ]);
 
 export const playerColorEnum = pgEnum("player_color", ["red", "black"]);

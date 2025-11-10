@@ -585,7 +585,7 @@ export class MoveValidator {
     const isOrthogonal = (Math.abs(direction.rowDir) === 1 && direction.colDir === 0) ||
                          (direction.rowDir === 0 && Math.abs(direction.colDir) === 1);
 
-    // Variants with orthogonal movement allowed (Turkish, International, African)
+    // Variants with orthogonal movement allowed (Turkish, International)
     // Allow BOTH diagonal and orthogonal movements
     if (this.config.allowOrthogonalMovement) {
       return isDiagonal || isOrthogonal;
@@ -641,7 +641,7 @@ export class MoveValidator {
       const sequences = this.findAllCaptureSequences(board, piece);
 
       // If mandatory MAXIMUM capture rule applies, return only longest sequences
-      // African Draft does NOT have this rule, so all capture sequences are valid
+      // International does NOT have this rule, so all capture sequences are valid
       if (this.config.mandatoryMaximumCapture && sequences.length > 0) {
         const maxCaptures = Math.max(...sequences.map(s => s.captures?.length || 0));
         return sequences.filter(s => (s.captures?.length || 0) === maxCaptures);
@@ -1152,9 +1152,17 @@ export class MoveValidator {
         }
       }
 
-      // If no further captures were found and we have at least one capture, save this as a terminal sequence
+      // Save sequences based on capture rules
       const foundNewCaptures = allSequences.length > initialSequenceCount;
-      if (!foundNewCaptures && captureChain.length > 0) {
+
+      // For mandatory maximum capture (French rules): only save terminal sequences (no further captures possible)
+      // For optional capture paths (International): save ALL sequences including intermediate positions
+      const shouldSaveSequence = captureChain.length > 0 && (
+        !this.config.mandatoryMaximumCapture || // Save all intermediate sequences
+        !foundNewCaptures // Save terminal sequence
+      );
+
+      if (shouldSaveSequence) {
         // Check for duplicate before adding
         const sequenceKey = `${currentPos.row},${currentPos.col}:${captureChain.map(c => `${c.row},${c.col}`).join('-')}`;
         const isDuplicate = allSequences.some(seq => {

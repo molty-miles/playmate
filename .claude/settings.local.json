@@ -25,7 +25,15 @@
       "Bash(railway link:*)",
       "Bash(convert:*)",
       "Bash(node -e:*)",
-      "Bash(pnpm --filter @onchain-checkers/game-engine build:*)"
+      "Bash(pnpm --filter @onchain-checkers/game-engine build:*)",
+      "Bash(npx tsc:*)",
+      "Bash(pnpm --filter @onchain-checkers/game-engine test)",
+      "Bash(npx vercel:*)",
+      "Bash(railway up:*)",
+      "Bash(railway status:*)",
+      "Bash(railway service:*)",
+      "Bash(railway list:*)",
+      "Bash(pnpm --filter @onchain-checkers/shared-types build:*)"
     ],
     "deny": [],
     "ask": []
