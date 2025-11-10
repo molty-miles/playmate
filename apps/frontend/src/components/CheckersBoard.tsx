@@ -193,10 +193,11 @@ export const CheckersBoard = memo(function CheckersBoard({
     >
       {Array.from({ length: boardSize }).map((_, displayRow) =>
         Array.from({ length: boardSize }).map((_, displayCol) => {
-          // COORDINATE TRANSFORMATION: Use standard coordinate system
-          // Display (0,0) = Top-left visually → Internal (0,0)
-          // Display (boardSize-1, boardSize-1) = Bottom-right visually → Internal (boardSize-1, boardSize-1)
-          const boardRow = displayRow;
+          // COORDINATE TRANSFORMATION: Flip rows for traditional checkers layout
+          // Display row 0 (top of screen) → Internal row 9 (BLACK pieces)
+          // Display row 9 (bottom of screen) → Internal row 0 (RED pieces)
+          // This makes RED appear at bottom, BLACK at top
+          const boardRow = boardSize - 1 - displayRow;
           const boardCol = displayCol;
           const position: Position = { row: boardRow, col: boardCol };
           const piece = getPieceAt(boardState, position);
