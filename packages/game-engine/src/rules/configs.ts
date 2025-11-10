@@ -22,7 +22,7 @@ export const RULE_CONFIGS: Record<RuleType, RuleConfig> = {
     boardSize: 10,
     rows: 4,
     mandatoryCapture: true,
-    mandatoryMaximumCapture: true, // International requires maximum capture
+    mandatoryMaximumCapture: false, // MODIFIED: Allow player to choose any capture path
     flyingKings: true,
     backwardCapture: true,
     captureWithKing: true,
