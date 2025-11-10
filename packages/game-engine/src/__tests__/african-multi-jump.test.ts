@@ -125,7 +125,8 @@ describe("African Draft - Multi-Jump Capture Continuation", () => {
         { row: 3, col: 2 } // Active capture position is the first piece
       );
 
-      expect(result).toBeNull();
+      expect(result.isValid).toBe(false);
+      expect(result).toHaveProperty('reason');
     });
 
     it("should reject simple move during continuation", () => {
@@ -147,7 +148,8 @@ describe("African Draft - Multi-Jump Capture Continuation", () => {
         { row: 3, col: 2 }
       );
 
-      expect(result).toBeNull();
+      expect(result.isValid).toBe(false);
+      expect(result).toHaveProperty('reason');
     });
   });
 

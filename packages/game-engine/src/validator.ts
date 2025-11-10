@@ -17,6 +17,7 @@ import {
   removePieceAt,
   shouldPromoteToKing,
 } from "./utils/board";
+import { validateMoveCoordinates } from "./utils/coordinates";
 
 export class MoveValidator {
   constructor(private config: RuleConfig) {}
@@ -75,6 +76,18 @@ export class MoveValidator {
         move,
         isValid: false,
         reason: "Destination is out of bounds",
+      };
+    }
+
+    // Validate move coordinates and direction early
+    const allowOrthogonal = this.config.ruleType === 'turkish';
+    const coordValidation = validateMoveCoordinates(move, board.boardSize, allowOrthogonal);
+    if (!coordValidation.isValid) {
+      console.log(`[Validator] ❌ REJECTED: ${coordValidation.reason}`);
+      return {
+        move,
+        isValid: false,
+        reason: coordValidation.reason || "Invalid move coordinates",
       };
     }
 

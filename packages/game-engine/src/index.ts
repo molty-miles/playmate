@@ -21,6 +21,15 @@ export {
   getPositionsBetween,
 } from "./utils/board";
 
+export {
+  validatePosition,
+  validateMove,
+  isDiagonalMove,
+  isOrthogonalMove,
+  positionsEqual,
+  validateMoveCoordinates,
+} from "./utils/coordinates";
+
 // Re-export types from shared-types for convenience
 export type {
   BoardState,

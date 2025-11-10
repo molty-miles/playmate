@@ -125,8 +125,8 @@ export const CheckersBoard = memo(function CheckersBoard({
       const willBecomeKing =
         selectedPiece &&
         selectedPiece.type !== PieceType.KING &&
-        ((selectedPiece.color === PlayerColor.RED && position.row === 0) ||
-          (selectedPiece.color === PlayerColor.BLACK && position.row === boardState.boardSize - 1));
+        ((selectedPiece.color === PlayerColor.RED && position.row === boardState.boardSize - 1) ||
+          (selectedPiece.color === PlayerColor.BLACK && position.row === 0));
 
       if (willBecomeKing) {
         playKingSound();
@@ -193,11 +193,11 @@ export const CheckersBoard = memo(function CheckersBoard({
     >
       {Array.from({ length: boardSize }).map((_, displayRow) =>
         Array.from({ length: boardSize }).map((_, displayCol) => {
-          // COORDINATE TRANSFORMATION: Display coordinates are inverted
-          // Display (0,0) = Top-left visually → Internal (boardSize-1, boardSize-1)
-          // Display (boardSize-1, boardSize-1) = Bottom-right visually → Internal (0,0)
-          const boardRow = boardSize - 1 - displayRow;
-          const boardCol = boardSize - 1 - displayCol;
+          // COORDINATE TRANSFORMATION: Use standard coordinate system
+          // Display (0,0) = Top-left visually → Internal (0,0)
+          // Display (boardSize-1, boardSize-1) = Bottom-right visually → Internal (boardSize-1, boardSize-1)
+          const boardRow = displayRow;
+          const boardCol = displayCol;
           const position: Position = { row: boardRow, col: boardCol };
           const piece = getPieceAt(boardState, position);
           const isDark = (position.row + position.col) % 2 === 1;
