@@ -165,6 +165,7 @@ export interface RuleConfig {
   captureWithKing: boolean;
   multipleCaptures: boolean;
   menCaptureBackward: boolean;
+  allowOrthogonalMovement: boolean; // If true, pieces can move horizontally and vertically (Turkish-style)
 }
 
 // Transaction Types

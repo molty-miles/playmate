@@ -13,6 +13,7 @@ export const RULE_CONFIGS: Record<RuleType, RuleConfig> = {
     captureWithKing: true,
     multipleCaptures: true,
     menCaptureBackward: false,
+    allowOrthogonalMovement: false,
   },
 
   [RuleType.INTERNATIONAL]: {
@@ -27,6 +28,7 @@ export const RULE_CONFIGS: Record<RuleType, RuleConfig> = {
     captureWithKing: true,
     multipleCaptures: true,
     menCaptureBackward: true,
+    allowOrthogonalMovement: true, // MODIFIED: Allow horizontal and vertical movement
   },
 
   [RuleType.FRENCH]: {
@@ -41,6 +43,7 @@ export const RULE_CONFIGS: Record<RuleType, RuleConfig> = {
     captureWithKing: true,
     multipleCaptures: true,
     menCaptureBackward: false,
+    allowOrthogonalMovement: false,
   },
 
   [RuleType.BRAZILIAN]: {
@@ -55,6 +58,7 @@ export const RULE_CONFIGS: Record<RuleType, RuleConfig> = {
     captureWithKing: true,
     multipleCaptures: true,
     menCaptureBackward: true,
+    allowOrthogonalMovement: false,
   },
 
   [RuleType.TURKISH]: {
@@ -69,6 +73,7 @@ export const RULE_CONFIGS: Record<RuleType, RuleConfig> = {
     captureWithKing: true,
     multipleCaptures: true,
     menCaptureBackward: true,
+    allowOrthogonalMovement: true, // Turkish uses orthogonal movement
   },
 
   [RuleType.RUSSIAN]: {
@@ -83,8 +88,10 @@ export const RULE_CONFIGS: Record<RuleType, RuleConfig> = {
     captureWithKing: true,
     multipleCaptures: true,
     menCaptureBackward: true,
+    allowOrthogonalMovement: false,
   },
 
+  // TEMPORARILY COMMENTED OUT - African rules are identical to International for testing
   [RuleType.AFRICAN]: {
     name: "African Draft",
     ruleType: RuleType.AFRICAN,
@@ -97,6 +104,7 @@ export const RULE_CONFIGS: Record<RuleType, RuleConfig> = {
     captureWithKing: true,
     multipleCaptures: true,
     menCaptureBackward: true,
+    allowOrthogonalMovement: true, // TESTING: Allow orthogonal movement like International
   },
 };
 

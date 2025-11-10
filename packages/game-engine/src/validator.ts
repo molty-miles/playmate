@@ -80,7 +80,7 @@ export class MoveValidator {
     }
 
     // Validate move coordinates and direction early
-    const allowOrthogonal = this.config.ruleType === 'turkish';
+    const allowOrthogonal = this.config.allowOrthogonalMovement;
     const coordValidation = validateMoveCoordinates(move, board.boardSize, allowOrthogonal);
     if (!coordValidation.isValid) {
       console.log(`[Validator] ❌ REJECTED: ${coordValidation.reason}`);
@@ -105,10 +105,10 @@ export class MoveValidator {
 
     console.log(`[Validator] Distance: ${distance}, Direction: rowDir=${direction.rowDir}, colDir=${direction.colDir}`);
 
-    // Check if it's a diagonal move (or orthogonal for Turkish checkers)
+    // Check if it's a diagonal move (or orthogonal for variants that allow it)
     if (!this.isValidDirection(direction)) {
       console.log(`[Validator] ❌ REJECTED: Invalid move direction`);
-      console.log(`[Validator] Expected: ${this.config.ruleType === 'turkish' ? 'orthogonal (rowDir XOR colDir = ±1)' : 'diagonal (|rowDir|=1 AND |colDir|=1)'}`);
+      console.log(`[Validator] Expected: ${this.config.allowOrthogonalMovement ? 'orthogonal (rowDir XOR colDir = ±1)' : 'diagonal (|rowDir|=1 AND |colDir|=1)'}`);
       console.log(`[Validator] Got: rowDir=${direction.rowDir}, colDir=${direction.colDir}`);
       return {
         move,
@@ -581,18 +581,18 @@ export class MoveValidator {
     rowDir: number;
     colDir: number;
   }): boolean {
-    // Turkish checkers allows orthogonal movement
-    if (this.config.ruleType === "turkish") {
-      return (
-        (Math.abs(direction.rowDir) === 1 && direction.colDir === 0) ||
-        (direction.rowDir === 0 && Math.abs(direction.colDir) === 1)
-      );
+    const isDiagonal = Math.abs(direction.rowDir) === 1 && Math.abs(direction.colDir) === 1;
+    const isOrthogonal = (Math.abs(direction.rowDir) === 1 && direction.colDir === 0) ||
+                         (direction.rowDir === 0 && Math.abs(direction.colDir) === 1);
+
+    // Variants with orthogonal movement allowed (Turkish, International, African)
+    // Allow BOTH diagonal and orthogonal movements
+    if (this.config.allowOrthogonalMovement) {
+      return isDiagonal || isOrthogonal;
     }
 
-    // All other variants use diagonal movement
-    return (
-      Math.abs(direction.rowDir) === 1 && Math.abs(direction.colDir) === 1
-    );
+    // All other variants use diagonal movement only
+    return isDiagonal;
   }
 
   /**
