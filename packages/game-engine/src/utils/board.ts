@@ -150,10 +150,14 @@ export function getDirection(
   const rowDiff = to.row - from.row;
   const colDiff = to.col - from.col;
 
-  return {
+  const result = {
     rowDir: rowDiff === 0 ? 0 : rowDiff / Math.abs(rowDiff),
     colDir: colDiff === 0 ? 0 : colDiff / Math.abs(colDiff),
   };
+
+  console.log(`[getDirection] (${from.row},${from.col}) → (${to.row},${to.col}): rowDiff=${rowDiff}, colDiff=${colDiff} => rowDir=${result.rowDir}, colDir=${result.colDir}`);
+
+  return result;
 }
 
 /**

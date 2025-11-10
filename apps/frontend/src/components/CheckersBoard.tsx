@@ -63,12 +63,16 @@ export const CheckersBoard = memo(function CheckersBoard({
       return;
     }
 
+    console.log(`[CheckersBoard] Square clicked at internal position: (${position.row},${position.col})`);
+
     const piece = getPieceAt(boardState, position);
     const isSameSquare = samePosition(selectedSquare, position);
 
     if (piece && piece.color === playerColor) {
       playClickSound();
       vibrateLight();
+
+      console.log(`[CheckersBoard] Selected ${piece.color} ${piece.type} at (${position.row},${position.col})`);
 
       if (isSameSquare) {
         setSelectedSquare(null);
@@ -81,6 +85,7 @@ export const CheckersBoard = memo(function CheckersBoard({
       setSelectedSquare(position);
 
       const legalMoves = validator.getAllLegalMoves(boardState, position, playerColor);
+      console.log(`[CheckersBoard] Found ${legalMoves.length} legal moves for this piece`);
       const legalDestinations = legalMoves.map(move => move.to);
       setValidMoves(legalDestinations);
       setLegalMovesCache(legalMoves); // Cache the full moves with captures
@@ -188,6 +193,9 @@ export const CheckersBoard = memo(function CheckersBoard({
     >
       {Array.from({ length: boardSize }).map((_, displayRow) =>
         Array.from({ length: boardSize }).map((_, displayCol) => {
+          // COORDINATE TRANSFORMATION: Display coordinates are inverted
+          // Display (0,0) = Top-left visually → Internal (boardSize-1, boardSize-1)
+          // Display (boardSize-1, boardSize-1) = Bottom-right visually → Internal (0,0)
           const boardRow = boardSize - 1 - displayRow;
           const boardCol = boardSize - 1 - displayCol;
           const position: Position = { row: boardRow, col: boardCol };

@@ -32,7 +32,11 @@ export class MoveValidator {
   ): ValidMove {
     const piece = getPieceAt(board, move.from);
 
-    console.log(`[Validator] Validating move from (${move.from.row},${move.from.col}) to (${move.to.row},${move.to.col})`);
+    console.log(`[Validator] ========== VALIDATING MOVE ==========`);
+    console.log(`[Validator] From: (${move.from.row},${move.from.col}) → To: (${move.to.row},${move.to.col})`);
+    console.log(`[Validator] Piece at source: ${piece ? `${piece.color} ${piece.type}` : 'NONE'}`);
+    console.log(`[Validator] Player color: ${playerColor}`);
+    console.log(`[Validator] Rule type: ${this.config.ruleType}`);
     console.log(`[Validator] Active capture position: ${activeCapturePosition ? `(${activeCapturePosition.row},${activeCapturePosition.col})` : 'none'}`);
 
     // If there's an active capture position, the move MUST be from that position
@@ -86,8 +90,13 @@ export class MoveValidator {
     const distance = getDistance(move.from, move.to);
     const direction = getDirection(move.from, move.to);
 
+    console.log(`[Validator] Distance: ${distance}, Direction: rowDir=${direction.rowDir}, colDir=${direction.colDir}`);
+
     // Check if it's a diagonal move (or orthogonal for Turkish checkers)
     if (!this.isValidDirection(direction)) {
+      console.log(`[Validator] ❌ REJECTED: Invalid move direction`);
+      console.log(`[Validator] Expected: ${this.config.ruleType === 'turkish' ? 'orthogonal (rowDir XOR colDir = ±1)' : 'diagonal (|rowDir|=1 AND |colDir|=1)'}`);
+      console.log(`[Validator] Got: rowDir=${direction.rowDir}, colDir=${direction.colDir}`);
       return {
         move,
         isValid: false,
@@ -396,8 +405,11 @@ export class MoveValidator {
 
     // Regular piece movement
     if (piece.type === PieceType.REGULAR) {
+      console.log(`[Validator] Validating REGULAR piece move`);
+
       // Check distance (regular pieces move 1 square)
       if (distance !== 1) {
+        console.log(`[Validator] ❌ REJECTED: Distance=${distance}, expected 1`);
         return {
           move,
           isValid: false,
@@ -406,7 +418,12 @@ export class MoveValidator {
       }
 
       // Check forward movement
-      if (!this.isForwardMove(piece.color, direction)) {
+      const isForward = this.isForwardMove(piece.color, direction);
+      console.log(`[Validator] Forward check: piece.color=${piece.color}, direction.rowDir=${direction.rowDir}, isForward=${isForward}`);
+      console.log(`[Validator] Expected: ${piece.color === PlayerColor.RED ? 'rowDir > 0 (RED moves up)' : 'rowDir < 0 (BLACK moves down)'}`);
+
+      if (!isForward) {
+        console.log(`[Validator] ❌ REJECTED: Regular pieces can only move forward`);
         return {
           move,
           isValid: false,
@@ -414,6 +431,7 @@ export class MoveValidator {
         };
       }
 
+      console.log(`[Validator] ✅ VALID simple move`);
       return { move, isValid: true };
     }
 

@@ -24,7 +24,8 @@
       "Bash(sh:*)",
       "Bash(railway link:*)",
       "Bash(convert:*)",
-      "Bash(node -e:*)"
+      "Bash(node -e:*)",
+      "Bash(pnpm --filter @onchain-checkers/game-engine build:*)"
     ],
     "deny": [],
     "ask": []
