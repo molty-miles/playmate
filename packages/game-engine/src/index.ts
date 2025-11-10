@@ -1,6 +1,6 @@
 // Main exports
 export { GameEngine } from "./engine";
-export type { GameResult } from "./engine";
+export type { GameResult, ApplyMoveResult, ApplyMoveError, ApplyMoveResponse } from "./engine";
 export { MoveValidator } from "./validator";
 
 // Rule configurations

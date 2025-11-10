@@ -461,11 +461,11 @@ export class GameService {
         activeCapturePosition
       );
 
-      if (!moveResult) {
-        console.log('[GameService] Move validation failed');
+      if (!moveResult.isValid) {
+        console.log(`[GameService] Move validation failed: ${moveResult.reason}`);
         return {
           isValid: false,
-          reason: "Invalid move",
+          reason: moveResult.reason,
         };
       }
 

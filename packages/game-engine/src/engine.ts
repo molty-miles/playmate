@@ -24,10 +24,18 @@ export interface GameResult {
 }
 
 export interface ApplyMoveResult {
+  isValid: true;
   newBoard: BoardState;
   capturesAvailable: boolean;
   capturePosition: Position | null;
 }
+
+export interface ApplyMoveError {
+  isValid: false;
+  reason: string;
+}
+
+export type ApplyMoveResponse = ApplyMoveResult | ApplyMoveError;
 
 export class GameEngine {
   private validator: MoveValidator;
@@ -53,19 +61,19 @@ export class GameEngine {
     playerColor: PlayerColor
   ): BoardState | null {
     const result = this.applyMoveWithContinuation(board, move, playerColor, null);
-    return result ? result.newBoard : null;
+    return result.isValid ? result.newBoard : null;
   }
 
   /**
    * Apply a move to the board with continuation capture detection
-   * Returns enhanced result with capture continuation info or null if move is invalid
+   * Returns enhanced result with capture continuation info or error if move is invalid
    */
   applyMoveWithContinuation(
     board: BoardState,
     move: Move,
     playerColor: PlayerColor,
     activeCapturePosition: Position | null
-  ): ApplyMoveResult | null {
+  ): ApplyMoveResponse {
     // Validate the move (with active capture position context)
     const validation = this.validator.validateMove(
       board,
@@ -75,7 +83,10 @@ export class GameEngine {
     );
     if (!validation.isValid) {
       console.log(`[Engine] Move validation failed: ${validation.reason}`);
-      return null;
+      return {
+        isValid: false,
+        reason: validation.reason || "Invalid move"
+      };
     }
 
     // Clone board to avoid mutations
@@ -85,7 +96,10 @@ export class GameEngine {
     const piece = getPieceAt(newBoard, move.from);
     if (!piece) {
       console.log('[Engine] No piece found at from position');
-      return null;
+      return {
+        isValid: false,
+        reason: "No piece at source position"
+      };
     }
 
     const wasCapture = validation.move.captures && validation.move.captures.length > 0;
@@ -120,6 +134,7 @@ export class GameEngine {
     }
 
     return {
+      isValid: true,
       newBoard,
       capturesAvailable,
       capturePosition: capturesAvailable ? { ...piece.position } : null,
