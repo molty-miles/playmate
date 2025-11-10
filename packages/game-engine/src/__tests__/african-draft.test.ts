@@ -249,21 +249,21 @@ describe('African Draft Rules', () => {
       const board: BoardState = {
         boardSize: 8,
         pieces: [
-          { color: PlayerColor.RED, type: PieceType.REGULAR, position: { row: 8, col: 1 } }
+          { color: PlayerColor.RED, type: PieceType.REGULAR, position: { row: 6, col: 1 } }
         ]
       };
 
-      const move = { from: { row: 8, col: 1 }, to: { row: 9, col: 2 } };
+      const move = { from: { row: 6, col: 1 }, to: { row: 7, col: 2 } };
       const newBoard = engine.applyMove(board, move, PlayerColor.RED);
 
       expect(newBoard).not.toBeNull();
-      const promotedPiece = newBoard!.pieces.find(p => p.position.row === 9 && p.position.col === 2);
+      const promotedPiece = newBoard!.pieces.find(p => p.position.row === 7 && p.position.col === 2);
       expect(promotedPiece?.type).toBe(PieceType.KING);
     });
 
     it('should promote during multi-capture and continue as king', () => {
       const board: BoardState = {
-        boardSize: 8,
+        boardSize: 10,
         pieces: [
           { color: PlayerColor.RED, type: PieceType.REGULAR, position: { row: 7, col: 4 } },
           { color: PlayerColor.BLACK, type: PieceType.REGULAR, position: { row: 8, col: 5 } },
@@ -274,7 +274,7 @@ describe('African Draft Rules', () => {
       const legalMoves = validator.getAllLegalMoves(board, { row: 7, col: 4 }, PlayerColor.RED);
 
       // Should find sequences where piece promotes and continues as king
-      // After capturing at (8,5), piece promotes at row 9, then should be able to capture (9,2) as a flying king
+      // After capturing at (8,5), piece lands at row 9 (promotion row), then should be able to capture (9,2) as a flying king
       const multiCaptureWithPromotion = legalMoves.find(m =>
         m.captures?.length === 2 &&
         m.captures.some(c => c.row === 8 && c.col === 5) &&
