@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useAccount } from "wagmi";
 import { Game } from "@onchain-checkers/shared-types";
 import { useIsMobile } from "../hooks/useMediaQuery";
 import { useTheme } from "@/lib/ThemeContext";
+import { useExistingSocket } from "@/lib/useSocket";
 import { cn } from "@/lib/utils";
 
 interface UserStats {
@@ -27,6 +28,7 @@ const ACHIEVEMENT_BADGES = [
 
 export function Dashboard() {
   const { address } = useAccount();
+  const { socket } = useExistingSocket();
   const isMobile = useIsMobile();
   const { theme } = useTheme();
   const isDarkTheme = theme === "dark";
@@ -41,40 +43,58 @@ export function Dashboard() {
   const [isLoading, setIsLoading] = useState(true);
   const [activeMobileTab, setActiveMobileTab] = useState<"achievements" | "recent">("achievements");
 
-  useEffect(() => {
-    const fetchStats = async () => {
-      if (!address) return;
+  const fetchStats = useCallback(async () => {
+    if (!address) return;
 
-      try {
-        setIsLoading(true);
-        const response = await fetch(
-          `${process.env.NEXT_PUBLIC_API_URL}/api/users/${address}/stats`
-        );
+    try {
+      setIsLoading(true);
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/api/users/${address}/stats`
+      );
 
-        if (response.ok) {
-          const result = await response.json();
-          const data = result.data || {
-            totalGames: 0,
-            totalWins: 0,
-            totalLosses: 0,
-            winRate: 0,
-            totalEarned: 0,
-            recentGames: [],
-          };
-          setStats({
-            ...data,
-            recentGames: data.recentGames || [],
-          });
-        }
-      } catch (error) {
-        console.error("Error fetching stats:", error);
-      } finally {
-        setIsLoading(false);
+      if (response.ok) {
+        const result = await response.json();
+        const data = result.data || {
+          totalGames: 0,
+          totalWins: 0,
+          totalLosses: 0,
+          winRate: 0,
+          totalEarned: 0,
+          recentGames: [],
+        };
+        setStats({
+          ...data,
+          recentGames: data.recentGames || [],
+        });
       }
+    } catch (error) {
+      console.error("Error fetching stats:", error);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [address]);
+
+  // Fetch stats on mount and when address changes
+  useEffect(() => {
+    fetchStats();
+  }, [fetchStats]);
+
+  // Listen for game_ended events to refresh stats in real-time
+  useEffect(() => {
+    if (!socket) return;
+
+    const handleGameEnded = () => {
+      // Refetch stats when any game ends
+      console.log("[Dashboard] Game ended, refreshing stats...");
+      fetchStats();
     };
 
-    fetchStats();
-  }, [address]);
+    socket.on("game_ended", handleGameEnded);
+
+    return () => {
+      socket.off("game_ended", handleGameEnded);
+    };
+  }, [socket, fetchStats]);
 
   const winRate = stats.totalGames > 0 ? Math.round((stats.totalWins / stats.totalGames) * 100) : 0;
   const totalEarnedAmount = stats.totalEarned / 1_000_000;

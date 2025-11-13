@@ -193,12 +193,21 @@ export const CheckersBoard = memo(function CheckersBoard({
     >
       {Array.from({ length: boardSize }).map((_, displayRow) =>
         Array.from({ length: boardSize }).map((_, displayCol) => {
-          // COORDINATE TRANSFORMATION: Flip rows for traditional checkers layout
-          // Display row 0 (top of screen) → Internal row 9 (BLACK pieces)
-          // Display row 9 (bottom of screen) → Internal row 0 (RED pieces)
-          // This makes RED appear at bottom, BLACK at top
-          const boardRow = boardSize - 1 - displayRow;
-          const boardCol = displayCol;
+          // DYNAMIC COORDINATE TRANSFORMATION: Each player sees their pieces at bottom
+          // RED player: Display bottom → Internal rows 0-3 (RED pieces)
+          // BLACK player: Display bottom → Internal rows 6-9 (BLACK pieces) via 180° rotation
+          let boardRow: number;
+          let boardCol: number;
+
+          if (playerColor === PlayerColor.BLACK) {
+            // BLACK player: Apply 180° rotation (flip both rows AND columns)
+            boardRow = displayRow; // Don't flip rows
+            boardCol = boardSize - 1 - displayCol; // Flip columns
+          } else {
+            // RED player: Traditional orientation (flip rows only)
+            boardRow = boardSize - 1 - displayRow; // Flip rows
+            boardCol = displayCol; // Don't flip columns
+          }
           const position: Position = { row: boardRow, col: boardCol };
           const piece = getPieceAt(boardState, position);
           const isDark = (position.row + position.col) % 2 === 1;

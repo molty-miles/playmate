@@ -709,6 +709,58 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
             </Button>
           ) : null}
 
+          {/* Draw Offer UI - Only for competitive mode (mobile) */}
+          {game.game_mode !== GameMode.FREE_PLAY && gameStatus === GameStatus.PLAYING && (
+            <>
+              {drawOfferedBy && drawOfferedBy !== game.player1_id && drawOfferedBy !== game.player2_id ? null : drawOfferedBy && drawOfferedBy !== address ? (
+                // Opponent offered draw - show accept/decline in 2-column grid
+                <>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-[color:var(--success)] bg-[color:var(--success)]/10 px-4 py-4 text-sm font-semibold text-[color:var(--success)] shadow-lg transition hover:bg-[color:var(--success)]/20"
+                    onClick={handleAcceptDraw}
+                    title="Accept draw offer"
+                    aria-label="Accept draw offer"
+                  >
+                    <Check className="h-5 w-5" />
+                    <span>Accept</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-[color:var(--destructive)] bg-[color:var(--destructive)]/10 px-4 py-4 text-sm font-semibold text-[color:var(--destructive)] shadow-lg transition hover:bg-[color:var(--destructive)]/20"
+                    onClick={handleDeclineDraw}
+                    title="Decline draw offer"
+                    aria-label="Decline draw offer"
+                  >
+                    <X className="h-5 w-5" />
+                    <span>Decline</span>
+                  </Button>
+                </>
+              ) : drawOfferedBy ? (
+                // You offered draw - waiting for response
+                <div className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-[color:var(--muted)] bg-[color:var(--muted)]/20 px-4 py-4 text-sm font-semibold text-[color:var(--muted-foreground)] shadow-lg">
+                  <Equal className="h-5 w-5" />
+                  <span>Draw Offered</span>
+                </div>
+              ) : (
+                // No draw offer - show offer button
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] px-4 py-4 text-sm font-semibold text-[color:var(--text-secondary)] shadow-lg transition hover:bg-[color:var(--muted)]/20"
+                  onClick={handleOfferDraw}
+                  title="Offer draw"
+                  aria-label="Offer draw"
+                >
+                  <Equal className="h-5 w-5" />
+                  <span>Offer Draw</span>
+                </Button>
+              )}
+            </>
+          )}
+
           <Button
             type="button"
             variant="ghost"
