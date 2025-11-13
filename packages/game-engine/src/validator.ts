@@ -80,15 +80,20 @@ export class MoveValidator {
     }
 
     // Validate move coordinates and direction early
-    const allowOrthogonal = this.config.allowOrthogonalMovement;
-    const coordValidation = validateMoveCoordinates(move, board.boardSize, allowOrthogonal);
-    if (!coordValidation.isValid) {
-      console.log(`[Validator] ❌ REJECTED: ${coordValidation.reason}`);
-      return {
-        move,
-        isValid: false,
-        reason: coordValidation.reason || "Invalid move coordinates",
-      };
+    // Skip this check for capture moves - they will be validated by capture-specific logic
+    // Multi-capture sequences may have non-linear total paths (e.g., (4,9) -> (5,8) -> (6,3))
+    const isLikelyCapture = move.captures && move.captures.length > 0;
+    if (!isLikelyCapture) {
+      const allowOrthogonal = this.config.allowOrthogonalMovement;
+      const coordValidation = validateMoveCoordinates(move, board.boardSize, allowOrthogonal);
+      if (!coordValidation.isValid) {
+        console.log(`[Validator] ❌ REJECTED: ${coordValidation.reason}`);
+        return {
+          move,
+          isValid: false,
+          reason: coordValidation.reason || "Invalid move coordinates",
+        };
+      }
     }
 
     // Check if destination is empty

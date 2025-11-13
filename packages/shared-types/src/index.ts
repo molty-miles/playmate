@@ -92,6 +92,8 @@ export interface Game {
   ai_difficulty: AIDifficulty | null;
   paused_by: string | null;
   paused_at: Date | null;
+  draw_offered_by: string | null;
+  draw_offered_at: Date | null;
   created_at: Date;
   started_at: Date | null;
   ended_at: Date | null;
@@ -209,6 +211,9 @@ export interface ServerToClientEvents {
   game_ended: (game: Game) => void;
   game_paused: (game: Game) => void;
   game_resumed: (game: Game) => void;
+  draw_offered: (data: { game_id: string; offered_by: string }) => void;
+  draw_accepted: (game: Game) => void;
+  draw_declined: (data: { game_id: string }) => void;
   active_games_snapshot: (payload: { games: Game[] }) => void;
   player_disconnected: (playerId: string) => void;
   player_reconnected: (playerId: string) => void;
@@ -222,6 +227,9 @@ export interface ClientToServerEvents {
   make_move: (data: { game_id: string; move: Move }) => void;
   pause_game: (data: { game_id: string }) => void;
   resume_game: (data: { game_id: string }) => void;
+  offer_draw: (data: { game_id: string }) => void;
+  accept_draw: (data: { game_id: string }) => void;
+  decline_draw: (data: { game_id: string }) => void;
   leave_game: (data: { game_id: string }) => void;
 }
 

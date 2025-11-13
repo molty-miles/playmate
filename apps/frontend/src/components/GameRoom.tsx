@@ -17,7 +17,7 @@ import { CheckersBoard } from "./CheckersBoard";
 import { useExistingSocket } from "@/lib/useSocket";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { AlertCircle, Crown, DoorOpen, Loader2, Pause, Play, Trophy, WifiOff } from "lucide-react";
+import { AlertCircle, Crown, DoorOpen, Loader2, Pause, Play, Trophy, WifiOff, X, Check, Equal } from "lucide-react";
 import { gameStateCache } from "@/lib/gameStateCache";
 
 interface GameRoomProps {
@@ -47,6 +47,7 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
   const [pendingMove, setPendingMove] = useState<Move | null>(null);
   const [moveSequence, setMoveSequence] = useState<number>(0);
   const [isFetching, setIsFetching] = useState<boolean>(false);
+  const [drawOfferedBy, setDrawOfferedBy] = useState<string | null>(null);
 
   const gameRef = useRef<GameWithPlayers | null>(null);
   const fetchAttemptsRef = useRef<number>(0);
@@ -302,6 +303,23 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
       setGameStatus(GameStatus.PLAYING);
     };
 
+    const handleDrawOffered = (data: { game_id: string; offered_by: string }) => {
+      setDrawOfferedBy(data.offered_by);
+      console.log(`Draw offered by ${data.offered_by}`);
+    };
+
+    const handleDrawAccepted = (incoming: Game) => {
+      mergeWithSnapshot(incoming);
+      setGameStatus(GameStatus.COMPLETED);
+      setWinner(null); // null winner indicates draw
+      setDrawOfferedBy(null);
+    };
+
+    const handleDrawDeclined = (data: { game_id: string }) => {
+      setDrawOfferedBy(null);
+      console.log(`Draw offer declined`);
+    };
+
     const handleSocketError = (err: any) => {
       console.error("Socket error:", err);
       setError(err.message || "An error occurred");
@@ -315,6 +333,9 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
     socket.on("game_ended", handleGameEnded);
     socket.on("game_paused", handleGamePaused);
     socket.on("game_resumed", handleGameResumed);
+    socket.on("draw_offered", handleDrawOffered);
+    socket.on("draw_accepted", handleDrawAccepted);
+    socket.on("draw_declined", handleDrawDeclined);
     socket.on("error", handleSocketError);
 
     return () => {
@@ -327,6 +348,9 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
       socket.off("game_ended", handleGameEnded);
       socket.off("game_paused", handleGamePaused);
       socket.off("game_resumed", handleGameResumed);
+      socket.off("draw_offered", handleDrawOffered);
+      socket.off("draw_accepted", handleDrawAccepted);
+      socket.off("draw_declined", handleDrawDeclined);
       socket.off("error", handleSocketError);
     };
   }, [socket, isConnected, gameId, applyGameSnapshot]);
@@ -376,6 +400,30 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
     socket.emit("resume_game", { game_id: gameId });
   }, [socket, isConnected, gameId]);
 
+  const handleOfferDraw = useCallback(() => {
+    if (!socket || !isConnected) {
+      setError("Not connected to server");
+      return;
+    }
+    socket.emit("offer_draw", { game_id: gameId });
+  }, [socket, isConnected, gameId]);
+
+  const handleAcceptDraw = useCallback(() => {
+    if (!socket || !isConnected) {
+      setError("Not connected to server");
+      return;
+    }
+    socket.emit("accept_draw", { game_id: gameId });
+  }, [socket, isConnected, gameId]);
+
+  const handleDeclineDraw = useCallback(() => {
+    if (!socket || !isConnected) {
+      setError("Not connected to server");
+      return;
+    }
+    socket.emit("decline_draw", { game_id: gameId });
+  }, [socket, isConnected, gameId]);
+
   const handleExitMatch = () => {
     if (socket) {
       socket.emit("leave_game", { game_id: gameId });
@@ -414,7 +462,9 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
   const prizeAmount = Number.isFinite(rawStake) ? (rawStake * 2 * 0.995) / 1_000_000 : 0;
 
   const turnIndicatorText = gameStatus === GameStatus.COMPLETED
-    ? didIWin
+    ? winner === null
+      ? "Match complete — Draw"
+      : didIWin
       ? "Match complete — You won!"
       : "Match complete — Opponent takes it"
     : isMyTurn
@@ -465,7 +515,9 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
             {gameStatus === GameStatus.PAUSED
               ? "Game Paused"
               : gameStatus === GameStatus.COMPLETED
-              ? didIWin
+              ? winner === null
+                ? "Draw"
+                : didIWin
                 ? "Victory"
                 : "Defeated"
               : isMyTurn
@@ -501,6 +553,58 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
             </Button>
           ) : null}
 
+          {/* Draw Offer UI - Only for competitive mode */}
+          {game.game_mode !== GameMode.FREE_PLAY && gameStatus === GameStatus.PLAYING && (
+            <>
+              {drawOfferedBy && drawOfferedBy !== game.player1_id && drawOfferedBy !== game.player2_id ? null : drawOfferedBy && drawOfferedBy !== address ? (
+                // Opponent offered draw - show accept/decline
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="flex items-center justify-center gap-2 rounded-2xl border border-[color:var(--success)] bg-[color:var(--success)]/10 px-6 py-4 text-sm font-semibold text-[color:var(--success)] shadow-lg transition hover:bg-[color:var(--success)]/20"
+                    onClick={handleAcceptDraw}
+                    title="Accept draw offer"
+                    aria-label="Accept draw offer"
+                  >
+                    <Check className="h-5 w-5" />
+                    <span>Accept Draw</span>
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="flex items-center justify-center gap-2 rounded-2xl border border-[color:var(--destructive)] bg-[color:var(--destructive)]/10 px-6 py-4 text-sm font-semibold text-[color:var(--destructive)] shadow-lg transition hover:bg-[color:var(--destructive)]/20"
+                    onClick={handleDeclineDraw}
+                    title="Decline draw offer"
+                    aria-label="Decline draw offer"
+                  >
+                    <X className="h-5 w-5" />
+                    <span>Decline</span>
+                  </Button>
+                </div>
+              ) : drawOfferedBy ? (
+                // You offered draw - waiting for response
+                <div className="flex items-center justify-center gap-2 rounded-2xl border border-[color:var(--muted)] bg-[color:var(--muted)]/20 px-6 py-4 text-sm font-semibold text-[color:var(--muted-foreground)] shadow-lg min-w-[160px]">
+                  <Equal className="h-5 w-5" />
+                  <span>Draw Offered</span>
+                </div>
+              ) : (
+                // No draw offer - show offer button
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="flex items-center justify-center gap-2 rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] px-6 py-4 text-sm font-semibold text-[color:var(--text-secondary)] shadow-lg transition hover:bg-[color:var(--muted)]/20 min-w-[160px]"
+                  onClick={handleOfferDraw}
+                  title="Offer draw"
+                  aria-label="Offer draw"
+                >
+                  <Equal className="h-5 w-5" />
+                  <span>Offer Draw</span>
+                </Button>
+              )}
+            </>
+          )}
+
           <Button
             type="button"
             variant="ghost"
@@ -535,7 +639,9 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
             {gameStatus === GameStatus.PAUSED
               ? "Game Paused"
               : gameStatus === GameStatus.COMPLETED
-              ? didIWin
+              ? winner === null
+                ? "Draw"
+                : didIWin
                 ? "Victory"
                 : "Defeated"
               : isMyTurn
@@ -622,15 +728,21 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
           <div className="w-full max-w-md rounded-[32px] border border-[color:var(--card-border)] bg-[color:var(--card)] px-6 py-8 text-center shadow-[0_35px_80px_rgba(0,0,0,0.3)]">
             <div className="space-y-4">
               <div className="flex items-center justify-center gap-3 text-2xl font-semibold text-[color:var(--text-primary)]">
-                {didIWin ? (
+                {winner === null ? (
+                  <Equal className="h-7 w-7 text-[color:var(--text-secondary)]" />
+                ) : didIWin ? (
                   <Trophy className="h-7 w-7 text-[color:var(--warning)]" />
                 ) : (
                   <Crown className="h-7 w-7 text-[color:var(--primary)]" />
                 )}
-                <span>{didIWin ? "Victory" : "Good Game"}</span>
+                <span>{winner === null ? "Draw" : didIWin ? "Victory" : "Good Game"}</span>
               </div>
               <p className="text-sm text-[color:var(--text-secondary)]">
-                {didIWin
+                {winner === null
+                  ? isFreePlay
+                    ? "The game ended in a draw."
+                    : "Game ended in a draw. Stakes returned to both players."
+                  : didIWin
                   ? isFreePlay
                     ? "You outplayed your opponent."
                     : `You won ${prizeAmount.toFixed(2)} USDC!`

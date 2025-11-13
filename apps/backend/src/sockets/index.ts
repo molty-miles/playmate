@@ -469,6 +469,87 @@ export function setupSocketHandlers(io: Server) {
       }
     });
 
+    // Offer draw
+    socket.on("offer_draw", async (data: { game_id: string }) => {
+      try {
+        const sessionUserId = socket.userId;
+        if (!sessionUserId) {
+          socket.emit("error", {
+            code: "UNAUTHORIZED",
+            message: "User not authenticated",
+          });
+          return;
+        }
+
+        const game = await gameService.offerDraw(data.game_id, sessionUserId);
+        io.to(`game:${data.game_id}`).emit("draw_offered", {
+          game_id: data.game_id,
+          offered_by: sessionUserId,
+        });
+
+        logger.info(`Draw offered in game ${data.game_id} by user ${sessionUserId}`);
+      } catch (error: any) {
+        logger.error("Error offering draw:", error);
+        socket.emit("error", {
+          code: "OFFER_DRAW_ERROR",
+          message: error.message,
+        });
+      }
+    });
+
+    // Accept draw
+    socket.on("accept_draw", async (data: { game_id: string }) => {
+      try {
+        const sessionUserId = socket.userId;
+        if (!sessionUserId) {
+          socket.emit("error", {
+            code: "UNAUTHORIZED",
+            message: "User not authenticated",
+          });
+          return;
+        }
+
+        const game = await gameService.acceptDraw(data.game_id, sessionUserId);
+        io.to(`game:${data.game_id}`).emit("draw_accepted", game);
+        scheduleActiveGamesBroadcast();
+
+        logger.info(`Draw accepted in game ${data.game_id} by user ${sessionUserId}`);
+      } catch (error: any) {
+        logger.error("Error accepting draw:", error);
+        socket.emit("error", {
+          code: "ACCEPT_DRAW_ERROR",
+          message: error.message,
+        });
+      }
+    });
+
+    // Decline draw
+    socket.on("decline_draw", async (data: { game_id: string }) => {
+      try {
+        const sessionUserId = socket.userId;
+        if (!sessionUserId) {
+          socket.emit("error", {
+            code: "UNAUTHORIZED",
+            message: "User not authenticated",
+          });
+          return;
+        }
+
+        const game = await gameService.declineDraw(data.game_id, sessionUserId);
+        io.to(`game:${data.game_id}`).emit("draw_declined", {
+          game_id: data.game_id,
+        });
+
+        logger.info(`Draw declined in game ${data.game_id} by user ${sessionUserId}`);
+      } catch (error: any) {
+        logger.error("Error declining draw:", error);
+        socket.emit("error", {
+          code: "DECLINE_DRAW_ERROR",
+          message: error.message,
+        });
+      }
+    });
+
     // Leave game
     socket.on("leave_game", async (data: { game_id: string }) => {
       try {

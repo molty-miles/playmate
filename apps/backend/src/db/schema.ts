@@ -81,6 +81,8 @@ export const games = pgTable("games", {
   ai_difficulty: aiDifficultyEnum("ai_difficulty"),
   paused_by: uuid("paused_by").references(() => users.id),
   paused_at: timestamp("paused_at"),
+  draw_offered_by: uuid("draw_offered_by").references(() => users.id),
+  draw_offered_at: timestamp("draw_offered_at"),
   created_at: timestamp("created_at").defaultNow().notNull(),
   started_at: timestamp("started_at"),
   ended_at: timestamp("ended_at"),

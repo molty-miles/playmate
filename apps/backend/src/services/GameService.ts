@@ -75,6 +75,8 @@ export class GameService {
       ai_difficulty: (dbGame.ai_difficulty || null) as AIDifficulty | null,
       paused_by: dbGame.paused_by,
       paused_at: dbGame.paused_at,
+      draw_offered_by: dbGame.draw_offered_by,
+      draw_offered_at: dbGame.draw_offered_at,
       created_at: dbGame.created_at,
       started_at: dbGame.started_at,
       ended_at: dbGame.ended_at,
@@ -734,6 +736,165 @@ export class GameService {
       if (error instanceof AppError) throw error;
       logger.error("Error resuming game:", error);
       throw new AppError(500, "Failed to resume game");
+    }
+  }
+
+  /**
+   * Offer a draw
+   */
+  async offerDraw(gameId: string, userId: string): Promise<Game> {
+    try {
+      const [game] = await db.select().from(games).where(eq(games.id, gameId));
+
+      if (!game) {
+        throw new AppError(404, "Game not found");
+      }
+
+      if (game.status !== "playing") {
+        throw new AppError(400, "Game is not in playing state");
+      }
+
+      // Verify user is a player in this game
+      if (game.player1_id !== userId && game.player2_id !== userId) {
+        throw new AppError(403, "User is not a player in this game");
+      }
+
+      // Check if this is practice mode
+      if (game.game_mode === "free_play") {
+        throw new AppError(400, "Draw offers are not available in practice mode");
+      }
+
+      // Check if a draw is already offered
+      if (game.draw_offered_by) {
+        throw new AppError(400, "A draw offer is already pending");
+      }
+
+      const [updatedGame] = await db
+        .update(games)
+        .set({
+          draw_offered_by: userId,
+          draw_offered_at: new Date(),
+        })
+        .where(eq(games.id, gameId))
+        .returning();
+
+      logger.info(`Draw offered in game: ${gameId} by user ${userId}`);
+
+      return this.toGame(updatedGame);
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      logger.error("Error offering draw:", error);
+      throw new AppError(500, "Failed to offer draw");
+    }
+  }
+
+  /**
+   * Accept a draw offer
+   */
+  async acceptDraw(gameId: string, userId: string): Promise<Game> {
+    try {
+      const [game] = await db.select().from(games).where(eq(games.id, gameId));
+
+      if (!game) {
+        throw new AppError(404, "Game not found");
+      }
+
+      if (game.status !== "playing") {
+        throw new AppError(400, "Game is not in playing state");
+      }
+
+      // Verify user is a player in this game
+      if (game.player1_id !== userId && game.player2_id !== userId) {
+        throw new AppError(403, "User is not a player in this game");
+      }
+
+      // Check if this is practice mode
+      if (game.game_mode === "free_play") {
+        throw new AppError(400, "Draw acceptance is not available in practice mode");
+      }
+
+      // Check if a draw was offered
+      if (!game.draw_offered_by) {
+        throw new AppError(400, "No draw offer is pending");
+      }
+
+      // User cannot accept their own draw offer
+      if (game.draw_offered_by === userId) {
+        throw new AppError(400, "You cannot accept your own draw offer");
+      }
+
+      // End the game as a draw (winner_id = null)
+      const [updatedGame] = await db
+        .update(games)
+        .set({
+          status: "completed",
+          winner_id: null, // null means draw
+          ended_at: new Date(),
+          draw_offered_by: null,
+          draw_offered_at: null,
+        })
+        .where(eq(games.id, gameId))
+        .returning();
+
+      logger.info(`Draw accepted in game: ${gameId} by user ${userId}`);
+
+      // Return stakes to both players would be handled by smart contract or payment service
+      // For now, just end the game
+
+      return this.toGame(updatedGame);
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      logger.error("Error accepting draw:", error);
+      throw new AppError(500, "Failed to accept draw");
+    }
+  }
+
+  /**
+   * Decline a draw offer
+   */
+  async declineDraw(gameId: string, userId: string): Promise<Game> {
+    try {
+      const [game] = await db.select().from(games).where(eq(games.id, gameId));
+
+      if (!game) {
+        throw new AppError(404, "Game not found");
+      }
+
+      if (game.status !== "playing") {
+        throw new AppError(400, "Game is not in playing state");
+      }
+
+      // Verify user is a player in this game
+      if (game.player1_id !== userId && game.player2_id !== userId) {
+        throw new AppError(403, "User is not a player in this game");
+      }
+
+      // Check if a draw was offered
+      if (!game.draw_offered_by) {
+        throw new AppError(400, "No draw offer is pending");
+      }
+
+      // User cannot decline their own draw offer
+      if (game.draw_offered_by === userId) {
+        throw new AppError(400, "You cannot decline your own draw offer");
+      }
+
+      const [updatedGame] = await db
+        .update(games)
+        .set({
+          draw_offered_by: null,
+          draw_offered_at: null,
+        })
+        .where(eq(games.id, gameId))
+        .returning();
+
+      logger.info(`Draw declined in game: ${gameId} by user ${userId}`);
+
+      return this.toGame(updatedGame);
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      logger.error("Error declining draw:", error);
+      throw new AppError(500, "Failed to decline draw");
     }
   }
 
