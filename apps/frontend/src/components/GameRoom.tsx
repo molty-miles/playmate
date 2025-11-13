@@ -7,6 +7,7 @@ import {
   Game,
   GameMode,
   GameStatus,
+  MatchmakingType,
   Move,
   MoveData,
   PlayerColor,
@@ -17,7 +18,7 @@ import { CheckersBoard } from "./CheckersBoard";
 import { useExistingSocket } from "@/lib/useSocket";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { AlertCircle, Crown, DoorOpen, Loader2, Pause, Play, Trophy, WifiOff, X, Check, Equal } from "lucide-react";
+import { AlertCircle, Crown, DoorOpen, Loader2, Pause, Play, Trophy, WifiOff, X, Check, Equal, RotateCcw } from "lucide-react";
 import { gameStateCache } from "@/lib/gameStateCache";
 
 interface GameRoomProps {
@@ -431,6 +432,86 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
     onBack();
   };
 
+  const handleReplay = useCallback(() => {
+    if (!socket || !isConnected) {
+      setError("Not connected to server");
+      return;
+    }
+
+    if (!game) {
+      setError("Game data not available");
+      return;
+    }
+
+    // Set up one-time listeners for the new game creation
+    const handleGameCreated = (newGame: Game) => {
+      // Leave current game and navigate to new one
+      if (socket) {
+        socket.emit("leave_game", { game_id: gameId });
+      }
+      // Navigate to the new game by updating the URL or calling onBack then navigating
+      // Since we don't have direct access to navigation, we'll use the window location
+      window.location.href = `/game/${newGame.id}`;
+    };
+
+    const handleGameMatched = (newGame: Game) => {
+      // Leave current game and navigate to new one
+      if (socket) {
+        socket.emit("leave_game", { game_id: gameId });
+      }
+      window.location.href = `/game/${newGame.id}`;
+    };
+
+    const handleReplayError = (err: any) => {
+      setError(err.message || "Failed to create replay game");
+    };
+
+    socket.once("game_created", handleGameCreated);
+    socket.once("game_matched", handleGameMatched);
+    socket.once("error", handleReplayError);
+
+    const isPracticeMode = game.game_mode === GameMode.FREE_PLAY;
+
+    if (isPracticeMode) {
+      // For practice mode: restart with same rule type and AI difficulty
+      console.log("🎮 Restarting practice game with params:", {
+        rule_type: game.rule_type,
+        stake: "0",
+        matchmaking_type: MatchmakingType.AUTO,
+        game_mode: GameMode.FREE_PLAY,
+        ai_difficulty: game.ai_difficulty || undefined,
+      });
+
+      socket.emit("create_game", {
+        rule_type: game.rule_type,
+        stake: "0",
+        matchmaking_type: MatchmakingType.AUTO,
+        game_mode: GameMode.FREE_PLAY,
+        ai_difficulty: game.ai_difficulty || undefined,
+      });
+    } else {
+      // For competitive mode: create new game with same rule type and stake
+      console.log("🎮 Creating replay match with params:", {
+        rule_type: game.rule_type,
+        stake: game.stake,
+        matchmaking_type: game.matchmaking_type,
+      });
+
+      socket.emit("create_game", {
+        rule_type: game.rule_type,
+        stake: game.stake,
+        matchmaking_type: game.matchmaking_type,
+      });
+    }
+
+    // Timeout handler - clean up listeners if no response in 10 seconds
+    setTimeout(() => {
+      socket.off("game_created", handleGameCreated);
+      socket.off("game_matched", handleGameMatched);
+      socket.off("error", handleReplayError);
+    }, 10000);
+  }, [socket, isConnected, game, gameId]);
+
   if (!game || !boardState || !playerColor) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[color:var(--bg-primary)] px-4">
@@ -527,6 +608,19 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
               : `Opponent's Turn`}
           </button>
 
+          {/* Replay button */}
+          <Button
+            type="button"
+            variant="ghost"
+            className="flex items-center justify-center gap-2 rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] px-6 py-4 text-sm font-semibold text-[color:var(--primary)] shadow-lg transition hover:bg-[color:var(--primary)]/10 min-w-[160px]"
+            onClick={handleReplay}
+            title={isFreePlay ? "Restart practice" : "Replay with same settings"}
+            aria-label={isFreePlay ? "Restart practice" : "Replay match"}
+          >
+            <RotateCcw className="h-5 w-5" />
+            <span>Replay</span>
+          </Button>
+
           {gameStatus === GameStatus.PAUSED ? (
             <Button
               type="button"
@@ -618,12 +712,12 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
           </Button>
         </div>
 
-        {/* Mobile: Turn indicator at top */}
-        <div className="w-full max-w-2xl md:hidden">
+        {/* Mobile: Turn indicator and replay button at top */}
+        <div className="w-full max-w-2xl md:hidden flex gap-3">
           <button
             type="button"
             className={cn(
-              "w-full rounded-2xl px-6 py-4 text-center text-sm font-semibold uppercase tracking-wider transition-all",
+              "flex-1 rounded-2xl px-6 py-4 text-center text-sm font-semibold uppercase tracking-wider transition-all",
               "border shadow-lg",
               gameStatus === GameStatus.PAUSED
                 ? "border-[color:var(--warning)]/50 bg-[color:var(--warning)]/20 text-[color:var(--warning)]"
@@ -650,6 +744,18 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
               ? "AI Thinking"
               : `Opponent's Turn`}
           </button>
+
+          {/* Replay button - shown during active play and after completion */}
+          <Button
+            type="button"
+            variant="ghost"
+            className="flex items-center justify-center gap-2 rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] px-4 py-4 text-sm font-semibold text-[color:var(--primary)] shadow-lg transition hover:bg-[color:var(--primary)]/10"
+            onClick={handleReplay}
+            title={isFreePlay ? "Restart practice" : "Replay with same settings"}
+            aria-label={isFreePlay ? "Restart practice" : "Replay match"}
+          >
+            <RotateCcw className="h-5 w-5" />
+          </Button>
         </div>
 
         <div className="w-full max-w-2xl rounded-3xl border border-[color:var(--card-border)] bg-[color:var(--card)] p-3 shadow-[0_25px_60px_rgba(0,0,0,0.15)] md:p-6">
@@ -681,44 +787,59 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
           />
         </div>
 
-        {/* Mobile: Pause/Resume and Exit buttons at bottom */}
-        <div className="w-full max-w-2xl md:hidden flex gap-3">
-          {gameStatus === GameStatus.PAUSED ? (
-            <Button
-              type="button"
-              variant="ghost"
-              className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] px-6 py-4 text-sm font-semibold text-[color:var(--success)] shadow-lg transition hover:bg-[color:var(--success)]/10"
-              onClick={handleResumeGame}
-              title="Resume game"
-              aria-label="Resume game"
-            >
-              <Play className="h-5 w-5" />
-              <span>Resume</span>
-            </Button>
-          ) : gameStatus === GameStatus.PLAYING ? (
-            <Button
-              type="button"
-              variant="ghost"
-              className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] px-6 py-4 text-sm font-semibold text-[color:var(--warning)] shadow-lg transition hover:bg-[color:var(--warning)]/10"
-              onClick={handlePauseGame}
-              title="Pause game"
-              aria-label="Pause game"
-            >
-              <Pause className="h-5 w-5" />
-              <span>Pause</span>
-            </Button>
-          ) : null}
+        {/* Mobile: Control buttons at bottom - reorganized for better fit */}
+        <div className="w-full max-w-2xl md:hidden space-y-3">
+          {/* Row 1: Pause/Resume and Exit buttons */}
+          <div className="flex gap-3">
+            {gameStatus === GameStatus.PAUSED ? (
+              <Button
+                type="button"
+                variant="ghost"
+                className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] px-4 py-3 text-sm font-semibold text-[color:var(--success)] shadow-lg transition hover:bg-[color:var(--success)]/10"
+                onClick={handleResumeGame}
+                title="Resume game"
+                aria-label="Resume game"
+              >
+                <Play className="h-5 w-5" />
+                <span>Resume</span>
+              </Button>
+            ) : gameStatus === GameStatus.PLAYING ? (
+              <Button
+                type="button"
+                variant="ghost"
+                className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] px-4 py-3 text-sm font-semibold text-[color:var(--warning)] shadow-lg transition hover:bg-[color:var(--warning)]/10"
+                onClick={handlePauseGame}
+                title="Pause game"
+                aria-label="Pause game"
+              >
+                <Pause className="h-5 w-5" />
+                <span>Pause</span>
+              </Button>
+            ) : null}
 
-          {/* Draw Offer UI - Only for competitive mode (mobile) */}
+            <Button
+              type="button"
+              variant="ghost"
+              className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] px-4 py-3 text-sm font-semibold text-[color:var(--destructive)] shadow-lg transition hover:bg-[color:var(--destructive)]/10"
+              onClick={handleExitMatch}
+              title="Leave game"
+              aria-label="Leave game"
+            >
+              <DoorOpen className="h-5 w-5" />
+              <span>Exit</span>
+            </Button>
+          </div>
+
+          {/* Row 2: Draw Offer UI - Only for competitive mode */}
           {game.game_mode !== GameMode.FREE_PLAY && gameStatus === GameStatus.PLAYING && (
-            <>
+            <div className="flex gap-3">
               {drawOfferedBy && drawOfferedBy !== game.player1_id && drawOfferedBy !== game.player2_id ? null : drawOfferedBy && drawOfferedBy !== address ? (
-                // Opponent offered draw - show accept/decline in 2-column grid
+                // Opponent offered draw - show accept/decline
                 <>
                   <Button
                     type="button"
                     variant="ghost"
-                    className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-[color:var(--success)] bg-[color:var(--success)]/10 px-4 py-4 text-sm font-semibold text-[color:var(--success)] shadow-lg transition hover:bg-[color:var(--success)]/20"
+                    className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-[color:var(--success)] bg-[color:var(--success)]/10 px-4 py-3 text-sm font-semibold text-[color:var(--success)] shadow-lg transition hover:bg-[color:var(--success)]/20"
                     onClick={handleAcceptDraw}
                     title="Accept draw offer"
                     aria-label="Accept draw offer"
@@ -729,7 +850,7 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
                   <Button
                     type="button"
                     variant="ghost"
-                    className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-[color:var(--destructive)] bg-[color:var(--destructive)]/10 px-4 py-4 text-sm font-semibold text-[color:var(--destructive)] shadow-lg transition hover:bg-[color:var(--destructive)]/20"
+                    className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-[color:var(--destructive)] bg-[color:var(--destructive)]/10 px-4 py-3 text-sm font-semibold text-[color:var(--destructive)] shadow-lg transition hover:bg-[color:var(--destructive)]/20"
                     onClick={handleDeclineDraw}
                     title="Decline draw offer"
                     aria-label="Decline draw offer"
@@ -740,7 +861,7 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
                 </>
               ) : drawOfferedBy ? (
                 // You offered draw - waiting for response
-                <div className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-[color:var(--muted)] bg-[color:var(--muted)]/20 px-4 py-4 text-sm font-semibold text-[color:var(--muted-foreground)] shadow-lg">
+                <div className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-[color:var(--muted)] bg-[color:var(--muted)]/20 px-4 py-3 text-sm font-semibold text-[color:var(--muted-foreground)] shadow-lg">
                   <Equal className="h-5 w-5" />
                   <span>Draw Offered</span>
                 </div>
@@ -749,29 +870,17 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
                 <Button
                   type="button"
                   variant="ghost"
-                  className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] px-4 py-4 text-sm font-semibold text-[color:var(--text-secondary)] shadow-lg transition hover:bg-[color:var(--muted)]/20"
+                  className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] px-4 py-3 text-sm font-semibold text-[color:var(--text-secondary)] shadow-lg transition hover:bg-[color:var(--muted)]/20"
                   onClick={handleOfferDraw}
                   title="Offer draw"
                   aria-label="Offer draw"
                 >
                   <Equal className="h-5 w-5" />
-                  <span>Offer Draw</span>
+                  <span>Draw</span>
                 </Button>
               )}
-            </>
+            </div>
           )}
-
-          <Button
-            type="button"
-            variant="ghost"
-            className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] px-6 py-4 text-sm font-semibold text-[color:var(--destructive)] shadow-lg transition hover:bg-[color:var(--destructive)]/10"
-            onClick={handleExitMatch}
-            title="Leave game"
-            aria-label="Leave game"
-          >
-            <DoorOpen className="h-5 w-5" />
-            <span>Exit Match</span>
-          </Button>
         </div>
       </div>
 
@@ -802,12 +911,22 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
                   ? "Practice makes perfect—try another match."
                   : "Your opponent takes the prize this time."}
               </p>
-              <Button
-                className="w-full rounded-3xl py-4 text-base font-semibold"
-                onClick={handleExitMatch}
-              >
-                Return to Lobby
-              </Button>
+              <div className="flex gap-3">
+                <Button
+                  variant="outline"
+                  className="flex-1 rounded-3xl py-4 text-base font-semibold"
+                  onClick={handleReplay}
+                >
+                  <RotateCcw className="h-5 w-5 mr-2" />
+                  {isFreePlay ? "Restart" : "Replay"}
+                </Button>
+                <Button
+                  className="flex-1 rounded-3xl py-4 text-base font-semibold"
+                  onClick={handleExitMatch}
+                >
+                  Lobby
+                </Button>
+              </div>
             </div>
           </div>
         </div>
