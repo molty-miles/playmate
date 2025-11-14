@@ -388,7 +388,12 @@ export default function Home() {
         {currentView === "active" && <ActiveGames onGameJoined={handleGameJoined} />}
         {currentView === "stats" && <Dashboard />}
         {currentView === "game" && currentGameId && (
-          <GameRoom key={currentGameId} gameId={currentGameId} onBack={handleBackToLobby} />
+          <GameRoom
+            key={currentGameId}
+            gameId={currentGameId}
+            onBack={handleBackToLobby}
+            onGameCreated={handleGameCreated}
+          />
         )}
       </main>
 

@@ -24,6 +24,7 @@ import { gameStateCache } from "@/lib/gameStateCache";
 interface GameRoomProps {
   gameId: string;
   onBack: () => void;
+  onGameCreated?: (gameId: string) => void;
 }
 
 type GameWithPlayers = Game & {
@@ -35,7 +36,7 @@ type GameWithPlayers = Game & {
   turn_time_remaining_seconds?: number | null;
 };
 
-export function GameRoom({ gameId, onBack }: GameRoomProps) {
+export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
   const { socket, isConnected } = useExistingSocket();
   const { address } = useAccount();
   const [game, setGame] = useState<GameWithPlayers | null>(null);
@@ -444,14 +445,15 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
     }
 
     // Set up one-time listeners for the new game creation
-    const handleGameCreated = (newGame: Game) => {
+    const handleNewGameCreated = (newGame: Game) => {
       // Leave current game and navigate to new one
       if (socket) {
         socket.emit("leave_game", { game_id: gameId });
       }
-      // Navigate to the new game by updating the URL or calling onBack then navigating
-      // Since we don't have direct access to navigation, we'll use the window location
-      window.location.href = `/game/${newGame.id}`;
+      // Use the parent's onGameCreated callback to navigate to the new game
+      if (onGameCreated) {
+        onGameCreated(newGame.id);
+      }
     };
 
     const handleGameMatched = (newGame: Game) => {
@@ -459,14 +461,17 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
       if (socket) {
         socket.emit("leave_game", { game_id: gameId });
       }
-      window.location.href = `/game/${newGame.id}`;
+      // Use the parent's onGameCreated callback to navigate to the new game
+      if (onGameCreated) {
+        onGameCreated(newGame.id);
+      }
     };
 
     const handleReplayError = (err: any) => {
       setError(err.message || "Failed to create replay game");
     };
 
-    socket.once("game_created", handleGameCreated);
+    socket.once("game_created", handleNewGameCreated);
     socket.once("game_matched", handleGameMatched);
     socket.once("error", handleReplayError);
 
@@ -506,11 +511,11 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
 
     // Timeout handler - clean up listeners if no response in 10 seconds
     setTimeout(() => {
-      socket.off("game_created", handleGameCreated);
+      socket.off("game_created", handleNewGameCreated);
       socket.off("game_matched", handleGameMatched);
       socket.off("error", handleReplayError);
     }, 10000);
-  }, [socket, isConnected, game, gameId]);
+  }, [socket, isConnected, game, gameId, onGameCreated]);
 
   if (!game || !boardState || !playerColor) {
     return (

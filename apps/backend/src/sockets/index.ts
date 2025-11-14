@@ -351,6 +351,13 @@ export function setupSocketHandlers(io: Server) {
 
         if (existingGame.status === "playing") {
           socket.emit("game_started", existingGame as Game);
+
+          // If this is a free play game and it's the AI's turn, trigger AI move
+          // This handles reconnection cases where AI was mid-turn
+          if (existingGame.game_mode === "free_play" && existingGame.current_turn === "black") {
+            logger.info(`Triggering AI move for reconnected player in game ${existingGame.id}`);
+            makeAIMove(io, existingGame.id);
+          }
         }
       } catch (error: any) {
         logger.error("Error joining game:", error);
