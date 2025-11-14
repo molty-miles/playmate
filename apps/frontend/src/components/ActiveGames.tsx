@@ -4,10 +4,9 @@ import { useCallback, useEffect, useState } from "react";
 import { useAccount } from "wagmi";
 import { Game, GameStatus } from "@onchain-checkers/shared-types";
 import { useExistingSocket } from "../lib/useSocket";
-import { CarouselSection } from "./CarouselSection";
-import { useIsMobile } from "../hooks/useMediaQuery";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
 interface ActiveGamesProps {
@@ -17,7 +16,6 @@ interface ActiveGamesProps {
 export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
   const { address } = useAccount();
   const { socket, isConnected } = useExistingSocket();
-  const isMobile = useIsMobile();
   const [games, setGames] = useState<Game[]>([]);
   const [stats, setStats] = useState({
     activeGames: 0,
@@ -107,18 +105,33 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
   }, [socket, updateGames]);
 
   const getTimeSince = (timestamp: string | Date) => {
-    const now = Date.now();
-    const then = new Date(timestamp).getTime();
-    const diff = now - then;
+    try {
+      const date = new Date(timestamp);
+      if (isNaN(date.getTime())) {
+        return "Just now";
+      }
 
-    const minutes = Math.floor(diff / 60000);
-    if (minutes < 60) return `${minutes} min ago`;
+      const now = Date.now();
+      const then = date.getTime();
+      const diff = now - then;
 
-    const hours = Math.floor(minutes / 60);
-    if (hours < 24) return `${hours} hour${hours > 1 ? 's' : ''} ago`;
+      // If less than 1 minute
+      if (diff < 60000) return "Just now";
 
-    const days = Math.floor(hours / 24);
-    return `${days} day${days > 1 ? 's' : ''} ago`;
+      const minutes = Math.floor(diff / 60000);
+      if (minutes < 60) return `${minutes} min ago`;
+
+      const hours = Math.floor(minutes / 60);
+      if (hours < 24) return `${hours} hour${hours > 1 ? 's' : ''} ago`;
+
+      const days = Math.floor(hours / 24);
+      if (days < 7) return `${days} day${days > 1 ? 's' : ''} ago`;
+
+      // For older dates, show the actual date
+      return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    } catch (error) {
+      return "Just now";
+    }
   };
 
   const handleJoinGame = (gameId: string) => {
@@ -297,6 +310,7 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
 
   return (
     <div className="mx-auto w-full max-w-7xl space-y-6 px-3 sm:px-4 md:px-6 lg:px-8">
+      {/* Stats Summary */}
       <div className="no-scrollbar flex gap-4 overflow-x-auto pb-2 lg:grid lg:grid-cols-3 lg:gap-4 lg:overflow-visible">
         <Card className={cn("p-4 sm:p-5 flex-shrink-0 min-w-[220px] lg:min-w-0")}>
           <div className="flex items-center justify-between">
@@ -359,49 +373,87 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
         </Card>
       </div>
 
-      {/* My Active Game Section */}
-      {myActiveGame && (
-        <div className="space-y-3">
-          <h2 className="text-xl font-semibold text-[color:var(--text-primary)] sm:text-2xl px-2">
+      {/* Tabbed Content */}
+      <Tabs defaultValue="my-game" className="w-full">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="my-game" className="gap-2">
+            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
             My Active Game
-          </h2>
-          {renderMyActiveGameCard(myActiveGame)}
-        </div>
-      )}
+          </TabsTrigger>
+          <TabsTrigger value="waiting" className="gap-2">
+            <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+            </svg>
+            Waiting for Opponent
+          </TabsTrigger>
+        </TabsList>
 
-      {/* Waiting Games Section */}
-      <div className="space-y-3">
-        <div className="flex items-center justify-between px-2">
-          <h2 className="text-xl font-semibold text-[color:var(--text-primary)] sm:text-2xl">
-            Waiting Games
-          </h2>
-          <div className="flex items-center gap-2 text-xs text-[color:var(--text-muted)] sm:text-sm">
-            <span
-              className={cn(
-                "h-2 w-2 rounded-full",
-                isConnected ? "bg-[color:var(--success)] animate-pulse" : "bg-[color:var(--warning)]"
-              )}
-            />
-            {isConnected ? "Live updates" : "Syncing..."}
-          </div>
-        </div>
+        <TabsContent value="my-game" className="mt-6 space-y-3">
+          {myActiveGame ? (
+            <>
+              <div className="flex items-center justify-between px-2">
+                <p className="text-sm text-[color:var(--text-muted)]">
+                  Continue your game from where you left off
+                </p>
+                <div className="flex items-center gap-2 text-xs text-[color:var(--text-muted)]">
+                  <span className="h-2 w-2 animate-pulse rounded-full bg-[color:var(--success)]" />
+                  {isConnected ? "Live" : "Syncing..."}
+                </div>
+              </div>
+              {renderMyActiveGameCard(myActiveGame)}
+            </>
+          ) : (
+            <Card className="p-8 text-center sm:p-10">
+              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[color:var(--btn-secondary-bg)] text-[color:var(--text-accent)]">
+                <svg className="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M14.752 11.168l-3.197-2.132A1 1 0 0010 9.87v4.263a1 1 0 001.555.832l3.197-2.132a1 1 0 000-1.664z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              </div>
+              <p className="mb-1 text-lg font-semibold text-[color:var(--text-primary)]">No active game</p>
+              <p className="text-sm text-[color:var(--text-muted)]">Start a new game or join a waiting game!</p>
+            </Card>
+          )}
+        </TabsContent>
 
-        {waitingGames.length > 0 ? (
-          <div className="space-y-3">
-            {waitingGames.map((game) => renderWaitingGameCard(game))}
-          </div>
-        ) : (
-          <Card className="p-8 text-center sm:p-10">
-            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[color:var(--btn-secondary-bg)] text-[color:var(--text-accent)]">
-              <svg className="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
+        <TabsContent value="waiting" className="mt-6 space-y-3">
+          <div className="flex items-center justify-between px-2">
+            <p className="text-sm text-[color:var(--text-muted)]">
+              {waitingGames.length > 0
+                ? `${waitingGames.length} game${waitingGames.length > 1 ? 's' : ''} waiting for opponent`
+                : "No games waiting for opponent"}
+            </p>
+            <div className="flex items-center gap-2 text-xs text-[color:var(--text-muted)]">
+              <span
+                className={cn(
+                  "h-2 w-2 rounded-full",
+                  isConnected ? "bg-[color:var(--success)] animate-pulse" : "bg-[color:var(--warning)]"
+                )}
+              />
+              {isConnected ? "Live updates" : "Syncing..."}
             </div>
-            <p className="mb-1 text-lg font-semibold text-[color:var(--text-primary)]">No waiting games</p>
-            <p className="text-sm text-[color:var(--text-muted)]">Create a new game or check back soon!</p>
-          </Card>
-        )}
-      </div>
+          </div>
+
+          {waitingGames.length > 0 ? (
+            <div className="space-y-3">
+              {waitingGames.map((game) => renderWaitingGameCard(game))}
+            </div>
+          ) : (
+            <Card className="p-8 text-center sm:p-10">
+              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[color:var(--btn-secondary-bg)] text-[color:var(--text-accent)]">
+                <svg className="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                </svg>
+              </div>
+              <p className="mb-1 text-lg font-semibold text-[color:var(--text-primary)]">No waiting games</p>
+              <p className="text-sm text-[color:var(--text-muted)]">Create a new game or check back soon!</p>
+            </Card>
+          )}
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
