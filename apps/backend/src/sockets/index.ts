@@ -40,10 +40,11 @@ function countPieces(game: any): number {
 async function makeAIMove(io: Server, gameId: string) {
   // Prevent duplicate AI moves for same game
   if (activeAIMoves.has(gameId)) {
-    logger.info(`AI move already in progress for game ${gameId}, skipping`);
+    logger.warn(`⚠️ DUPLICATE AI MOVE ATTEMPT BLOCKED for game ${gameId} - already in progress`);
     return activeAIMoves.get(gameId);
   }
 
+  logger.info(`🤖 Starting AI move for game ${gameId}`);
   const movePromise = (async () => {
   try {
     const game = await gameService.getGame(gameId);
@@ -123,18 +124,20 @@ async function makeAIMove(io: Server, gameId: string) {
 
     // Emit the move
     io.to(`game:${gameId}`).emit("move_made", result.moveData!);
+    logger.info(`✅ AI move completed for game ${gameId}`);
 
     // Check if game ended
     if (result.gameEnded) {
       const endedGame = await gameService.endGame(gameId, result.winner!);
       io.to(`game:${gameId}`).emit("game_ended", endedGame);
-      logger.info(`Free play game ${gameId} ended. Winner: ${result.winner}`);
+      logger.info(`🏁 Free play game ${gameId} ended. Winner: ${result.winner}`);
     }
   } catch (error) {
-    logger.error(`Error making AI move for game ${gameId}:`, error);
+    logger.error(`❌ Error making AI move for game ${gameId}:`, error);
   } finally {
     // Clean up active move tracking
     activeAIMoves.delete(gameId);
+    logger.info(`🧹 Cleaned up AI move tracking for game ${gameId}`);
   }
   })();
 
@@ -184,12 +187,13 @@ export function setupSocketHandlers(io: Server) {
   io.on("connection", (socketConnection: TypedSocket) => {
     // Cast to AuthenticatedSocket after socketAuth middleware has attached user data
     const socket = socketConnection as AuthenticatedSocket;
-    logger.info(`Client connected: ${socket.id}`);
 
     // Type-safe access to authenticated user data
     const userId = socket.userId;
     const walletAddress = socket.walletAddress;
     const farcasterId = socket.farcasterID;
+
+    logger.info(`✅ Client connected: ${socket.id} | User: ${userId} | Wallet: ${walletAddress?.slice(0, 8)}...`);
 
     socket.emit("session", {
       userId,
@@ -348,6 +352,8 @@ export function setupSocketHandlers(io: Server) {
         await socket.join(`game:${existingGame.id}`);
         socket.emit("game_joined", existingGame);
 
+        logger.info(`🎮 Player ${sessionUserId} rejoined game ${existingGame.id} | Status: ${existingGame.status} | Turn: ${existingGame.current_turn} | Mode: ${existingGame.game_mode}`);
+
         if (existingGame.status === "playing") {
           socket.emit("game_started", existingGame as Game);
 
@@ -355,7 +361,7 @@ export function setupSocketHandlers(io: Server) {
           // This handles reconnection cases where AI was mid-turn
           if (existingGame.game_mode === "free_play" &&
               existingGame.current_turn === "black") {
-            logger.info(`Re-triggering AI move for game ${existingGame.id} after player rejoin`);
+            logger.info(`🎯 Reconnection: Triggering AI move for game ${existingGame.id} (AI's turn)`);
             makeAIMove(io, existingGame.id);
           }
         }
@@ -568,10 +574,10 @@ export function setupSocketHandlers(io: Server) {
     });
 
     // Disconnect
-    socket.on("disconnect", () => {
+    socket.on("disconnect", (reason) => {
       matchmakingService.removeEntriesForSocket(socket.id);
       scheduleActiveGamesBroadcast();
-      logger.info(`Client disconnected: ${socket.id}`);
+      logger.warn(`❌ Client disconnected: ${socket.id} | Reason: ${reason} | User: ${userId}`);
       // TODO: Handle player disconnection and auto-forfeit
     });
   });
