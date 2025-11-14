@@ -69,10 +69,10 @@ export const RULE_CONFIGS: Record<RuleType, RuleConfig> = {
     mandatoryCapture: true,
     mandatoryMaximumCapture: true, // Turkish requires maximum capture
     flyingKings: true,
-    backwardCapture: true,
+    backwardCapture: true, // Kings can capture backward
     captureWithKing: true,
     multipleCaptures: true,
-    menCaptureBackward: true,
+    menCaptureBackward: false, // Turkish men can only capture forward/sideways, NOT backward
     allowOrthogonalMovement: true, // Turkish uses orthogonal movement
   },
 
@@ -82,7 +82,7 @@ export const RULE_CONFIGS: Record<RuleType, RuleConfig> = {
     boardSize: 8,
     rows: 3,
     mandatoryCapture: true,
-    mandatoryMaximumCapture: true, // Russian requires maximum capture
+    mandatoryMaximumCapture: false, // Russian allows choosing any capture path, not necessarily maximum
     flyingKings: true,
     backwardCapture: true,
     captureWithKing: true,
