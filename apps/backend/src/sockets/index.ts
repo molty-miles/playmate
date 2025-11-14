@@ -378,6 +378,7 @@ export function setupSocketHandlers(io: Server) {
           socket.emit("game_started", existingGame as Game);
 
           // Trigger AI move if it's AI's turn and game is free play
+          // This handles reconnection cases where AI was mid-turn
           if (existingGame.game_mode === "free_play" &&
               existingGame.current_turn === "black") {
             logger.info(`Re-triggering AI move for game ${existingGame.id} after player rejoin`);

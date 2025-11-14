@@ -24,6 +24,7 @@ import { gameStateCache } from "@/lib/gameStateCache";
 interface GameRoomProps {
   gameId: string;
   onBack: () => void;
+  onGameCreated?: (gameId: string) => void;
 }
 
 type GameWithPlayers = Game & {
@@ -35,7 +36,7 @@ type GameWithPlayers = Game & {
   turn_time_remaining_seconds?: number | null;
 };
 
-export function GameRoom({ gameId, onBack }: GameRoomProps) {
+export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
   const { socket, isConnected } = useExistingSocket();
   const { address } = useAccount();
   const [game, setGame] = useState<GameWithPlayers | null>(null);
@@ -434,7 +435,7 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
 
   const handleReplay = useCallback(() => {
     if (!socket || !isConnected) {
-      setError("Not connected to server");
+      setError("Not connected to server. Please check your connection and try again.");
       return;
     }
 
@@ -443,32 +444,72 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
       return;
     }
 
+    // Prevent multiple simultaneous replay attempts
+    if (pendingMove) {
+      return;
+    }
+
     // Set up one-time listeners for the new game creation
-    const handleGameCreated = (newGame: Game) => {
-      // Leave current game and navigate to home page
+    const handleNewGameCreated = (newGame: Game) => {
+      // Clear timeout
+      if (timeoutId) clearTimeout(timeoutId);
+
+      // Leave current game and navigate to new one
       if (socket) {
         socket.emit("leave_game", { game_id: gameId });
       }
-      // Reload home page - socket will auto-reconnect and handle game joining
-      window.location.href = "/";
+      // Use the parent's onGameCreated callback to navigate to the new game
+      if (onGameCreated) {
+        onGameCreated(newGame.id);
+      } else {
+        // Fallback: if no callback, just go back to lobby
+        console.warn("No onGameCreated callback provided, returning to lobby");
+        onBack();
+      }
     };
 
     const handleGameMatched = (newGame: Game) => {
-      // Leave current game and navigate to home page
+      // Clear timeout
+      if (timeoutId) clearTimeout(timeoutId);
+
+      // Leave current game and navigate to new one
       if (socket) {
         socket.emit("leave_game", { game_id: gameId });
       }
-      // Reload home page - socket will auto-reconnect and handle game joining
-      window.location.href = "/";
+      // Use the parent's onGameCreated callback to navigate to the new game
+      if (onGameCreated) {
+        onGameCreated(newGame.id);
+      } else {
+        // Fallback: if no callback, just go back to lobby
+        console.warn("No onGameCreated callback provided, returning to lobby");
+        onBack();
+      }
     };
 
     const handleReplayError = (err: any) => {
-      setError(err.message || "Failed to create replay game");
+      // Clear timeout
+      if (timeoutId) clearTimeout(timeoutId);
+
+      setError(err.message || "Failed to create replay game. Please try again.");
+      console.error("Replay error:", err);
     };
 
-    socket.once("game_created", handleGameCreated);
+    const cleanupListeners = () => {
+      socket.off("game_created", handleNewGameCreated);
+      socket.off("game_matched", handleGameMatched);
+      socket.off("error", handleReplayError);
+    };
+
+    socket.once("game_created", handleNewGameCreated);
     socket.once("game_matched", handleGameMatched);
     socket.once("error", handleReplayError);
+
+    // Set a timeout to handle no response case
+    const timeoutId = setTimeout(() => {
+      cleanupListeners();
+      setError("Server took too long to respond. Please try again or check your connection.");
+      console.error("Replay timeout: no response from server");
+    }, 10000);
 
     const isPracticeMode = game.game_mode === GameMode.FREE_PLAY;
 
@@ -504,13 +545,8 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
       });
     }
 
-    // Timeout handler - clean up listeners if no response in 10 seconds
-    setTimeout(() => {
-      socket.off("game_created", handleGameCreated);
-      socket.off("game_matched", handleGameMatched);
-      socket.off("error", handleReplayError);
-    }, 10000);
-  }, [socket, isConnected, game, gameId]);
+    // Note: timeout is already set above and will clean up listeners
+  }, [socket, isConnected, game, gameId, onGameCreated, onBack, pendingMove]);
 
   if (!game || !boardState || !playerColor) {
     return (
