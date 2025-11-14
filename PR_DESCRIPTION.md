@@ -1,7 +1,7 @@
 # feat: Add replay button with instant rematch functionality
 
 ## Summary
-Adds a replay button feature that enables players to quickly start a new match with the same game settings, eliminating the need to manually recreate games through the lobby.
+Adds a replay button feature that enables players to quickly start a new match with the same game settings, eliminating the need to manually recreate games through the lobby. This PR also includes critical bug fixes for CORS reconnection loops and AI stuck states.
 
 ## Features Added
 
@@ -34,6 +34,14 @@ Adds a replay button feature that enables players to quickly start a new match w
 
 ## Bug Fixes
 
+### 🔴 **CRITICAL: CORS Reconnection Loop (Production)**
+- **Issue**: Infinite reconnection loop in production with CORS errors blocking all requests
+- **Root Cause**: Backend only allowed `http://localhost:3000`, blocking production domain
+- **Solution**: Support multiple origins via comma-separated `CORS_ORIGIN` environment variable
+- **Impact**: Fixes all socket disconnection issues in production
+- **Files**: `apps/backend/src/index.ts`
+- **Action Required**: Set `CORS_ORIGIN` in Railway (see deployment instructions below)
+
 ### 🐛 Fixed Replay Navigation Error
 - **Issue**: Clicking replay caused "page cannot be found" error
 - **Root Cause**: Attempted to navigate to `/game/${id}` route that doesn't exist in SPA architecture
@@ -45,6 +53,12 @@ Adds a replay button feature that enables players to quickly start a new match w
 - **Root Cause**: `join_game` handler didn't check if AI move was pending after reconnection
 - **Solution**: Trigger `makeAIMove()` on reconnection if game is playing and it's AI's turn (black)
 - **Files**: `apps/backend/src/sockets/index.ts`
+
+### 🛡️ Enhanced Error Handling
+- Added 10-second timeout with proper cleanup for replay button
+- Clear error messages guide users on connection issues
+- Fallback to lobby if navigation callback is missing
+- Prevents multiple simultaneous replay attempts
 
 ## Technical Implementation
 
@@ -69,9 +83,31 @@ Adds a replay button feature that enables players to quickly start a new match w
 - ✅ Mobile layout on various screen sizes
 - ✅ TypeScript compilation successful (frontend & backend)
 
+## 🚀 Deployment Instructions
+
+### **REQUIRED: Configure CORS in Railway**
+
+After merging this PR, you **MUST** set the `CORS_ORIGIN` environment variable in Railway:
+
+```bash
+railway variables set CORS_ORIGIN="https://onchain-checkers.vercel.app"
+```
+
+Or for multiple environments:
+
+```bash
+railway variables set CORS_ORIGIN="https://onchain-checkers.vercel.app,http://localhost:3000"
+```
+
+Railway will automatically redeploy after setting the variable. The reconnection loop issue will be resolved once this is configured.
+
+See `DEPLOYMENT_CORS_FIX.md` for detailed deployment and troubleshooting guide.
+
 ## Commits
 1. `feat: Add replay button for quick rematch with same settings`
 2. `fix: Fix replay navigation and AI reconnection issues`
+3. `docs: Add PR description for replay button feature`
+4. `fix: Resolve CORS reconnection loop and replay button navigation issues`
 
 ## Screenshots
 The replay button appears in three locations:
