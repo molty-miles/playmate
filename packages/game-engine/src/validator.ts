@@ -435,18 +435,33 @@ export class MoveValidator {
         };
       }
 
-      // Check forward movement
-      const isForward = this.isForwardMove(piece.color, direction);
-      console.log(`[Validator] Forward check: piece.color=${piece.color}, direction.rowDir=${direction.rowDir}, isForward=${isForward}`);
-      console.log(`[Validator] Expected: ${piece.color === PlayerColor.RED ? 'rowDir > 0 (RED moves up)' : 'rowDir < 0 (BLACK moves down)'}`);
+      // Check forward movement (special handling for Turkish checkers)
+      if (this.config.ruleType === "turkish") {
+        const isValidMove = this.isValidTurkishMove(piece.color, direction);
+        console.log(`[Validator] Turkish move check: piece.color=${piece.color}, direction.rowDir=${direction.rowDir}, direction.colDir=${direction.colDir}, isValid=${isValidMove}`);
 
-      if (!isForward) {
-        console.log(`[Validator] ❌ REJECTED: Regular pieces can only move forward`);
-        return {
-          move,
-          isValid: false,
-          reason: "Regular pieces can only move forward",
-        };
+        if (!isValidMove) {
+          console.log(`[Validator] ❌ REJECTED: Turkish men can only move forward or sideways, not backward`);
+          return {
+            move,
+            isValid: false,
+            reason: "Turkish men can only move forward or sideways",
+          };
+        }
+      } else {
+        // Standard forward-only movement for other variants
+        const isForward = this.isForwardMove(piece.color, direction);
+        console.log(`[Validator] Forward check: piece.color=${piece.color}, direction.rowDir=${direction.rowDir}, isForward=${isForward}`);
+        console.log(`[Validator] Expected: ${piece.color === PlayerColor.RED ? 'rowDir > 0 (RED moves up)' : 'rowDir < 0 (BLACK moves down)'}`);
+
+        if (!isForward) {
+          console.log(`[Validator] ❌ REJECTED: Regular pieces can only move forward`);
+          return {
+            move,
+            isValid: false,
+            reason: "Regular pieces can only move forward",
+          };
+        }
       }
 
       console.log(`[Validator] ✅ VALID simple move`);
@@ -612,6 +627,28 @@ export class MoveValidator {
     } else {
       return direction.rowDir < 0;
     }
+  }
+
+  /**
+   * Check if move is valid for Turkish men (forward or sideways, NOT backward)
+   */
+  private isValidTurkishMove(
+    color: PlayerColor,
+    direction: { rowDir: number; colDir: number }
+  ): boolean {
+    // Sideways moves are always valid for Turkish men
+    if (direction.rowDir === 0) {
+      return true;
+    }
+    // Forward moves are valid
+    if (color === PlayerColor.RED && direction.rowDir > 0) {
+      return true;
+    }
+    if (color === PlayerColor.BLACK && direction.rowDir < 0) {
+      return true;
+    }
+    // Backward moves are NOT valid for Turkish men
+    return false;
   }
 
   /**
@@ -1049,8 +1086,15 @@ export class MoveValidator {
     ) => Move | null
   ): Move | null {
     if (pieceType === PieceType.REGULAR) {
-      if (!this.config.menCaptureBackward && !this.isForwardMove(pieceColor, direction)) {
-        return null;
+      // Special handling for Turkish checkers
+      if (this.config.ruleType === "turkish") {
+        if (!this.isValidTurkishMove(pieceColor, direction)) {
+          return null;
+        }
+      } else {
+        if (!this.config.menCaptureBackward && !this.isForwardMove(pieceColor, direction)) {
+          return null;
+        }
       }
     }
 
@@ -1295,9 +1339,16 @@ export class MoveValidator {
   ): void {
     // Check if this direction is valid for non-king pieces
     if (pieceType === PieceType.REGULAR) {
-      // Regular pieces can only capture in allowed directions
-      if (!this.config.menCaptureBackward && !this.isForwardMove(pieceColor, direction)) {
-        return;
+      // Special handling for Turkish checkers
+      if (this.config.ruleType === "turkish") {
+        if (!this.isValidTurkishMove(pieceColor, direction)) {
+          return;
+        }
+      } else {
+        // Regular pieces can only capture in allowed directions
+        if (!this.config.menCaptureBackward && !this.isForwardMove(pieceColor, direction)) {
+          return;
+        }
       }
     }
 

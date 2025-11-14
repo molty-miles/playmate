@@ -27,10 +27,15 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
   const [isLoading, setIsLoading] = useState(true);
 
   const updateGames = useCallback((gamesList: Game[]) => {
-    setGames(gamesList);
-    const active = gamesList.filter((g) => g.status === GameStatus.PLAYING).length;
-    const waiting = gamesList.filter((g) => g.status === GameStatus.WAITING).length;
-    const totalStaked = gamesList.reduce(
+    // Filter to only show live games (PLAYING or WAITING status)
+    const liveGames = gamesList.filter(
+      (g) => g.status === GameStatus.PLAYING || g.status === GameStatus.WAITING
+    );
+    setGames(liveGames);
+
+    const active = liveGames.filter((g) => g.status === GameStatus.PLAYING).length;
+    const waiting = liveGames.filter((g) => g.status === GameStatus.WAITING).length;
+    const totalStaked = liveGames.reduce(
       (sum, gameItem) => sum + Number(gameItem.stake),
       0
     );
@@ -120,7 +125,7 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
     onGameJoined(gameId);
   };
 
-  const handleWatchGame = (gameId: string) => {
+  const handleRejoinGame = (gameId: string) => {
     onGameJoined(gameId);
   };
 
@@ -137,31 +142,32 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
     );
   }
 
-  // Separate games by status
-  const inProgressGames = games.filter((g) => g.status === GameStatus.PLAYING);
-  const waitingGames = games.filter((g) => g.status === GameStatus.WAITING);
+  // Separate games: My active game vs waiting games
+  const myActiveGame = games.find(
+    (g) =>
+      g.status === GameStatus.PLAYING &&
+      (g.player1_id === address || g.player2_id === address)
+  );
 
-  const renderGameCard = (game: Game) => {
-    const isWaiting = game.status === GameStatus.WAITING;
-    const isInProgress = game.status === GameStatus.PLAYING;
-    const canJoin = isWaiting && !game.player2_id;
-    const statusStyles = isInProgress
-      ? "bg-[color:var(--success)]/15 text-[color:var(--success)] border border-[color:var(--success)]/30"
-      : "bg-[color:var(--warning)]/18 text-[color:var(--warning)] border border-[color:var(--warning)]/30";
+  // Waiting games are games where a player can join
+  const waitingGames = games.filter(
+    (g) => g.status === GameStatus.WAITING && !g.player2_id
+  );
 
+  const renderMyActiveGameCard = (game: Game) => {
     const player1Short = game.player1_id
       ? `${game.player1_id.slice(0, 6)}...${game.player1_id.slice(-4)}`
       : "Unknown";
     const player2Short = game.player2_id
       ? `${game.player2_id.slice(0, 6)}...${game.player2_id.slice(-4)}`
-      : "Waiting for opponent...";
+      : "Opponent";
 
     return (
-      <Card key={game.id} className="p-4 sm:p-5 transition-all">
+      <Card key={game.id} className="p-4 sm:p-5 transition-all border-2 border-[color:var(--success)]/40">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center md:gap-6">
-            <div className={cn("flex-shrink-0 rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wide", statusStyles)}>
-              {isInProgress ? "In Progress" : "Waiting"}
+            <div className="flex-shrink-0 rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wide bg-[color:var(--success)]/15 text-[color:var(--success)] border border-[color:var(--success)]/30">
+              In Progress
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
@@ -180,28 +186,21 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
                 <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-indigo-200/70 to-sky-400/60 shadow-soft">
                   <div className="h-3 w-3 rounded-full bg-indigo-500 shadow-glow" />
                 </div>
-                <span
-                  className={cn(
-                    "max-w-[120px] truncate text-sm font-medium sm:max-w-none",
-                    canJoin ? "italic text-[color:var(--text-muted)]" : "text-[color:var(--text-primary)]"
-                  )}
-                >
+                <span className="max-w-[120px] truncate text-sm font-medium text-[color:var(--text-primary)] sm:max-w-none">
                   {player2Short}
                 </span>
               </div>
             </div>
 
-            {isInProgress && (
-              <div className="flex items-center gap-2 rounded-full border border-[color:var(--card-border)] bg-[color:var(--surface-muted)]/70 px-3 py-1 text-xs font-medium text-[color:var(--text-secondary)]">
-                <span
-                  className={cn(
-                    "h-2 w-2 rounded-full",
-                    game.current_turn === "red" ? "bg-rose-500" : "bg-indigo-500"
-                  )}
-                />
-                {game.current_turn === "red" ? "Red" : "Black"}&apos;s turn
-              </div>
-            )}
+            <div className="flex items-center gap-2 rounded-full border border-[color:var(--card-border)] bg-[color:var(--surface-muted)]/70 px-3 py-1 text-xs font-medium text-[color:var(--text-secondary)]">
+              <span
+                className={cn(
+                  "h-2 w-2 rounded-full",
+                  game.current_turn === "red" ? "bg-rose-500" : "bg-indigo-500"
+                )}
+              />
+              {game.current_turn === "red" ? "Red" : "Black"}&apos;s turn
+            </div>
           </div>
 
           <div className="flex w-full flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-4 md:w-auto">
@@ -214,25 +213,78 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
               </p>
             </div>
 
-            {canJoin ? (
-              <Button
-                variant="primary"
-                size="sm"
-                className="w-full px-5 sm:w-auto"
-                onClick={() => handleJoinGame(game.id)}
-              >
-                Join Game
-              </Button>
-            ) : isInProgress ? (
-              <Button
-                variant="secondary"
-                size="sm"
-                className="w-full px-5 sm:w-auto"
-                onClick={() => handleWatchGame(game.id)}
-              >
-                Watch
-              </Button>
-            ) : null}
+            <Button
+              variant="primary"
+              size="sm"
+              className="w-full px-5 sm:w-auto"
+              onClick={() => handleRejoinGame(game.id)}
+            >
+              Rejoin Game
+            </Button>
+
+            <span className="text-xs text-[color:var(--text-muted)] sm:w-20 sm:text-right">
+              {getTimeSince(game.created_at)}
+            </span>
+          </div>
+        </div>
+      </Card>
+    );
+  };
+
+  const renderWaitingGameCard = (game: Game) => {
+    const player1Short = game.player1_id
+      ? `${game.player1_id.slice(0, 6)}...${game.player1_id.slice(-4)}`
+      : "Unknown";
+
+    return (
+      <Card key={game.id} className="p-4 sm:p-5 transition-all">
+        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center md:gap-6">
+            <div className="flex-shrink-0 rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wide bg-[color:var(--warning)]/18 text-[color:var(--warning)] border border-[color:var(--warning)]/30">
+              Waiting
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3">
+              <div className="flex items-center gap-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-rose-200/70 to-rose-500/60 shadow-soft">
+                  <div className="h-3 w-3 rounded-full bg-rose-500 shadow-glow" />
+                </div>
+                <span className="max-w-[120px] truncate text-sm font-medium text-[color:var(--text-primary)] sm:max-w-none">
+                  {player1Short}
+                </span>
+              </div>
+
+              <span className="text-xs font-semibold uppercase tracking-wide text-[color:var(--text-muted)]">vs</span>
+
+              <div className="flex items-center gap-2">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-indigo-200/70 to-sky-400/60 shadow-soft">
+                  <div className="h-3 w-3 rounded-full bg-indigo-500 shadow-glow" />
+                </div>
+                <span className="max-w-[120px] truncate text-sm font-medium italic text-[color:var(--text-muted)] sm:max-w-none">
+                  Waiting for opponent...
+                </span>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex w-full flex-col items-start gap-3 sm:flex-row sm:items-center sm:gap-4 md:w-auto">
+            <div className="text-left sm:text-right">
+              <p className="text-lg font-semibold text-[color:var(--text-primary)] sm:text-xl">
+                ${(Number(game.stake) / 1_000_000).toFixed(2)}
+              </p>
+              <p className="text-xs uppercase tracking-wide text-[color:var(--text-muted)]">
+                {game.rule_type}
+              </p>
+            </div>
+
+            <Button
+              variant="primary"
+              size="sm"
+              className="w-full px-5 sm:w-auto"
+              onClick={() => handleJoinGame(game.id)}
+            >
+              Join Game
+            </Button>
 
             <span className="text-xs text-[color:var(--text-muted)] sm:w-20 sm:text-right">
               {getTimeSince(game.created_at)}
@@ -307,73 +359,49 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
         </Card>
       </div>
 
-      {games.length > 0 ? (
-        isMobile ? (
-          <CarouselSection
-            sections={[
-              <div key="in-progress" className="space-y-3">
-                {inProgressGames.length > 0 ? (
-                  inProgressGames.map((game) => renderGameCard(game))
-                ) : (
-                  <Card className="p-8 text-center">
-                    <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-[color:var(--btn-secondary-bg)] text-[color:var(--text-accent)]">
-                      <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
-                    </div>
-                    <p className="font-medium text-[color:var(--text-primary)]">No games in progress</p>
-                    <p className="text-sm text-[color:var(--text-muted)]">Games will appear here once they start</p>
-                  </Card>
-                )}
-              </div>,
-              <div key="waiting" className="space-y-3">
-                {waitingGames.length > 0 ? (
-                  waitingGames.map((game) => renderGameCard(game))
-                ) : (
-                  <Card className="p-8 text-center">
-                    <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-xl bg-[color:var(--btn-secondary-bg)] text-[color:var(--text-accent)]">
-                      <svg className="h-6 w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
-                      </svg>
-                    </div>
-                    <p className="font-medium text-[color:var(--text-primary)]">No waiting games</p>
-                    <p className="text-sm text-[color:var(--text-muted)]">Create a game to get started</p>
-                  </Card>
-                )}
-              </div>,
-            ]}
-            sectionLabels={["In Progress", "Waiting"]}
-          />
-        ) : (
-          <Card className="p-4 sm:p-6">
-            <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-              <h2 className="text-xl font-semibold text-[color:var(--text-primary)] sm:text-2xl">Available Games</h2>
-              <div className="flex items-center gap-2 text-xs text-[color:var(--text-muted)] sm:text-sm">
-                <span
-                  className={cn(
-                    "h-2 w-2 rounded-full",
-                    isConnected ? "bg-[color:var(--success)] animate-pulse" : "bg-[color:var(--warning)]"
-                  )}
-                />
-                {isConnected ? "Live updates" : "Syncing..."}
-              </div>
-            </div>
-            <div className="space-y-3">
-              {games.map((game) => renderGameCard(game))}
-            </div>
-          </Card>
-        )
-      ) : (
-        <Card className="p-8 text-center sm:p-10">
-          <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[color:var(--btn-secondary-bg)] text-[color:var(--text-accent)]">
-            <svg className="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
-            </svg>
-          </div>
-          <p className="mb-1 text-lg font-semibold text-[color:var(--text-primary)]">No active games</p>
-          <p className="text-sm text-[color:var(--text-muted)]">Create a new game to get started!</p>
-        </Card>
+      {/* My Active Game Section */}
+      {myActiveGame && (
+        <div className="space-y-3">
+          <h2 className="text-xl font-semibold text-[color:var(--text-primary)] sm:text-2xl px-2">
+            My Active Game
+          </h2>
+          {renderMyActiveGameCard(myActiveGame)}
+        </div>
       )}
+
+      {/* Waiting Games Section */}
+      <div className="space-y-3">
+        <div className="flex items-center justify-between px-2">
+          <h2 className="text-xl font-semibold text-[color:var(--text-primary)] sm:text-2xl">
+            Waiting Games
+          </h2>
+          <div className="flex items-center gap-2 text-xs text-[color:var(--text-muted)] sm:text-sm">
+            <span
+              className={cn(
+                "h-2 w-2 rounded-full",
+                isConnected ? "bg-[color:var(--success)] animate-pulse" : "bg-[color:var(--warning)]"
+              )}
+            />
+            {isConnected ? "Live updates" : "Syncing..."}
+          </div>
+        </div>
+
+        {waitingGames.length > 0 ? (
+          <div className="space-y-3">
+            {waitingGames.map((game) => renderWaitingGameCard(game))}
+          </div>
+        ) : (
+          <Card className="p-8 text-center sm:p-10">
+            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[color:var(--btn-secondary-bg)] text-[color:var(--text-accent)]">
+              <svg className="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+              </svg>
+            </div>
+            <p className="mb-1 text-lg font-semibold text-[color:var(--text-primary)]">No waiting games</p>
+            <p className="text-sm text-[color:var(--text-muted)]">Create a new game or check back soon!</p>
+          </Card>
+        )}
+      </div>
     </div>
   );
 }
