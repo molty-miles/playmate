@@ -145,25 +145,8 @@ async function makeAIMove(io: Server, gameId: string) {
 export function setupSocketHandlers(io: Server) {
   let activeGamesBroadcastTimeout: NodeJS.Timeout | null = null;
 
-  // WebSocket heartbeat mechanism to detect dead connections
-  const HEARTBEAT_INTERVAL = 30000; // 30 seconds
-  const heartbeatInterval = setInterval(() => {
-    io.sockets.sockets.forEach((socket: any) => {
-      if (socket.isAlive === false) {
-        logger.warn(`Terminating dead socket: ${socket.id}`);
-        socket.disconnect(true);
-        return;
-      }
-
-      socket.isAlive = false;
-      socket.emit("ping");
-    });
-  }, HEARTBEAT_INTERVAL);
-
-  // Cleanup heartbeat interval on server shutdown
-  process.on("SIGTERM", () => {
-    clearInterval(heartbeatInterval);
-  });
+  // Note: Socket.IO has built-in ping/pong heartbeat mechanism configured in index.ts
+  // No need for custom heartbeat - Socket.IO will handle connection health automatically
 
   const emitActiveGamesSnapshot = async (target?: AuthenticatedSocket) => {
     try {
@@ -202,15 +185,6 @@ export function setupSocketHandlers(io: Server) {
     // Cast to AuthenticatedSocket after socketAuth middleware has attached user data
     const socket = socketConnection as AuthenticatedSocket;
     logger.info(`Client connected: ${socket.id}`);
-
-    // Initialize heartbeat tracking
-    (socket as any).isAlive = true;
-    (socket as any).connectedAt = Date.now();
-
-    // Handle pong response for heartbeat mechanism
-    (socket as any).on("pong", () => {
-      (socket as any).isAlive = true;
-    });
 
     // Type-safe access to authenticated user data
     const userId = socket.userId;

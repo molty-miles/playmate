@@ -27,6 +27,17 @@ export function useSocket(auth?: SocketAuthData) {
       return;
     }
 
+    // Check if auth credentials changed - if so, disconnect old socket
+    const currentSocket = getSocket();
+    if (currentSocket && currentSocket.connected) {
+      const currentAuth = currentSocket.auth as SocketAuthData;
+      if (currentAuth.farcaster_id !== auth.farcaster_id ||
+          currentAuth.wallet_address !== auth.wallet_address) {
+        console.log("Auth credentials changed, disconnecting old socket");
+        disconnectSocket();
+      }
+    }
+
     const socketInstance = initializeSocket(auth);
     setSocket(socketInstance);
 

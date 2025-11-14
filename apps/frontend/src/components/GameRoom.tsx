@@ -191,6 +191,19 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
     fetchGame();
   }, [gameId]);
 
+  // Reset fetch attempts when socket reconnects successfully
+  useEffect(() => {
+    if (isConnected && fetchAttemptsRef.current > 0) {
+      console.log(`Socket reconnected, resetting fetch attempts (was ${fetchAttemptsRef.current})`);
+      fetchAttemptsRef.current = 0;
+      lastFetchTimeRef.current = 0;
+      setError(""); // Clear any error messages
+      // Trigger immediate fetch on reconnection to sync game state
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      fetchGame();
+    }
+  }, [isConnected]);
+
   useEffect(() => {
     if (!game || !address) {
       setPlayerColor(null);
@@ -327,35 +340,40 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
       setError(err.message || "An error occurred");
     };
 
-    socket.on("game_joined", handleGameJoined);
-    socket.on("game_matched", handleGameMatched);
-    socket.on("game_started", handleGameStarted);
-    socket.on("move_made", handleMoveMade);
-    socket.on("invalid_move", handleInvalidMove);
-    socket.on("game_ended", handleGameEnded);
-    socket.on("game_paused", handleGamePaused);
-    socket.on("game_resumed", handleGameResumed);
-    socket.on("draw_offered", handleDrawOffered);
-    socket.on("draw_accepted", handleDrawAccepted);
-    socket.on("draw_declined", handleDrawDeclined);
-    socket.on("error", handleSocketError);
+    // Define event-handler mapping
+    const eventHandlers: Record<string, (...args: any[]) => void> = {
+      "game_joined": handleGameJoined,
+      "game_matched": handleGameMatched,
+      "game_started": handleGameStarted,
+      "move_made": handleMoveMade,
+      "invalid_move": handleInvalidMove,
+      "game_ended": handleGameEnded,
+      "game_paused": handleGamePaused,
+      "game_resumed": handleGameResumed,
+      "draw_offered": handleDrawOffered,
+      "draw_accepted": handleDrawAccepted,
+      "draw_declined": handleDrawDeclined,
+      "error": handleSocketError,
+    };
+
+    // Remove existing listeners first to prevent duplicates during rapid reconnection
+    Object.entries(eventHandlers).forEach(([event, handler]) => {
+      socket.off(event as any, handler);
+    });
+
+    // Add fresh listeners
+    Object.entries(eventHandlers).forEach(([event, handler]) => {
+      socket.on(event as any, handler);
+    });
 
     return () => {
       socket.emit("leave_game", { game_id: gameId });
-      socket.off("game_joined", handleGameJoined);
-      socket.off("game_matched", handleGameMatched);
-      socket.off("game_started", handleGameStarted);
-      socket.off("move_made", handleMoveMade);
-      socket.off("invalid_move", handleInvalidMove);
-      socket.off("game_ended", handleGameEnded);
-      socket.off("game_paused", handleGamePaused);
-      socket.off("game_resumed", handleGameResumed);
-      socket.off("draw_offered", handleDrawOffered);
-      socket.off("draw_accepted", handleDrawAccepted);
-      socket.off("draw_declined", handleDrawDeclined);
-      socket.off("error", handleSocketError);
+      // Clean up all listeners
+      Object.entries(eventHandlers).forEach(([event, handler]) => {
+        socket.off(event as any, handler);
+      });
     };
-  }, [socket, isConnected, gameId, applyGameSnapshot]);
+  }, [socket, isConnected, gameId]); // Removed applyGameSnapshot to prevent circular dependency
 
   useEffect(() => {
     if (currentTurn !== playerColor) {

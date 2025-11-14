@@ -38,6 +38,12 @@ const io = new Server(httpServer, {
     origin: allowedOrigins,
     credentials: true,
   },
+  // Connection management settings
+  pingTimeout: 60000,        // 60 seconds - wait this long for pong before disconnect
+  pingInterval: 25000,       // 25 seconds - send ping every 25s
+  connectTimeout: 45000,     // 45 seconds - max time for connection handshake
+  transports: ["websocket", "polling"], // Prefer WebSocket, fallback to polling
+  allowEIO3: true,           // Compatibility with older Socket.IO clients
 });
 
 // Socket.IO authentication middleware

@@ -70,10 +70,10 @@ export function initializeSocket(auth: SocketAuthData): TypedSocket {
     reconnection: true,
     reconnectionAttempts: 10,
     reconnectionDelay: 500,           // Initial delay: 500ms
-    reconnectionDelayMax: 30000,      // Max delay: 30 seconds (increased from 3s for better exponential backoff)
+    reconnectionDelayMax: 5000,       // Max delay: 5 seconds (optimized for real-time gameplay)
     timeout: 10000,
     // Socket.IO implements exponential backoff automatically
-    // Reconnection delays: 500ms → 1s → 2s → 4s → 8s → 16s → 30s (capped)
+    // Reconnection delays: 500ms → 1s → 2s → 4s → 5s → 5s → 5s (capped at 5s for better UX)
   });
 
   // Connection events

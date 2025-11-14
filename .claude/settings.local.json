@@ -33,7 +33,10 @@
       "Bash(railway status:*)",
       "Bash(railway service:*)",
       "Bash(railway list:*)",
-      "Bash(pnpm --filter @onchain-checkers/shared-types build:*)"
+      "Bash(pnpm --filter @onchain-checkers/shared-types build:*)",
+      "Bash(gh pr create:*)",
+      "Bash(gh pr view:*)",
+      "Bash(git checkout:*)"
     ],
     "deny": [],
     "ask": []
