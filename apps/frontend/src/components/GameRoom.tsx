@@ -445,21 +445,21 @@ export function GameRoom({ gameId, onBack }: GameRoomProps) {
 
     // Set up one-time listeners for the new game creation
     const handleGameCreated = (newGame: Game) => {
-      // Leave current game and navigate to new one
+      // Leave current game and navigate to home page
       if (socket) {
         socket.emit("leave_game", { game_id: gameId });
       }
-      // Navigate to the new game by updating the URL or calling onBack then navigating
-      // Since we don't have direct access to navigation, we'll use the window location
-      window.location.href = `/game/${newGame.id}`;
+      // Reload home page - socket will auto-reconnect and handle game joining
+      window.location.href = "/";
     };
 
     const handleGameMatched = (newGame: Game) => {
-      // Leave current game and navigate to new one
+      // Leave current game and navigate to home page
       if (socket) {
         socket.emit("leave_game", { game_id: gameId });
       }
-      window.location.href = `/game/${newGame.id}`;
+      // Reload home page - socket will auto-reconnect and handle game joining
+      window.location.href = "/";
     };
 
     const handleReplayError = (err: any) => {

@@ -20,6 +20,9 @@ const aiService = new AIService();
 
 type TypedSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
 
+// Store active AI move promises to prevent duplicate moves
+const activeAIMoves = new Map<string, Promise<void>>();
+
 /**
  * Helper function to calculate piece count for complexity factor
  */
@@ -35,6 +38,13 @@ function countPieces(game: any): number {
  * Dynamic delay based on difficulty and board complexity
  */
 async function makeAIMove(io: Server, gameId: string) {
+  // Prevent duplicate AI moves for same game
+  if (activeAIMoves.has(gameId)) {
+    logger.info(`AI move already in progress for game ${gameId}, skipping`);
+    return activeAIMoves.get(gameId);
+  }
+
+  const movePromise = (async () => {
   try {
     const game = await gameService.getGame(gameId);
     if (!game) {
@@ -122,7 +132,14 @@ async function makeAIMove(io: Server, gameId: string) {
     }
   } catch (error) {
     logger.error(`Error making AI move for game ${gameId}:`, error);
+  } finally {
+    // Clean up active move tracking
+    activeAIMoves.delete(gameId);
   }
+  })();
+
+  activeAIMoves.set(gameId, movePromise);
+  return movePromise;
 }
 
 export function setupSocketHandlers(io: Server) {
@@ -295,6 +312,14 @@ export function setupSocketHandlers(io: Server) {
           scheduleActiveGamesBroadcast();
 
           logger.info(`Game ${game.id} started via invite code`);
+
+          // Trigger AI move if it's AI's turn in free play mode
+          if (startedGame.game_mode === "free_play" &&
+              startedGame.current_turn === "black") {
+            logger.info(`Triggering initial AI move for free play game ${startedGame.id}`);
+            makeAIMove(io, startedGame.id);
+          }
+
           return;
         }
 
@@ -351,6 +376,13 @@ export function setupSocketHandlers(io: Server) {
 
         if (existingGame.status === "playing") {
           socket.emit("game_started", existingGame as Game);
+
+          // Trigger AI move if it's AI's turn and game is free play
+          if (existingGame.game_mode === "free_play" &&
+              existingGame.current_turn === "black") {
+            logger.info(`Re-triggering AI move for game ${existingGame.id} after player rejoin`);
+            makeAIMove(io, existingGame.id);
+          }
         }
       } catch (error: any) {
         logger.error("Error joining game:", error);
