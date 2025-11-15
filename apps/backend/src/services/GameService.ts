@@ -320,17 +320,29 @@ export class GameService {
       let game;
 
       if (data.game_id) {
-        // Join by game ID
-        [game] = await db
-          .select()
-          .from(games)
-          .where(eq(games.id, data.game_id));
+        // Join by game ID with retry
+        [game] = await withTimeoutAndRetry(
+          async () =>
+            db
+              .select()
+              .from(games)
+              .where(eq(games.id, data.game_id!)),
+          5000,
+          { maxAttempts: 3 },
+          "Join game by ID"
+        );
       } else if (data.invite_code) {
-        // Join by invite code
-        [game] = await db
-          .select()
-          .from(games)
-          .where(eq(games.invite_code, data.invite_code));
+        // Join by invite code with retry
+        [game] = await withTimeoutAndRetry(
+          async () =>
+            db
+              .select()
+              .from(games)
+              .where(eq(games.invite_code, data.invite_code!)),
+          5000,
+          { maxAttempts: 3 },
+          "Join game by invite code"
+        );
       } else {
         throw new AppError(400, "Game ID or invite code required");
       }
@@ -351,15 +363,21 @@ export class GameService {
         throw new AppError(400, "Game already has two players");
       }
 
-      // Update game with player2
-      const [updatedGame] = await db
-        .update(games)
-        .set({
-          player2_id: userId,
-          status: "matched",
-        })
-        .where(eq(games.id, game.id))
-        .returning();
+      // Update game with player2 with retry
+      const [updatedGame] = await withTimeoutAndRetry(
+        async () =>
+          db
+            .update(games)
+            .set({
+              player2_id: userId,
+              status: "matched",
+            })
+            .where(eq(games.id, game.id))
+            .returning(),
+        5000,
+        { maxAttempts: 3 },
+        "Update game with player2"
+      );
 
       // Initialize game engine if not exists
       if (!this.gameEngines.has(game.id)) {
@@ -381,14 +399,20 @@ export class GameService {
    * Start a game (both players joined)
    */
   async startGame(gameId: string): Promise<Game> {
-    const [game] = await db
-      .update(games)
-      .set({
-        status: "playing",
-        started_at: new Date(),
-      })
-      .where(eq(games.id, gameId))
-      .returning();
+    const [game] = await withTimeoutAndRetry(
+      async () =>
+        db
+          .update(games)
+          .set({
+            status: "playing",
+            started_at: new Date(),
+          })
+          .where(eq(games.id, gameId))
+          .returning(),
+      5000,
+      { maxAttempts: 3 },
+      "Start game"
+    );
 
     return this.toGame(game);
   }
@@ -402,8 +426,13 @@ export class GameService {
     move: Move
   ): Promise<MoveResult> {
     try {
-      // Get game
-      const [game] = await db.select().from(games).where(eq(games.id, gameId));
+      // Get game with retry
+      const [game] = await withTimeoutAndRetry(
+        async () => db.select().from(games).where(eq(games.id, gameId)),
+        5000,
+        { maxAttempts: 3 },
+        "Get game for move"
+      );
 
       if (!game) {
         return {
@@ -489,38 +518,44 @@ export class GameService {
 
       const moveSequence = (maxSequenceResult[0]?.maxSeq ?? 0) + 1;
 
-      // Atomic transaction: Save move + Update game state together
-      const result = await db.transaction(async (tx) => {
-        // Save move
-        const [savedMove] = await tx
-          .insert(moves)
-          .values({
-            game_id: gameId,
-            move_sequence: moveSequence,
-            player_color: playerColor,
-            move_data: move as unknown,
-            board_state_after: newBoardState as unknown,
-          })
-          .returning();
+      // Atomic transaction: Save move + Update game state together with retry
+      const result = await withTimeoutAndRetry(
+        async () =>
+          db.transaction(async (tx) => {
+            // Save move
+            const [savedMove] = await tx
+              .insert(moves)
+              .values({
+                game_id: gameId,
+                move_sequence: moveSequence,
+                player_color: playerColor,
+                move_data: move as unknown,
+                board_state_after: newBoardState as unknown,
+              })
+              .returning();
 
-        // Update game state
-        // Only switch turns if there are no continuation captures
-        const nextTurn = capturesAvailable ? playerColor : (playerColor === "red" ? "black" : "red");
+            // Update game state
+            // Only switch turns if there are no continuation captures
+            const nextTurn = capturesAvailable ? playerColor : (playerColor === "red" ? "black" : "red");
 
-        console.log(`[GameService] Updating game state - nextTurn: ${nextTurn}, capturesAvailable: ${capturesAvailable}`);
+            console.log(`[GameService] Updating game state - nextTurn: ${nextTurn}, capturesAvailable: ${capturesAvailable}`);
 
-        await tx
-          .update(games)
-          .set({
-            board_state: newBoardState as unknown,
-            current_turn: nextTurn,
-            active_capture_position: capturePosition as unknown,
-            must_continue_capture: capturesAvailable ? 1 : 0,
-          })
-          .where(eq(games.id, gameId));
+            await tx
+              .update(games)
+              .set({
+                board_state: newBoardState as unknown,
+                current_turn: nextTurn,
+                active_capture_position: capturePosition as unknown,
+                must_continue_capture: capturesAvailable ? 1 : 0,
+              })
+              .where(eq(games.id, gameId));
 
-        return { savedMove, nextTurn };
-      });
+            return { savedMove, nextTurn };
+          }),
+        8000, // 8 second timeout for transaction
+        { maxAttempts: 3 },
+        "Save move transaction"
+      );
 
       const { savedMove, nextTurn } = result;
 
@@ -558,46 +593,52 @@ export class GameService {
    * End a game
    */
   async endGame(gameId: string, winnerId: string): Promise<Game> {
-    // Atomic transaction: End game + Update user stats together
-    const game = await db.transaction(async (tx) => {
-      const [updatedGame] = await tx
-        .update(games)
-        .set({
-          status: "completed",
-          winner_id: winnerId,
-          ended_at: new Date(),
-        })
-        .where(eq(games.id, gameId))
-        .returning();
-
-      // Update user stats only for competitive games
-      const isFreePlay = this.isFreePlayGame(updatedGame);
-      if (!isFreePlay) {
-        // Update winner's stats
-        await tx
-          .update(users)
-          .set({
-            total_games: sql`${users.total_games} + 1`,
-            total_wins: sql`${users.total_wins} + ${winnerId === updatedGame.player1_id ? 1 : 0}`,
-            updated_at: new Date(),
-          })
-          .where(eq(users.id, updatedGame.player1_id));
-
-        // Update loser's stats
-        if (updatedGame.player2_id && updatedGame.player2_id !== updatedGame.player1_id) {
-          await tx
-            .update(users)
+    // Atomic transaction: End game + Update user stats together with retry
+    const game = await withTimeoutAndRetry(
+      async () =>
+        db.transaction(async (tx) => {
+          const [updatedGame] = await tx
+            .update(games)
             .set({
-              total_games: sql`${users.total_games} + 1`,
-              total_wins: sql`${users.total_wins} + ${winnerId === updatedGame.player2_id ? 1 : 0}`,
-              updated_at: new Date(),
+              status: "completed",
+              winner_id: winnerId,
+              ended_at: new Date(),
             })
-            .where(eq(users.id, updatedGame.player2_id));
-        }
-      }
+            .where(eq(games.id, gameId))
+            .returning();
 
-      return updatedGame;
-    });
+          // Update user stats only for competitive games
+          const isFreePlay = this.isFreePlayGame(updatedGame);
+          if (!isFreePlay) {
+            // Update winner's stats
+            await tx
+              .update(users)
+              .set({
+                total_games: sql`${users.total_games} + 1`,
+                total_wins: sql`${users.total_wins} + ${winnerId === updatedGame.player1_id ? 1 : 0}`,
+                updated_at: new Date(),
+              })
+              .where(eq(users.id, updatedGame.player1_id));
+
+            // Update loser's stats
+            if (updatedGame.player2_id && updatedGame.player2_id !== updatedGame.player1_id) {
+              await tx
+                .update(users)
+                .set({
+                  total_games: sql`${users.total_games} + 1`,
+                  total_wins: sql`${users.total_wins} + ${winnerId === updatedGame.player2_id ? 1 : 0}`,
+                  updated_at: new Date(),
+                })
+                .where(eq(users.id, updatedGame.player2_id));
+            }
+          }
+
+          return updatedGame;
+        }),
+      8000, // 8 second timeout for transaction
+      { maxAttempts: 3 },
+      "End game transaction"
+    );
 
     // Clean up engine
     this.gameEngines.delete(gameId);
@@ -612,22 +653,28 @@ export class GameService {
   async getActiveCompetitiveGames(limit = 50): Promise<Game[]> {
     const { and } = await import('drizzle-orm');
 
-    const activeGames = await db
-      .select()
-      .from(games)
-      .where(
-        and(
-          // Filter for competitive mode at database level
-          eq(games.game_mode, "competitive"),
-          or(
-            eq(games.status, "waiting"),
-            eq(games.status, "matched"),
-            eq(games.status, "playing")
+    const activeGames = await withTimeoutAndRetry(
+      async () =>
+        db
+          .select()
+          .from(games)
+          .where(
+            and(
+              // Filter for competitive mode at database level
+              eq(games.game_mode, "competitive"),
+              or(
+                eq(games.status, "waiting"),
+                eq(games.status, "matched"),
+                eq(games.status, "playing")
+              )
+            )
           )
-        )
-      )
-      .orderBy(desc(games.created_at))
-      .limit(limit);
+          .orderBy(desc(games.created_at))
+          .limit(limit),
+      5000,
+      { maxAttempts: 3 },
+      "Get active competitive games"
+    );
 
     // No need to filter in JavaScript anymore - done at DB level
     return activeGames.map((game) => this.toGame(game));
@@ -637,7 +684,12 @@ export class GameService {
    * Get game by ID
    */
   async getGame(gameId: string): Promise<Game | null> {
-    const [game] = await db.select().from(games).where(eq(games.id, gameId));
+    const [game] = await withTimeoutAndRetry(
+      async () => db.select().from(games).where(eq(games.id, gameId)),
+      5000,
+      { maxAttempts: 3 },
+      "Get game by ID"
+    );
     return game ? this.toGame(game) : null;
   }
 
@@ -902,14 +954,20 @@ export class GameService {
    * Cancel a game
    */
   async cancelGame(gameId: string): Promise<Game> {
-    const [game] = await db
-      .update(games)
-      .set({
-        status: "cancelled",
-        ended_at: new Date(),
-      })
-      .where(eq(games.id, gameId))
-      .returning();
+    const [game] = await withTimeoutAndRetry(
+      async () =>
+        db
+          .update(games)
+          .set({
+            status: "cancelled",
+            ended_at: new Date(),
+          })
+          .where(eq(games.id, gameId))
+          .returning(),
+      5000,
+      { maxAttempts: 3 },
+      "Cancel game"
+    );
 
     // Clean up engine
     this.gameEngines.delete(gameId);
@@ -928,8 +986,13 @@ export class GameService {
     aiColor: PlayerColor
   ): Promise<MoveResult> {
     try {
-      // Get game
-      const [game] = await db.select().from(games).where(eq(games.id, gameId));
+      // Get game with retry
+      const [game] = await withTimeoutAndRetry(
+        async () => db.select().from(games).where(eq(games.id, gameId)),
+        5000,
+        { maxAttempts: 3 },
+        "Get game for AI move"
+      );
 
       if (!game) {
         return {
@@ -987,27 +1050,39 @@ export class GameService {
 
       const moveSequence = (maxSequenceResult[0]?.maxSeq ?? 0) + 1;
 
-      // Save move
-      const [savedMove] = await db
-        .insert(moves)
-        .values({
-          game_id: gameId,
-          move_sequence: moveSequence,
-          player_color: aiColor,
-          move_data: move as any,
-          board_state_after: newBoardState as any,
-        })
-        .returning();
+      // Save move with retry
+      const [savedMove] = await withTimeoutAndRetry(
+        async () =>
+          db
+            .insert(moves)
+            .values({
+              game_id: gameId,
+              move_sequence: moveSequence,
+              player_color: aiColor,
+              move_data: move as any,
+              board_state_after: newBoardState as any,
+            })
+            .returning(),
+        5000,
+        { maxAttempts: 3 },
+        "Save AI move"
+      );
 
-      // Update game state
+      // Update game state with retry
       const nextTurn = aiColor === "red" ? "black" : "red";
-      await db
-        .update(games)
-        .set({
-          board_state: newBoardState as any,
-          current_turn: nextTurn as any,
-        })
-        .where(eq(games.id, gameId));
+      await withTimeoutAndRetry(
+        async () =>
+          db
+            .update(games)
+            .set({
+              board_state: newBoardState as any,
+              current_turn: nextTurn as any,
+            })
+            .where(eq(games.id, gameId)),
+        5000,
+        { maxAttempts: 3 },
+        "Update game state after AI move"
+      );
 
       // Check for game end
       const gameResult = engine.checkGameEnd(newBoardState, nextTurn as PlayerColor);
