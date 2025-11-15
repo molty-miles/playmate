@@ -242,38 +242,38 @@ export default function Home() {
                 alt="Onchain Checkers Logo"
                 width={40}
                 height={40}
-                className="w-8 h-8 md:w-10 md:h-10"
+                className="w-8 h-8 md:w-10 md:h-10 flex-shrink-0"
               />
-              <div className="space-y-0.5">
-                <h1 className="text-lg font-semibold text-[color:var(--text-primary)] transition-colors hover:text-[color:var(--text-accent)] md:text-xl">
+              <div className="flex flex-col justify-center leading-tight">
+                <h1 className="text-base font-bold text-[color:var(--text-primary)] transition-colors hover:text-[color:var(--text-accent)] md:text-xl leading-none">
                   Onchain Checkers
                 </h1>
-                <p className="text-xs md:text-sm text-[color:var(--text-muted)]">
+                <p className="text-[10px] md:text-sm text-[color:var(--text-muted)] leading-none mt-1">
                   Stake. Play. Win.
                 </p>
               </div>
             </Link>
 
-            <div className="flex items-center gap-2 md:hidden">
+            <div className="flex items-center gap-1.5 md:hidden">
               <Button
                 variant="ghost"
                 size="icon"
                 onClick={toggleTheme}
                 title={`Switch to ${nextThemeLabel} theme`}
+                className="h-8 w-8"
               >
                 {theme === "light" ? <MoonStar className="h-4 w-4" /> : <SunMedium className="h-4 w-4" />}
               </Button>
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="glass" size="default" className="gap-2 px-3 py-2">
-                    <Avatar className="h-6 w-6">
+                  <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full p-0">
+                    <Avatar className="h-8 w-8">
                       <AvatarImage src={farcasterProfilePicture || undefined} alt={truncatedAddress} />
-                      <AvatarFallback className="text-xs font-semibold">
+                      <AvatarFallback className="text-[10px] font-bold">
                         {avatarFallback}
                       </AvatarFallback>
                     </Avatar>
-                    <span className="font-mono text-xs text-[color:var(--text-primary)]">{truncatedAddress}</span>
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-64">
@@ -309,7 +309,7 @@ export default function Home() {
             </div>
           </div>
 
-          <div className="hidden md:flex md:flex-1 md:items-center md:justify-end md:gap-3">
+          <div className="hidden md:flex md:flex-1 md:items-center md:justify-end md:gap-2">
             <Tabs
               value={currentView === "game" ? "active" : currentView}
               onValueChange={(value) => setCurrentView(value as View)}
@@ -330,21 +330,20 @@ export default function Home() {
               size="icon"
               onClick={toggleTheme}
               title={`Switch to ${nextThemeLabel} theme`}
+              className="h-9 w-9"
             >
               {theme === "light" ? <MoonStar className="h-4 w-4" /> : <SunMedium className="h-4 w-4" />}
             </Button>
 
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="glass" className="gap-2 px-3 py-2">
-                  <Avatar className="h-8 w-8">
+                <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full p-0">
+                  <Avatar className="h-9 w-9">
                     <AvatarImage src={farcasterProfilePicture || undefined} alt={truncatedAddress} />
-                    <AvatarFallback className="text-xs font-semibold">
+                    <AvatarFallback className="text-xs font-bold">
                       {avatarFallback}
                     </AvatarFallback>
                   </Avatar>
-                  <span className="hidden sm:inline font-mono text-[color:var(--text-primary)]">{truncatedAddress}</span>
-                  <span className="sm:hidden font-mono text-[color:var(--text-primary)]">{address?.slice(-4)}</span>
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-64">
@@ -402,7 +401,7 @@ export default function Home() {
         className={cn(
           "md:hidden fixed bottom-0 left-0 right-0 z-40 border-t transition-all duration-300 backdrop-blur-xl",
           "bg-[color:var(--nav-bg)] border-[color:var(--nav-border)]",
-          "shadow-[0_-8px_32px_rgba(0,0,0,0.08)]",
+          "shadow-[var(--nav-shadow)]",
           isGameScreen && "border-transparent shadow-none"
         )}
       >
