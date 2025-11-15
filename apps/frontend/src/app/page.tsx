@@ -265,7 +265,7 @@ export default function Home() {
 
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="glass" size="md" className="gap-2 px-3 py-2">
+                  <Button variant="glass" size="default" className="gap-2 px-3 py-2">
                     <Avatar className="h-6 w-6">
                       <AvatarImage src={farcasterProfilePicture || undefined} alt={truncatedAddress} />
                       <AvatarFallback className="text-xs font-semibold">
