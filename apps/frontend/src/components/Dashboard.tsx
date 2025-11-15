@@ -329,14 +329,14 @@ export function Dashboard() {
                 ))}
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-gradient-to-br from-muted/80 to-muted/60 border border-border/60">
                 <button
                   type="button"
                   className={cn(
-                    "rounded-2xl px-4 py-3 text-sm font-semibold transition-all duration-300",
+                    "rounded-xl px-4 py-3 text-sm font-bold transition-all duration-300",
                     activeMobileTab === "achievements"
-                      ? "bg-gradient-to-br from-card to-muted border border-border/50 text-[color:var(--text-primary)] shadow-[0_8px_16px_rgba(0,0,0,0.12)] dark:shadow-[0_8px_16px_rgba(0,0,0,0.4)] backdrop-blur-xl scale-[1.02]"
-                      : "bg-muted/30 text-[color:var(--text-muted)] hover:text-[color:var(--text-primary)] hover:bg-muted/50"
+                      ? "bg-gradient-to-br from-background to-background border-2 border-border text-[color:var(--text-primary)] shadow-[0_8px_20px_rgba(0,0,0,0.15)] dark:shadow-[0_8px_20px_rgba(0,0,0,0.6)] scale-105"
+                      : "text-[color:var(--text-muted)] hover:text-[color:var(--text-primary)] hover:bg-background/50"
                   )}
                   onClick={() => setActiveMobileTab("achievements")}
                 >
@@ -345,10 +345,10 @@ export function Dashboard() {
                 <button
                   type="button"
                   className={cn(
-                    "rounded-2xl px-4 py-3 text-sm font-semibold transition-all duration-300",
+                    "rounded-xl px-4 py-3 text-sm font-bold transition-all duration-300",
                     activeMobileTab === "recent"
-                      ? "bg-gradient-to-br from-card to-muted border border-border/50 text-[color:var(--text-primary)] shadow-[0_8px_16px_rgba(0,0,0,0.12)] dark:shadow-[0_8px_16px_rgba(0,0,0,0.4)] backdrop-blur-xl scale-[1.02]"
-                      : "bg-muted/30 text-[color:var(--text-muted)] hover:text-[color:var(--text-primary)] hover:bg-muted/50"
+                      ? "bg-gradient-to-br from-background to-background border-2 border-border text-[color:var(--text-primary)] shadow-[0_8px_20px_rgba(0,0,0,0.15)] dark:shadow-[0_8px_20px_rgba(0,0,0,0.6)] scale-105"
+                      : "text-[color:var(--text-muted)] hover:text-[color:var(--text-primary)] hover:bg-background/50"
                   )}
                   onClick={() => setActiveMobileTab("recent")}
                 >

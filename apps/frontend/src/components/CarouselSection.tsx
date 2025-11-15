@@ -39,17 +39,17 @@ export function CarouselSection({
   return (
     <div className={`w-full h-full flex flex-col ${className}`}>
       {/* Tab Navigation */}
-      <div className="mb-3 flex flex-shrink-0 gap-2 sm:mb-4">
+      <div className="mb-3 flex flex-shrink-0 gap-2 sm:mb-4 p-1.5 rounded-2xl bg-gradient-to-br from-muted/80 to-muted/60 border border-border/60">
         {sectionLabels.map((label, index) => (
           <Button
             key={index}
             type="button"
             variant="ghost"
             className={cn(
-              "flex-1 py-2.5 text-sm font-semibold transition-all duration-300 sm:text-base",
+              "flex-1 py-3 text-sm font-bold transition-all duration-300 sm:text-base rounded-xl",
               index === selectedIndex
-                ? "bg-gradient-to-br from-card to-muted border border-border/50 text-[color:var(--text-primary)] shadow-[0_8px_16px_rgba(0,0,0,0.12)] dark:shadow-[0_8px_16px_rgba(0,0,0,0.4)] backdrop-blur-xl scale-[1.02]"
-                : "text-[color:var(--text-muted)] hover:text-[color:var(--text-primary)] hover:bg-muted/30 hover:backdrop-blur-sm"
+                ? "bg-gradient-to-br from-background to-background border-2 border-border text-[color:var(--text-primary)] shadow-[0_8px_20px_rgba(0,0,0,0.15)] dark:shadow-[0_8px_20px_rgba(0,0,0,0.6)] scale-105"
+                : "text-[color:var(--text-muted)] hover:text-[color:var(--text-primary)] hover:bg-background/50"
             )}
             aria-label={`Go to ${label}`}
             aria-current={index === selectedIndex ? "true" : "false"}

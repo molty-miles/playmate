@@ -609,8 +609,8 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
     : "Opponent's move";
 
   return (
-    <div className="min-h-screen bg-[color:var(--bg-primary)] pb-24 md:pb-20">
-      <div className="mx-auto flex h-[calc(100vh-8rem)] w-full max-w-6xl flex-col items-center justify-center gap-4 px-4 md:h-[calc(100vh-10rem)] md:gap-6">
+    <div className="min-h-screen bg-[color:var(--bg-primary)] pb-20 md:pb-20">
+      <div className="mx-auto flex w-full max-w-6xl flex-col items-center gap-3 px-2 py-4 md:px-4 md:gap-6 md:justify-center md:min-h-[calc(100vh-10rem)]">
         {error && (
           <div className="w-full max-w-2xl rounded-2xl border border-[color:var(--destructive)]/40 bg-[color:var(--card)] px-4 py-3 text-sm font-medium text-[color:var(--destructive)]">
             <div className="flex items-center gap-2">
@@ -812,7 +812,7 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
           </Button>
         </div>
 
-        <div className="w-full max-w-[95vw] md:max-w-2xl rounded-2xl md:rounded-3xl border border-[color:var(--card-border)] bg-[color:var(--card)] p-2 md:p-6 shadow-[0_25px_60px_rgba(0,0,0,0.15)]">
+        <div className="w-full max-w-[min(92vw,512px)] md:max-w-2xl rounded-2xl md:rounded-3xl border border-[color:var(--card-border)] bg-[color:var(--card)] p-2 md:p-6 shadow-[0_25px_60px_rgba(0,0,0,0.15)]">
           <CheckersBoard
             boardState={boardState}
             ruleType={game.rule_type}
