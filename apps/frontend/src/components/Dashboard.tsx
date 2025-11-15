@@ -282,7 +282,7 @@ export function Dashboard() {
             className={cn(
               "rounded-3xl p-6 transition-colors",
               isDarkTheme
-                ? "bg-[#12091A] text-white shadow-[0_24px_60px_rgba(18,9,26,0.45)]"
+                ? "bg-[color:var(--card-bg)] text-white shadow-[0_24px_60px_rgba(0,0,0,0.45)]"
                 : "bg-[color:var(--surface-elevated)] text-[color:var(--text-primary)] shadow-soft"
             )}
           >
@@ -294,7 +294,7 @@ export function Dashboard() {
                     className={cn(
                       "flex h-[120px] min-w-[150px] flex-col justify-between rounded-2xl border p-4 transition-all",
                       isDarkTheme
-                        ? "bg-[#24133A] border-white/10 shadow-[0_12px_24px_rgba(18,9,26,0.45)]"
+                        ? "bg-[color:var(--surface-elevated)] border-white/10 shadow-[0_12px_24px_rgba(0,0,0,0.45)]"
                         : "bg-[color:var(--card-bg)] border-[color:var(--card-border)] shadow-soft"
                     )}
                   >
@@ -383,8 +383,8 @@ export function Dashboard() {
                             "flex items-center gap-4 rounded-2xl border px-4 py-4 transition-all",
                             isDarkTheme
                               ? isUnlocked
-                                ? "bg-[#24133A] border-white/15 shadow-[0_12px_24px_rgba(18,9,26,0.35)]"
-                                : "bg-[#1C102B] border-white/5"
+                                ? "bg-[color:var(--surface-elevated)] border-white/15 shadow-[0_12px_24px_rgba(0,0,0,0.35)]"
+                                : "bg-[color:var(--card-bg)] border-white/5"
                               : isUnlocked
                                 ? "bg-[color:var(--card-bg)] border-[color:var(--card-border)] shadow-soft"
                                 : "bg-[color:var(--surface-muted)] border-[color:var(--divider)]/40"
@@ -466,7 +466,7 @@ export function Dashboard() {
                             className={cn(
                               "flex items-center justify-between rounded-2xl border px-4 py-4 transition-all",
                               isDarkTheme
-                                ? "bg-[#24133A] border-white/10"
+                                ? "bg-[color:var(--surface-elevated)] border-white/10"
                                 : "bg-[color:var(--card-bg)] border-[color:var(--card-border)] shadow-soft"
                             )}
                           >
@@ -528,7 +528,7 @@ export function Dashboard() {
                       className={cn(
                         "rounded-2xl px-6 py-10 text-center transition-colors",
                         isDarkTheme
-                          ? "bg-[#24133A] text-white/70"
+                          ? "bg-[color:var(--surface-elevated)] text-white/70"
                           : "bg-[color:var(--surface-muted)] text-[color:var(--text-secondary)]"
                       )}
                     >
