@@ -220,9 +220,10 @@ export default function Home() {
     <div className="min-h-screen w-full overflow-x-hidden bg-[color:var(--bg-primary)]">
       <header
         className={cn(
-          "sticky top-0 z-30 border-b backdrop-blur-xl transition-colors",
+          "sticky top-0 z-30 border-b backdrop-blur-xl transition-all duration-300",
           "bg-[color:var(--nav-bg)] border-[color:var(--nav-border)]",
-          isGameScreen && "border-transparent"
+          "shadow-[var(--nav-shadow)]",
+          isGameScreen && "border-transparent shadow-none"
         )}
       >
         <div className="w-full max-w-7xl mx-auto flex flex-col gap-3 px-4 py-3 md:px-6 md:py-4 md:flex-row md:items-center md:justify-between">
@@ -399,9 +400,10 @@ export default function Home() {
 
       <nav
         className={cn(
-          "md:hidden fixed bottom-0 left-0 right-0 z-40 border-t transition-colors backdrop-blur-xl",
+          "md:hidden fixed bottom-0 left-0 right-0 z-40 border-t transition-all duration-300 backdrop-blur-xl",
           "bg-[color:var(--nav-bg)] border-[color:var(--nav-border)]",
-          isGameScreen && "border-transparent"
+          "shadow-[0_-8px_32px_rgba(0,0,0,0.08)]",
+          isGameScreen && "border-transparent shadow-none"
         )}
       >
         <div className="flex items-center justify-around px-3 py-3">

@@ -20,7 +20,7 @@ const buttonVariants = cva(
         outline:
           "border border-input bg-background hover:bg-accent hover:text-accent-foreground",
         glass:
-          "border border-border bg-card/80 backdrop-blur-sm hover:bg-card",
+          "border border-[color:var(--glass-border)] bg-[color:var(--glass-bg)] backdrop-blur-xl shadow-[var(--glass-shadow)] hover:bg-[color:var(--glass-bg)]/90 hover:shadow-[0_12px_40px_rgba(0,0,0,0.15)] transition-shadow",
         ghost:
           "hover:bg-accent hover:text-accent-foreground",
         success:
