@@ -72,10 +72,10 @@ const config: Config = {
         sm: "0.75rem",
       },
       fontFamily: {
-        sans: ["Inter", "sans-serif"],
-        display: ["Inter", "sans-serif"],
-        body: ["Inter", "sans-serif"],
-        mono: ["JetBrains Mono", "monospace"],
+        sans: ["DM Sans", "sans-serif"],
+        display: ["Bungee", "DM Sans", "sans-serif"],
+        body: ["DM Sans", "sans-serif"],
+        mono: ["JetBrains Mono", "Courier New", "monospace"],
       },
       transitionTimingFunction: {
         standard: "cubic-bezier(0.4, 0, 0.2, 1)",
@@ -84,8 +84,12 @@ const config: Config = {
         "pulse-slow": "pulse 3s cubic-bezier(0.4, 0, 0.6, 1) infinite",
         "bounce-slow": "bounce 2s ease-in-out infinite",
         "spin-slow": "spin 2s linear infinite",
-        "gradient-shift": "gradient-shift 15s ease infinite",
+        "gradient-shift": "gradient-shift 20s ease infinite",
         float: "float 3s ease-in-out infinite",
+        "neon-pulse": "neon-pulse 2s ease-in-out infinite",
+        "glow-pulse": "glow-pulse 2s ease-in-out infinite",
+        "border-glow": "border-glow 3s ease-in-out infinite",
+        "text-glow": "text-glow 2.5s ease-in-out infinite",
       },
       keyframes: {
         "gradient-shift": {
@@ -95,6 +99,30 @@ const config: Config = {
         float: {
           "0%, 100%": { transform: "translateY(0px)" },
           "50%": { transform: "translateY(-10px)" },
+        },
+        "neon-pulse": {
+          "0%, 100%": {
+            boxShadow: "0 0 20px rgba(0, 240, 255, 0.4), 0 0 40px rgba(0, 240, 255, 0.2)",
+          },
+          "50%": {
+            boxShadow: "0 0 40px rgba(0, 240, 255, 0.8), 0 0 80px rgba(0, 240, 255, 0.4)",
+          },
+        },
+        "glow-pulse": {
+          "0%, 100%": { opacity: "0.6" },
+          "50%": { opacity: "1" },
+        },
+        "border-glow": {
+          "0%, 100%": { opacity: "0.5" },
+          "50%": { opacity: "1" },
+        },
+        "text-glow": {
+          "0%, 100%": {
+            textShadow: "0 0 10px rgba(0, 240, 255, 0.6), 0 0 20px rgba(0, 240, 255, 0.4)",
+          },
+          "50%": {
+            textShadow: "0 0 20px rgba(0, 240, 255, 1), 0 0 40px rgba(0, 240, 255, 0.6)",
+          },
         },
       },
     },
