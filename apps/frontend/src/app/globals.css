@@ -72,22 +72,32 @@
   --error: #EF4444;
   --info: #2563EB;
   --outline-strong: #D1D5DB;
-  /* Classic & Clean Checkers Board Colors */
-  --board-bg: #121212;
-  --board-frame: #6B6B6B;
-  --board-light: #AAAAAA;
-  --board-dark: #333333;
-  --board-selected: linear-gradient(135deg, #34D399 0%, #10B981 100%);
-  --board-valid: rgba(16, 185, 129, 0.6);
+  /* Wood-Look Checkers Board Colors - Light Mode */
+  --board-bg: #FAFAFA;
+  --board-frame: #B89470;
+  --board-light: #D3B69B;
+  --board-dark: #6F4F28;
+  --board-selected: #3CB371;
+  --board-valid: rgba(60, 179, 113, 0.6);
   --piece-red: #D93025;
-  --piece-white: #FFFFFF;
-  --piece-outline: rgba(255, 255, 255, 0.18);
+  --piece-black: #000000;
+  --piece-outline: rgba(0, 0, 0, 0.15);
   --piece-king: linear-gradient(135deg, #4F46E5 0%, #10B981 100%);
   --glow-accent: 0 0 0 1px rgba(79, 70, 229, 0.2);
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
+  /* Wood-Look Checkers Board Colors - Dark Mode */
+  --board-bg: #1A1A1A;
+  --board-frame: #6F4F28;
+  --board-light: #8D6C4A;
+  --board-dark: #482C1B;
+  --board-selected: #3CB371;
+  --board-valid: rgba(60, 179, 113, 0.6);
+  --piece-red: #FF4D4D;
+  --piece-black: #FFFFFF;
+  --piece-outline: rgba(255, 255, 255, 0.18);
 }
 
 * {
@@ -257,7 +267,7 @@ a:hover {
 
   .checkers-square.selected {
     background: var(--board-selected);
-    box-shadow: inset 0 0 0 3px var(--primary);
+    box-shadow: inset 0 0 0 3px rgba(60, 179, 113, 0.8);
     animation: selected-pulse 1.8s ease-in-out infinite;
   }
 
@@ -292,7 +302,7 @@ a:hover {
   }
 
   .checkers-piece.black {
-    background: var(--piece-white);
+    background: var(--piece-black);
     box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
   }
 
@@ -323,10 +333,10 @@ a:hover {
   @keyframes selected-pulse {
     0%,
     100% {
-      box-shadow: inset 0 0 0 3px var(--primary);
+      box-shadow: inset 0 0 0 3px rgba(60, 179, 113, 0.8);
     }
     50% {
-      box-shadow: inset 0 0 0 5px var(--primary);
+      box-shadow: inset 0 0 0 5px rgba(60, 179, 113, 1);
     }
   }
 
