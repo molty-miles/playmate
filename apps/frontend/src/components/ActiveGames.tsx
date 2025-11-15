@@ -32,7 +32,10 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
     setGames(liveGames);
 
     const active = liveGames.filter((g) => g.status === GameStatus.PLAYING).length;
-    const waiting = liveGames.filter((g) => g.status === GameStatus.WAITING).length;
+    // Only count automatch games as "waiting" (exclude invite-only games)
+    const waiting = liveGames.filter(
+      (g) => g.status === GameStatus.WAITING && g.matchmaking_type === "auto" && !g.player2_id
+    ).length;
     const totalStaked = liveGames.reduce(
       (sum, gameItem) => sum + Number(gameItem.stake),
       0
@@ -162,9 +165,10 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
       (g.player1_id === address || g.player2_id === address)
   );
 
-  // Waiting games are games where a player can join
-  const waitingGames = games.filter(
-    (g) => g.status === GameStatus.WAITING && !g.player2_id
+  // Joinable games are games in the automatch queue waiting for an opponent
+  // Only show games with matchmaking_type "auto" to avoid showing invite-only games
+  const joinableGames = games.filter(
+    (g) => g.status === GameStatus.WAITING && !g.player2_id && g.matchmaking_type === "auto"
   );
 
   const renderMyActiveGameCard = (game: Game) => {
@@ -244,17 +248,17 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
     );
   };
 
-  const renderWaitingGameCard = (game: Game) => {
+  const renderJoinableGameCard = (game: Game) => {
     const player1Short = game.player1_id
       ? `${game.player1_id.slice(0, 6)}...${game.player1_id.slice(-4)}`
       : "Unknown";
 
     return (
-      <Card key={game.id} className="p-4 sm:p-5 transition-all">
+      <Card key={game.id} className="p-4 sm:p-5 transition-all hover:border-[color:var(--text-accent)]/30 hover:shadow-lg">
         <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
           <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-center md:gap-6">
-            <div className="flex-shrink-0 rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wide bg-[color:var(--warning)]/18 text-[color:var(--warning)] border border-[color:var(--warning)]/30">
-              Waiting
+            <div className="flex-shrink-0 rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-wide bg-[color:var(--text-accent)]/18 text-[color:var(--text-accent)] border border-[color:var(--text-accent)]/30">
+              Open to Join
             </div>
 
             <div className="flex flex-wrap items-center gap-3">
@@ -336,20 +340,20 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
         <Card className={cn("p-4 sm:p-5 flex-shrink-0 min-w-[220px] lg:min-w-0")}>
           <div className="flex items-center justify-between">
             <div className="space-y-1">
-              <p className="text-xs font-medium uppercase tracking-wide text-[color:var(--text-muted)] sm:text-sm">Waiting</p>
+              <p className="text-xs font-medium uppercase tracking-wide text-[color:var(--text-muted)] sm:text-sm">Joinable</p>
               <p className="text-2xl font-semibold text-[color:var(--text-primary)] sm:text-3xl">
                 {stats.waiting}
               </p>
             </div>
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[color:var(--warning)]/18 text-[color:var(--warning)] shadow-soft sm:h-12 sm:w-12">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[color:var(--text-accent)]/18 text-[color:var(--text-accent)] shadow-soft sm:h-12 sm:w-12">
               <svg className="h-5 w-5 sm:h-6 sm:w-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
               </svg>
             </div>
           </div>
           <div className="mt-3 flex items-center gap-2 text-xs text-[color:var(--text-muted)]">
-            <span className="h-2 w-2 rounded-full bg-[color:var(--warning)]" />
-            Looking for opponent
+            <span className="h-2 w-2 rounded-full bg-[color:var(--text-accent)]" />
+            Available to join
           </div>
         </Card>
 
@@ -385,9 +389,9 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
           </TabsTrigger>
           <TabsTrigger value="waiting" className="gap-2">
             <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
             </svg>
-            Waiting for Opponent
+            Joinable Games
           </TabsTrigger>
         </TabsList>
 
@@ -422,9 +426,9 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
         <TabsContent value="waiting" className="mt-6 space-y-3">
           <div className="flex items-center justify-between px-2">
             <p className="text-sm text-[color:var(--text-muted)]">
-              {waitingGames.length > 0
-                ? `${waitingGames.length} game${waitingGames.length > 1 ? 's' : ''} waiting for opponent`
-                : "No games waiting for opponent"}
+              {joinableGames.length > 0
+                ? `${joinableGames.length} game${joinableGames.length > 1 ? 's' : ''} available to join`
+                : "No joinable games right now"}
             </p>
             <div className="flex items-center gap-2 text-xs text-[color:var(--text-muted)]">
               <span
@@ -437,19 +441,24 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
             </div>
           </div>
 
-          {waitingGames.length > 0 ? (
+          {joinableGames.length > 0 ? (
             <div className="space-y-3">
-              {waitingGames.map((game) => renderWaitingGameCard(game))}
+              <div className="bg-[color:var(--surface-muted)]/50 border border-[color:var(--card-border)] rounded-lg p-3">
+                <p className="text-xs text-[color:var(--text-secondary)]">
+                  💡 <strong>Game Discovery:</strong> Join any game below to accept their stake amount and rule type. Perfect for quick matches!
+                </p>
+              </div>
+              {joinableGames.map((game) => renderJoinableGameCard(game))}
             </div>
           ) : (
             <Card className="p-8 text-center sm:p-10">
               <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[color:var(--btn-secondary-bg)] text-[color:var(--text-accent)]">
                 <svg className="h-8 w-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
                 </svg>
               </div>
-              <p className="mb-1 text-lg font-semibold text-[color:var(--text-primary)]">No waiting games</p>
-              <p className="text-sm text-[color:var(--text-muted)]">Create a new game or check back soon!</p>
+              <p className="mb-1 text-lg font-semibold text-[color:var(--text-primary)]">No joinable games</p>
+              <p className="text-sm text-[color:var(--text-muted)]">Create a new game to add it to the pool, or check back soon!</p>
             </Card>
           )}
         </TabsContent>
