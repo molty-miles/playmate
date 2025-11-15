@@ -7,6 +7,14 @@ if (!process.env.DATABASE_URL) {
   throw new Error("DATABASE_URL environment variable is required");
 }
 
+// Connection state tracking
+let connectionHealthy = true;
+let lastConnectionCheck = Date.now();
+let reconnectionAttempts = 0;
+const MAX_RECONNECTION_ATTEMPTS = 5;
+const RECONNECTION_DELAY_MS = 2000;
+const HEALTH_CHECK_INTERVAL_MS = 30000; // Check every 30 seconds
+
 // Configure postgres client with connection pooling
 // Optimized for real-time gameplay with concurrent connections
 const queryClient = postgres(process.env.DATABASE_URL, {
@@ -27,9 +35,15 @@ const queryClient = postgres(process.env.DATABASE_URL, {
   },
 
   // Graceful error handling
-  onclose: () => {
+  onclose: (connection_id) => {
+    logger.warn('PostgreSQL connection closed', { connection_id });
+    connectionHealthy = false;
+  },
+
+  // Connection error handling
+  onparameter: (key, value) => {
     if (process.env.NODE_ENV === 'development') {
-      logger.info('PostgreSQL connection closed');
+      logger.debug('PostgreSQL parameter:', { key, value });
     }
   },
 
@@ -43,5 +57,96 @@ export const db = drizzle(queryClient, { schema });
 
 // Export postgres client for graceful shutdown
 export { queryClient };
+
+/**
+ * Check database connection health
+ * Returns true if connection is healthy, false otherwise
+ */
+export async function checkDatabaseHealth(): Promise<boolean> {
+  try {
+    // Simple query to verify connection is alive
+    await queryClient`SELECT 1 as health_check`;
+    connectionHealthy = true;
+    lastConnectionCheck = Date.now();
+    reconnectionAttempts = 0;
+    return true;
+  } catch (error: any) {
+    connectionHealthy = false;
+    logger.error('Database health check failed', {
+      error: error?.message,
+      code: error?.code,
+      attempts: reconnectionAttempts
+    });
+    return false;
+  }
+}
+
+/**
+ * Attempt to reconnect to the database with exponential backoff
+ */
+async function attemptReconnection(): Promise<boolean> {
+  if (reconnectionAttempts >= MAX_RECONNECTION_ATTEMPTS) {
+    logger.error('Max reconnection attempts reached. Manual intervention required.');
+    return false;
+  }
+
+  reconnectionAttempts++;
+  const delay = RECONNECTION_DELAY_MS * Math.pow(2, reconnectionAttempts - 1);
+
+  logger.info(`Attempting database reconnection (${reconnectionAttempts}/${MAX_RECONNECTION_ATTEMPTS})`, {
+    delayMs: delay
+  });
+
+  await new Promise(resolve => setTimeout(resolve, delay));
+
+  const isHealthy = await checkDatabaseHealth();
+
+  if (isHealthy) {
+    logger.info('Database reconnection successful');
+    return true;
+  }
+
+  return attemptReconnection();
+}
+
+/**
+ * Start periodic health checks
+ * This runs in the background and attempts reconnection if connection is lost
+ */
+export function startConnectionMonitoring(): void {
+  // Initial health check
+  checkDatabaseHealth().then(healthy => {
+    if (healthy) {
+      logger.info('Initial database connection verified');
+    } else {
+      logger.warn('Initial database connection check failed, attempting reconnection');
+      attemptReconnection();
+    }
+  });
+
+  // Periodic health checks
+  setInterval(async () => {
+    const timeSinceLastCheck = Date.now() - lastConnectionCheck;
+
+    // Only check if we haven't checked recently
+    if (timeSinceLastCheck < HEALTH_CHECK_INTERVAL_MS) {
+      return;
+    }
+
+    const isHealthy = await checkDatabaseHealth();
+
+    if (!isHealthy && connectionHealthy === false) {
+      logger.warn('Database connection lost, attempting reconnection');
+      await attemptReconnection();
+    }
+  }, HEALTH_CHECK_INTERVAL_MS);
+}
+
+/**
+ * Get current connection health status
+ */
+export function isDatabaseHealthy(): boolean {
+  return connectionHealthy;
+}
 
 export * from "./schema";

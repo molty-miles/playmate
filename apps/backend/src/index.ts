@@ -15,7 +15,7 @@ import { setupSocketHandlers } from "./sockets";
 import { apiRouter } from "./routes";
 import { errorHandler } from "./middleware/errorHandler";
 import { logger } from "./utils/logger";
-import { db } from "./db";
+import { db, startConnectionMonitoring } from "./db";
 import { sql } from "drizzle-orm";
 
 // Log environment info after logger is available
@@ -139,6 +139,10 @@ async function startServer() {
   if (!dbConnected) {
     logger.warn("⚠️ Starting server without database connection");
   }
+
+  // Start connection monitoring for automatic reconnection
+  startConnectionMonitoring();
+  logger.info("🔄 Database connection monitoring started");
 
   httpServer.listen(PORT, () => {
     logger.info(`🚀 Server running on port ${PORT}`);
