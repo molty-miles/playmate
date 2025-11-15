@@ -333,14 +333,10 @@ export function Dashboard() {
                 <button
                   type="button"
                   className={cn(
-                    "rounded-2xl px-4 py-3 text-sm font-semibold transition",
+                    "rounded-2xl px-4 py-3 text-sm font-semibold transition-all duration-300",
                     activeMobileTab === "achievements"
-                      ? isDarkTheme
-                        ? "bg-purple-600 text-white shadow-[0_16px_32px_rgba(79,70,229,0.45)]"
-                        : "bg-[var(--btn-primary-bg)] text-[color:var(--surface-contrast)] shadow-soft"
-                      : isDarkTheme
-                        ? "bg-[#1C102B] text-white/70"
-                        : "bg-[color:var(--surface-muted)] text-[color:var(--text-secondary)]"
+                      ? "bg-gradient-to-br from-card to-muted border border-border/50 text-[color:var(--text-primary)] shadow-[0_8px_16px_rgba(0,0,0,0.12)] dark:shadow-[0_8px_16px_rgba(0,0,0,0.4)] backdrop-blur-xl scale-[1.02]"
+                      : "bg-muted/30 text-[color:var(--text-muted)] hover:text-[color:var(--text-primary)] hover:bg-muted/50"
                   )}
                   onClick={() => setActiveMobileTab("achievements")}
                 >
@@ -349,14 +345,10 @@ export function Dashboard() {
                 <button
                   type="button"
                   className={cn(
-                    "rounded-2xl px-4 py-3 text-sm font-semibold transition",
+                    "rounded-2xl px-4 py-3 text-sm font-semibold transition-all duration-300",
                     activeMobileTab === "recent"
-                      ? isDarkTheme
-                        ? "bg-purple-600 text-white shadow-[0_16px_32px_rgba(79,70,229,0.45)]"
-                        : "bg-[var(--btn-primary-bg)] text-[color:var(--surface-contrast)] shadow-soft"
-                      : isDarkTheme
-                        ? "bg-[#1C102B] text-white/70"
-                        : "bg-[color:var(--surface-muted)] text-[color:var(--text-secondary)]"
+                      ? "bg-gradient-to-br from-card to-muted border border-border/50 text-[color:var(--text-primary)] shadow-[0_8px_16px_rgba(0,0,0,0.12)] dark:shadow-[0_8px_16px_rgba(0,0,0,0.4)] backdrop-blur-xl scale-[1.02]"
+                      : "bg-muted/30 text-[color:var(--text-muted)] hover:text-[color:var(--text-primary)] hover:bg-muted/50"
                   )}
                   onClick={() => setActiveMobileTab("recent")}
                 >

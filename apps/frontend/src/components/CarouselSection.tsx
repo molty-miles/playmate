@@ -46,10 +46,10 @@ export function CarouselSection({
             type="button"
             variant="ghost"
             className={cn(
-              "flex-1 py-2.5 text-sm font-semibold transition-all sm:text-base",
+              "flex-1 py-2.5 text-sm font-semibold transition-all duration-300 sm:text-base",
               index === selectedIndex
-                ? "bg-[var(--tab-active-bg)] text-[color:var(--text-primary)] shadow-soft"
-                : "text-[color:var(--text-muted)] hover:text-[color:var(--text-primary)]"
+                ? "bg-gradient-to-br from-card to-muted border border-border/50 text-[color:var(--text-primary)] shadow-[0_8px_16px_rgba(0,0,0,0.12)] dark:shadow-[0_8px_16px_rgba(0,0,0,0.4)] backdrop-blur-xl scale-[1.02]"
+                : "text-[color:var(--text-muted)] hover:text-[color:var(--text-primary)] hover:bg-muted/30 hover:backdrop-blur-sm"
             )}
             aria-label={`Go to ${label}`}
             aria-current={index === selectedIndex ? "true" : "false"}

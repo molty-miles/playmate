@@ -812,7 +812,7 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
           </Button>
         </div>
 
-        <div className="w-full max-w-2xl rounded-3xl border border-[color:var(--card-border)] bg-[color:var(--card)] p-3 shadow-[0_25px_60px_rgba(0,0,0,0.15)] md:p-6">
+        <div className="w-full max-w-[95vw] md:max-w-2xl rounded-2xl md:rounded-3xl border border-[color:var(--card-border)] bg-[color:var(--card)] p-2 md:p-6 shadow-[0_25px_60px_rgba(0,0,0,0.15)]">
           <CheckersBoard
             boardState={boardState}
             ruleType={game.rule_type}
