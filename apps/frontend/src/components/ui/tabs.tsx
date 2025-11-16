@@ -32,7 +32,7 @@ const TabsTrigger = React.forwardRef<
       "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-semibold text-[color:var(--text-muted)] transition-all duration-300 ease-out",
       "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
       "disabled:pointer-events-none disabled:opacity-50",
-      "data-[state=active]:bg-gradient-to-br data-[state=active]:from-background data-[state=active]:to-background data-[state=active]:text-[color:var(--text-primary)] data-[state=active]:shadow-[0_4px_12px_rgba(0,0,0,0.08),inset_0_1px_2px_rgba(255,255,255,0.15)] dark:data-[state=active]:shadow-[0_4px_12px_rgba(0,0,0,0.4),inset_0_1px_2px_rgba(255,255,255,0.1)] data-[state=active]:scale-105 data-[state=active]:border data-[state=active]:border-border/30",
+      "data-[state=active]:bg-gradient-to-br data-[state=active]:from-background data-[state=active]:to-background data-[state=active]:text-[color:var(--text-primary)] data-[state=active]:shadow-[0_4px_12px_rgba(0,0,0,0.08),inset_0_1px_2px_rgba(255,255,255,0.15)] dark:data-[state=active]:shadow-[0_4px_12px_rgba(0,0,0,0.4),inset_0_1px_2px_rgba(255,255,255,0.1)] data-[state=active]:scale-105 data-[state=active]:border data-[state=active]:border-border/10",
       "hover:text-[color:var(--text-primary)] hover:bg-background/30",
       className
     )}
