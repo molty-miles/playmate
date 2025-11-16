@@ -354,6 +354,13 @@ export function setupSocketHandlers(io: Server) {
 
         logger.info(`🎮 Player ${sessionUserId} rejoined game ${existingGame.id} | Status: ${existingGame.status} | Turn: ${existingGame.current_turn} | Mode: ${existingGame.game_mode}`);
 
+        // Notify other players in competitive mode that opponent reconnected
+        if (existingGame.game_mode === "competitive") {
+          // Broadcast to all OTHER players in the room (not the reconnecting player)
+          socket.to(`game:${existingGame.id}`).emit("player_reconnected", sessionUserId);
+          logger.info(`📡 Notified opponents in game ${existingGame.id} that player ${sessionUserId} reconnected`);
+        }
+
         if (existingGame.status === "playing") {
           socket.emit("game_started", existingGame as Game);
 
@@ -574,11 +581,33 @@ export function setupSocketHandlers(io: Server) {
     });
 
     // Disconnect
-    socket.on("disconnect", (reason) => {
+    socket.on("disconnect", async (reason) => {
       matchmakingService.removeEntriesForSocket(socket.id);
       scheduleActiveGamesBroadcast();
+
       logger.warn(`❌ Client disconnected: ${socket.id} | Reason: ${reason} | User: ${userId}`);
-      // TODO: Handle player disconnection and auto-forfeit
+
+      // Notify other players in competitive games that this player disconnected
+      // Socket.rooms contains all rooms this socket is in (including game rooms)
+      const gameRooms = Array.from(socket.rooms).filter(room => room.startsWith("game:"));
+
+      for (const room of gameRooms) {
+        const gameId = room.replace("game:", "");
+
+        try {
+          const game = await gameService.getGame(gameId);
+
+          // Only notify for competitive games that are still active
+          if (game && game.game_mode === "competitive" &&
+              (game.status === "playing" || game.status === "matched")) {
+            // Broadcast to all OTHER players in the room
+            socket.to(room).emit("player_disconnected", userId);
+            logger.info(`📡 Notified opponents in game ${gameId} that player ${userId} disconnected`);
+          }
+        } catch (error) {
+          logger.error(`Error notifying player disconnect for game ${gameId}:`, error);
+        }
+      }
     });
   });
 
