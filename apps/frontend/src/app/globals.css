@@ -408,6 +408,18 @@ a:hover {
     border: 2px solid var(--board-selected);
   }
 
+  /* Highlight the square where the last move came from */
+  .checkers-square.last-move-from {
+    box-shadow: inset 0 0 0 3px rgba(251, 191, 36, 0.6);
+    background: linear-gradient(to bottom right, rgba(251, 191, 36, 0.15), rgba(251, 191, 36, 0.1)) !important;
+  }
+
+  /* Highlight the square where the last move went to */
+  .checkers-square.last-move-to {
+    box-shadow: inset 0 0 0 3px rgba(34, 197, 94, 0.7);
+    background: linear-gradient(to bottom right, rgba(34, 197, 94, 0.2), rgba(34, 197, 94, 0.15)) !important;
+  }
+
   /* ===== Game Pieces - Clean Design ===== */
   .checkers-piece {
     position: relative;

@@ -18,6 +18,7 @@ interface CheckersBoardProps {
   currentTurn: PlayerColor | null;
   playerColor: PlayerColor;
   pendingMove: Move | null;
+  lastMove: Move | null;
   onMoveSelected: (move: Move | null) => void;
   disabled?: boolean;
 }
@@ -28,6 +29,7 @@ export const CheckersBoard = memo(function CheckersBoard({
   currentTurn,
   playerColor,
   pendingMove,
+  lastMove,
   onMoveSelected,
   disabled = false,
 }: CheckersBoardProps) {
@@ -181,6 +183,14 @@ export const CheckersBoard = memo(function CheckersBoard({
     return selectedSquare !== null && selectedSquare.row === position.row && selectedSquare.col === position.col;
   };
 
+  const isLastMoveFrom = (position: Position): boolean => {
+    return lastMove !== null && lastMove.from.row === position.row && lastMove.from.col === position.col;
+  };
+
+  const isLastMoveTo = (position: Position): boolean => {
+    return lastMove !== null && lastMove.to.row === position.row && lastMove.to.col === position.col;
+  };
+
   const boardSize = boardState.boardSize;
 
   return (
@@ -213,13 +223,17 @@ export const CheckersBoard = memo(function CheckersBoard({
           const isDark = (position.row + position.col) % 2 === 1;
           const selected = isSelectedSquare(position);
           const valid = isValidMoveSquare(position);
+          const lastFrom = isLastMoveFrom(position);
+          const lastTo = isLastMoveTo(position);
 
           return (
             <div
               key={`${position.row}-${position.col}`}
               className={`checkers-square ${isDark ? "dark" : "light"} ${
                 selected ? "selected" : ""
-              } ${valid ? "valid-move" : ""}`}
+              } ${valid ? "valid-move" : ""} ${
+                lastFrom ? "last-move-from" : ""
+              } ${lastTo ? "last-move-to" : ""}`}
               onClick={() => handleSquareClick(position)}
             >
               {piece && (

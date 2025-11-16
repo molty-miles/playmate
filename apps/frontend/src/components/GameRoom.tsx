@@ -50,6 +50,8 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
   const [moveSequence, setMoveSequence] = useState<number>(0);
   const [isFetching, setIsFetching] = useState<boolean>(false);
   const [drawOfferedBy, setDrawOfferedBy] = useState<string | null>(null);
+  const [opponentConnected, setOpponentConnected] = useState<boolean>(true);
+  const [lastMove, setLastMove] = useState<Move | null>(null);
 
   const gameRef = useRef<GameWithPlayers | null>(null);
   const fetchAttemptsRef = useRef<number>(0);
@@ -291,6 +293,9 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
       );
       setMoveSequence(prev => prev + 1);
 
+      // Track the last move so both players can see which piece was moved
+      setLastMove(moveData.move);
+
       setPendingMove(null);
       setError("");
     };
@@ -340,6 +345,18 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
       setError(err.message || "An error occurred");
     };
 
+    const handlePlayerDisconnected = (playerId: string) => {
+      console.log(`🔴 Opponent disconnected: ${playerId}`);
+      setOpponentConnected(false);
+      // Don't show error - disconnection is expected and player might reconnect
+    };
+
+    const handlePlayerReconnected = (playerId: string) => {
+      console.log(`🟢 Opponent reconnected: ${playerId}`);
+      setOpponentConnected(true);
+      setError(""); // Clear any connection errors
+    };
+
     // Define event-handler mapping
     const eventHandlers: Record<string, (...args: any[]) => void> = {
       "game_joined": handleGameJoined,
@@ -353,6 +370,8 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
       "draw_offered": handleDrawOffered,
       "draw_accepted": handleDrawAccepted,
       "draw_declined": handleDrawDeclined,
+      "player_disconnected": handlePlayerDisconnected,
+      "player_reconnected": handlePlayerReconnected,
       "error": handleSocketError,
     };
 
@@ -629,6 +648,15 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
           </div>
         )}
 
+        {!isFreePlay && !opponentConnected && gameStatus === GameStatus.PLAYING && (
+          <div className="w-full max-w-2xl rounded-2xl border border-[color:var(--muted)]/40 bg-[color:var(--card)] px-4 py-3 text-sm font-medium text-[color:var(--text-muted)]">
+            <div className="flex items-center gap-2">
+              <WifiOff className="h-4 w-4" />
+              <span>Opponent disconnected — waiting for reconnection…</span>
+            </div>
+          </div>
+        )}
+
         {/* Desktop: Buttons side by side */}
         <div className="hidden md:flex w-full max-w-2xl items-center justify-between gap-3">
           <button
@@ -825,6 +853,7 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
               Boolean(pendingMove)
             }
             pendingMove={pendingMove}
+            lastMove={lastMove}
             onMoveSelected={(move) => {
               if (!move) {
                 setPendingMove(null);
