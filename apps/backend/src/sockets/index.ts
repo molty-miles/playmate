@@ -160,10 +160,13 @@ export function setupSocketHandlers(io: Server) {
         io.emit("active_games_snapshot", { games: activeGames });
       }
     } catch (error: any) {
-      logger.error("Failed to emit active games snapshot", {
+      // Non-fatal error - active games broadcast is not critical for gameplay
+      // During reconnection storms or database issues, this may fail but shouldn't crash the server
+      logger.warn("Failed to emit active games snapshot (non-fatal)", {
         error: error?.message,
-        stack: error?.stack,
+        target: target ? "single client" : "all clients",
       });
+      // Don't rethrow - let the server continue operating
     }
   };
 

@@ -790,7 +790,7 @@ export class GameService {
           )
           .orderBy(desc(games.created_at))
           .limit(limit),
-      5000,
+      10000, // Increased from 5s to 10s - can be called during reconnection storms
       { maxAttempts: 3 },
       "Get active competitive games"
     );
