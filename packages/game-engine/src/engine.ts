@@ -82,7 +82,6 @@ export class GameEngine {
       activeCapturePosition
     );
     if (!validation.isValid) {
-      console.log(`[Engine] Move validation failed: ${validation.reason}`);
       return {
         isValid: false,
         reason: validation.reason || "Invalid move"
@@ -95,7 +94,6 @@ export class GameEngine {
     // Get the piece
     const piece = getPieceAt(newBoard, move.from);
     if (!piece) {
-      console.log('[Engine] No piece found at from position');
       return {
         isValid: false,
         reason: "No piece at source position"
@@ -130,7 +128,6 @@ export class GameEngine {
         playerColor,
         wasPromotion
       );
-      console.log(`[Engine] Continuation captures available: ${capturesAvailable}`);
     }
 
     return {

@@ -196,8 +196,7 @@ export function setupSocketHandlers(io: Server) {
     const walletAddress = socket.walletAddress;
     const farcasterId = socket.farcasterID;
 
-    logger.info(`✅ Client connected: ${socket.id} | User: ${userId} | Wallet: ${walletAddress?.slice(0, 8)}...`);
-
+    // Reduced logging: Removed per-connection log to reduce log volume
     socket.emit("session", {
       userId,
       walletAddress,
@@ -355,13 +354,16 @@ export function setupSocketHandlers(io: Server) {
         await socket.join(`game:${existingGame.id}`);
         socket.emit("game_joined", existingGame);
 
-        logger.info(`🎮 Player ${sessionUserId} rejoined game ${existingGame.id} | Status: ${existingGame.status} | Turn: ${existingGame.current_turn} | Mode: ${existingGame.game_mode}`);
+        // Reduced logging: Only log rejoins for competitive games to reduce log volume
+        if (existingGame.game_mode === "competitive") {
+          logger.info(`Player ${sessionUserId} rejoined competitive game ${existingGame.id}`);
+        }
 
         // Notify other players in competitive mode that opponent reconnected
         if (existingGame.game_mode === "competitive") {
           // Broadcast to all OTHER players in the room (not the reconnecting player)
           socket.to(`game:${existingGame.id}`).emit("player_reconnected", sessionUserId);
-          logger.info(`📡 Notified opponents in game ${existingGame.id} that player ${sessionUserId} reconnected`);
+          // Reduced logging: Removed reconnection notification log to reduce log volume
         }
 
         if (existingGame.status === "playing") {
@@ -577,7 +579,7 @@ export function setupSocketHandlers(io: Server) {
     socket.on("leave_game", async (data: { game_id: string }) => {
       try {
         await socket.leave(`game:${data.game_id}`);
-        logger.info(`User left game: ${data.game_id}`);
+        // Reduced logging: Removed leave game log to reduce log volume
       } catch (error: any) {
         logger.error("Error leaving game:", error);
       }
@@ -683,7 +685,10 @@ export function setupSocketHandlers(io: Server) {
       matchmakingService.removeEntriesForSocket(socket.id);
       scheduleActiveGamesBroadcast();
 
-      logger.warn(`❌ Client disconnected: ${socket.id} | Reason: ${reason} | User: ${userId}`);
+      // Reduced logging: Only log abnormal disconnects to reduce log volume
+      if (reason !== "client namespace disconnect" && reason !== "transport close") {
+        logger.warn(`Client disconnected: ${socket.id} | Reason: ${reason}`);
+      }
 
       // Notify other players in competitive games that this player disconnected
       // Socket.rooms contains all rooms this socket is in (including game rooms)
@@ -700,7 +705,7 @@ export function setupSocketHandlers(io: Server) {
               (game.status === "playing" || game.status === "matched")) {
             // Broadcast to all OTHER players in the room
             socket.to(room).emit("player_disconnected", userId);
-            logger.info(`📡 Notified opponents in game ${gameId} that player ${userId} disconnected`);
+            // Reduced logging: Removed disconnect notification log to reduce log volume
           }
         } catch (error) {
           logger.error(`Error notifying player disconnect for game ${gameId}:`, error);
