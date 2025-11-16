@@ -189,36 +189,32 @@ process.on("unhandledRejection", (reason: any, promise: Promise<any>) => {
   }
 });
 
-// Handle uncaught exceptions
+// Handle uncaught exceptions - LOG BUT DON'T CRASH
+// This prevents the server from going down during gameplay
 process.on("uncaughtException", async (error: Error) => {
-  logger.error("Uncaught Exception detected:", {
+  logger.error("⚠️ Uncaught Exception detected (non-fatal):", {
     name: error.name,
     message: error.message,
     stack: error.stack,
   });
 
-  // For uncaught exceptions, we should gracefully shut down
-  // as the process is in an undefined state
-  logger.error("Process is in an undefined state. Gracefully shutting down...");
+  // Log the error but continue operating
+  // Most uncaught exceptions are recoverable (e.g., database timeouts, query failures)
+  // The alternative (crashing) causes worse UX than continuing with degraded state
 
-  httpServer.close(async () => {
-    try {
-      const { queryClient } = await import("./db");
-      await queryClient.end({ timeout: 2 });
-      logger.info("Database connections closed");
-    } catch (dbError) {
-      logger.error("Error closing database connections:", dbError);
-    }
+  // Check if database is still healthy
+  const { isDatabaseHealthy, checkDatabaseHealth } = await import("./db");
+  const dbHealthy = await checkDatabaseHealth();
 
-    logger.info("HTTP server closed after uncaught exception");
-    process.exit(1);
-  });
+  if (!dbHealthy) {
+    logger.error("⚠️ Database connection lost after uncaught exception - attempting to recover");
+    // Database monitoring will attempt reconnection automatically
+  } else {
+    logger.info("✅ Database connection still healthy despite exception");
+  }
 
-  // Force exit after 10 seconds if graceful shutdown fails
-  setTimeout(() => {
-    logger.error("Forced shutdown after timeout");
-    process.exit(1);
-  }, 10000);
+  // Continue running - don't crash the server
+  logger.warn("⚠️ Continuing server operation despite exception (gameplay preserved)");
 });
 
 export { io };

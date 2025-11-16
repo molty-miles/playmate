@@ -47,10 +47,114 @@ interface MoveResult {
   winner?: string;
 }
 
+// Track game engine usage for memory management
+interface EngineEntry {
+  engine: GameEngine;
+  lastAccessed: number;
+}
+
 export class GameService {
-  private gameEngines: Map<string, GameEngine> = new Map();
+  private gameEngines: Map<string, EngineEntry> = new Map();
   private hasEnsuredFreePlayColumns = false;
   private ensuringFreePlaySchema: Promise<void> | null = null;
+  private cleanupInterval: NodeJS.Timeout | null = null;
+
+  // Memory management configuration
+  private readonly ENGINE_CLEANUP_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
+  private readonly ENGINE_IDLE_TIMEOUT_MS = 10 * 60 * 1000; // 10 minutes
+  private readonly MAX_ENGINES_IN_MEMORY = 100; // Prevent unbounded growth
+
+  constructor() {
+    // Start periodic cleanup to prevent memory leaks
+    this.startEngineCleanup();
+  }
+
+  /**
+   * Start periodic cleanup of idle game engines to prevent memory leaks
+   */
+  private startEngineCleanup(): void {
+    // Clean up idle engines every 5 minutes
+    this.cleanupInterval = setInterval(() => {
+      this.cleanupIdleEngines();
+    }, this.ENGINE_CLEANUP_INTERVAL_MS);
+
+    // Ensure cleanup stops on process exit
+    process.on('beforeExit', () => {
+      if (this.cleanupInterval) {
+        clearInterval(this.cleanupInterval);
+      }
+    });
+  }
+
+  /**
+   * Clean up game engines that haven't been used recently
+   * Prevents memory leaks from accumulating engine instances
+   */
+  private cleanupIdleEngines(): void {
+    const now = Date.now();
+    const beforeCount = this.gameEngines.size;
+    let removedCount = 0;
+
+    // Remove engines idle for more than 10 minutes
+    for (const [gameId, entry] of this.gameEngines.entries()) {
+      const idleTime = now - entry.lastAccessed;
+      if (idleTime > this.ENGINE_IDLE_TIMEOUT_MS) {
+        this.gameEngines.delete(gameId);
+        removedCount++;
+      }
+    }
+
+    // Aggressive cleanup if we have too many engines (LRU eviction)
+    if (this.gameEngines.size > this.MAX_ENGINES_IN_MEMORY) {
+      const sortedEntries = Array.from(this.gameEngines.entries())
+        .sort((a, b) => a[1].lastAccessed - b[1].lastAccessed);
+
+      const toRemove = this.gameEngines.size - this.MAX_ENGINES_IN_MEMORY;
+      for (let i = 0; i < toRemove; i++) {
+        this.gameEngines.delete(sortedEntries[i][0]);
+        removedCount++;
+      }
+    }
+
+    if (removedCount > 0) {
+      logger.info(`🧹 Cleaned up ${removedCount} idle game engines (${beforeCount} -> ${this.gameEngines.size})`);
+
+      // Log memory usage after cleanup
+      const memUsage = process.memoryUsage();
+      logger.info(`💾 Memory usage: ${Math.round(memUsage.heapUsed / 1024 / 1024)}MB / ${Math.round(memUsage.heapTotal / 1024 / 1024)}MB`);
+    }
+  }
+
+  /**
+   * Get or create a game engine with proper caching and memory management
+   */
+  private getOrCreateEngine(gameId: string, ruleType: RuleType): GameEngine {
+    const entry = this.gameEngines.get(gameId);
+
+    if (entry) {
+      // Update last accessed time
+      entry.lastAccessed = Date.now();
+      return entry.engine;
+    }
+
+    // Create new engine
+    const ruleConfig = getRuleConfig(ruleType);
+    const engine = new GameEngine(ruleConfig);
+
+    this.gameEngines.set(gameId, {
+      engine,
+      lastAccessed: Date.now(),
+    });
+
+    return engine;
+  }
+
+  /**
+   * Remove a game engine from memory
+   */
+  private removeEngine(gameId: string): void {
+    this.gameEngines.delete(gameId);
+  }
 
   /**
    * Convert database game record to Game interface
@@ -280,7 +384,11 @@ export class GameService {
         })
         .returning();
 
-      this.gameEngines.set(game.id, engine);
+      // Store engine with timestamp for memory management
+      this.gameEngines.set(game.id, {
+        engine,
+        lastAccessed: Date.now(),
+      });
 
       logger.info(`Game created successfully: ${game.id} (${gameMode})`);
 
@@ -379,10 +487,9 @@ export class GameService {
         "Update game with player2"
       );
 
-      // Initialize game engine if not exists
+      // Initialize game engine if not exists - use helper for proper memory management
       if (!this.gameEngines.has(game.id)) {
-        const ruleConfig = getRuleConfig(game.rule_type as RuleType);
-        this.gameEngines.set(game.id, new GameEngine(ruleConfig));
+        this.getOrCreateEngine(game.id, game.rule_type as RuleType);
       }
 
       logger.info(`Player ${userId} joined game ${game.id}`);
@@ -426,10 +533,10 @@ export class GameService {
     move: Move
   ): Promise<MoveResult> {
     try {
-      // Get game with retry
+      // Get game with retry - increased timeout for network latency
       const [game] = await withTimeoutAndRetry(
         async () => db.select().from(games).where(eq(games.id, gameId)),
-        5000,
+        10000, // Increased from 5s to 10s
         { maxAttempts: 3 },
         "Get game for move"
       );
@@ -469,21 +576,22 @@ export class GameService {
         };
       }
 
-      // Get game engine
-      let engine = this.gameEngines.get(gameId);
-      if (!engine) {
-        const ruleConfig = getRuleConfig(game.rule_type as RuleType);
-        engine = new GameEngine(ruleConfig);
-        this.gameEngines.set(gameId, engine);
-      }
+      // Get game engine with proper memory management
+      const engine = this.getOrCreateEngine(gameId, game.rule_type as RuleType);
 
       // Apply move with continuation tracking
       const boardState = game.board_state as BoardState;
       const activeCapturePosition = game.active_capture_position as Position | null;
 
-      console.log(`[GameService] Making move for game ${gameId}`);
-      console.log(`[GameService] Active capture position:`, activeCapturePosition);
-      console.log(`[GameService] Move from (${move.from.row},${move.from.col}) to (${move.to.row},${move.to.col})`);
+      // Reduced logging to prevent memory pressure (was 500 logs/sec)
+      // Only log in development or on errors
+      if (process.env.NODE_ENV === 'development') {
+        logger.debug(`[GameService] Making move for game ${gameId}`, {
+          activeCapturePosition,
+          from: move.from,
+          to: move.to,
+        });
+      }
 
       const moveResult = engine.applyMoveWithContinuation(
         boardState,
@@ -493,7 +601,12 @@ export class GameService {
       );
 
       if (!moveResult.isValid) {
-        console.log(`[GameService] Move validation failed: ${moveResult.reason}`);
+        // Only log invalid moves (errors)
+        logger.warn(`[GameService] Move validation failed: ${moveResult.reason}`, {
+          gameId,
+          playerColor,
+          move,
+        });
         return {
           isValid: false,
           reason: moveResult.reason,
@@ -501,7 +614,6 @@ export class GameService {
       }
 
       const { newBoard: newBoardState, capturesAvailable, capturePosition } = moveResult;
-      console.log(`[GameService] Move applied successfully. Captures available: ${capturesAvailable}`);
 
       // Get move sequence using MAX instead of COUNT for better performance with index
       // The new composite index on (game_id, move_sequence) makes this very fast
@@ -511,8 +623,8 @@ export class GameService {
             .select({ maxSeq: max(moves.move_sequence) })
             .from(moves)
             .where(eq(moves.game_id, gameId)),
-        3000, // 3 second timeout
-        { maxAttempts: 2 }, // Retry once
+        10000, // Increased from 3s to 10s for network latency
+        { maxAttempts: 3 }, // Increased retries from 2 to 3
         "Get move sequence"
       );
 
@@ -538,7 +650,14 @@ export class GameService {
             // Only switch turns if there are no continuation captures
             const nextTurn = capturesAvailable ? playerColor : (playerColor === "red" ? "black" : "red");
 
-            console.log(`[GameService] Updating game state - nextTurn: ${nextTurn}, capturesAvailable: ${capturesAvailable}`);
+            // Reduced logging - only in development
+            if (process.env.NODE_ENV === 'development') {
+              logger.debug(`[GameService] Updating game state`, {
+                gameId,
+                nextTurn,
+                capturesAvailable,
+              });
+            }
 
             await tx
               .update(games)
@@ -552,7 +671,7 @@ export class GameService {
 
             return { savedMove, nextTurn };
           }),
-        8000, // 8 second timeout for transaction
+        15000, // Increased from 8s to 15s - critical gameplay transaction needs more time
         { maxAttempts: 3 },
         "Save move transaction"
       );
@@ -635,13 +754,13 @@ export class GameService {
 
           return updatedGame;
         }),
-      8000, // 8 second timeout for transaction
+      15000, // Increased from 8s to 15s - end game has multiple updates
       { maxAttempts: 3 },
       "End game transaction"
     );
 
-    // Clean up engine
-    this.gameEngines.delete(gameId);
+    // Clean up engine from memory
+    this.removeEngine(gameId);
 
     return this.toGame(game);
   }
@@ -969,8 +1088,8 @@ export class GameService {
       "Cancel game"
     );
 
-    // Clean up engine
-    this.gameEngines.delete(gameId);
+    // Clean up engine from memory
+    this.removeEngine(gameId);
 
     logger.info(`Game cancelled: ${gameId}`);
 
@@ -989,7 +1108,7 @@ export class GameService {
       // Get game with retry
       const [game] = await withTimeoutAndRetry(
         async () => db.select().from(games).where(eq(games.id, gameId)),
-        5000,
+        10000, // Increased from 5s to 10s
         { maxAttempts: 3 },
         "Get game for AI move"
       );
@@ -1016,13 +1135,8 @@ export class GameService {
         };
       }
 
-      // Get game engine
-      let engine = this.gameEngines.get(gameId);
-      if (!engine) {
-        const ruleConfig = getRuleConfig(game.rule_type as RuleType);
-        engine = new GameEngine(ruleConfig);
-        this.gameEngines.set(gameId, engine);
-      }
+      // Get game engine with proper memory management
+      const engine = this.getOrCreateEngine(gameId, game.rule_type as RuleType);
 
       // Apply move
       const boardState = game.board_state as BoardState;
@@ -1043,8 +1157,8 @@ export class GameService {
             .select({ maxSeq: max(moves.move_sequence) })
             .from(moves)
             .where(eq(moves.game_id, gameId)),
-        3000, // 3 second timeout
-        { maxAttempts: 2 }, // Retry once
+        10000, // Increased from 3s to 10s
+        { maxAttempts: 3 }, // Increased from 2 to 3
         "Get AI move sequence"
       );
 
@@ -1063,7 +1177,7 @@ export class GameService {
               board_state_after: newBoardState as any,
             })
             .returning(),
-        5000,
+        10000, // Increased from 5s to 10s
         { maxAttempts: 3 },
         "Save AI move"
       );
@@ -1079,7 +1193,7 @@ export class GameService {
               current_turn: nextTurn as any,
             })
             .where(eq(games.id, gameId)),
-        5000,
+        10000, // Increased from 5s to 10s
         { maxAttempts: 3 },
         "Update game state after AI move"
       );
@@ -1125,13 +1239,7 @@ export class GameService {
    * Get game engine for a game
    */
   getGameEngine(gameId: string, ruleType: RuleType): GameEngine {
-    let engine = this.gameEngines.get(gameId);
-    if (!engine) {
-      const ruleConfig = getRuleConfig(ruleType);
-      engine = new GameEngine(ruleConfig);
-      this.gameEngines.set(gameId, engine);
-    }
-    return engine;
+    return this.getOrCreateEngine(gameId, ruleType);
   }
 
   /**

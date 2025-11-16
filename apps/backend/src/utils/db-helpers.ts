@@ -48,9 +48,15 @@ const DEFAULT_RETRY_CONFIG: Required<RetryConfig> = {
     "ECONNRESET",
     "ETIMEDOUT",
     "ECONNREFUSED",
+    "ENOTFOUND",
+    "EPIPE",
     "connection timeout",
     "Connection terminated unexpectedly",
+    "Connection terminated",
     "sorry, too many clients already",
+    "Query read timeout",
+    "timeout",
+    "ETIMEDOUT",
   ],
 };
 
