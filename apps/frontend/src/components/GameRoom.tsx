@@ -51,6 +51,7 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
   const [isFetching, setIsFetching] = useState<boolean>(false);
   const [drawOfferedBy, setDrawOfferedBy] = useState<string | null>(null);
   const [opponentConnected, setOpponentConnected] = useState<boolean>(true);
+  const [lastMove, setLastMove] = useState<Move | null>(null);
 
   const gameRef = useRef<GameWithPlayers | null>(null);
   const fetchAttemptsRef = useRef<number>(0);
@@ -291,6 +292,9 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
         moveData.player_color === PlayerColor.RED ? PlayerColor.BLACK : PlayerColor.RED
       );
       setMoveSequence(prev => prev + 1);
+
+      // Track the last move so both players can see which piece was moved
+      setLastMove(moveData.move);
 
       setPendingMove(null);
       setError("");
@@ -849,6 +853,7 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
               Boolean(pendingMove)
             }
             pendingMove={pendingMove}
+            lastMove={lastMove}
             onMoveSelected={(move) => {
               if (!move) {
                 setPendingMove(null);
