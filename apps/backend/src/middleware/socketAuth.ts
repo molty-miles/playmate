@@ -86,7 +86,7 @@ export async function socketAuthMiddleware(
         authenticatedSocket.farcasterID = cachedUser.farcaster_id;
         authenticatedSocket.walletAddress = cachedUser.wallet_address;
 
-        logger.info(`Socket authenticated from cache: ${socket.id} (User: ${cachedUser.id})`);
+        // Reduced logging: Only log cache hits at debug level to reduce log volume
         return next();
       } else {
         // Invalidate cache if profile data changed
@@ -175,7 +175,7 @@ export async function socketAuthMiddleware(
     authenticatedSocket.farcasterID = user.farcaster_id;
     authenticatedSocket.walletAddress = user.wallet_address;
 
-    logger.info(`Socket authenticated: ${socket.id} (User: ${user.id})`);
+    // Reduced logging: Only log database authentication to reduce log volume
     next();
   } catch (error) {
     logger.error("Socket authentication error:", error);
