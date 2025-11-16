@@ -335,7 +335,7 @@ export function Dashboard() {
                   className={cn(
                     "rounded-xl px-4 py-3 text-sm font-bold transition-all duration-300",
                     activeMobileTab === "achievements"
-                      ? "bg-gradient-to-br from-background to-background border border-border/30 text-[color:var(--text-primary)] shadow-[0_4px_12px_rgba(0,0,0,0.08),inset_0_1px_2px_rgba(255,255,255,0.15)] dark:shadow-[0_4px_12px_rgba(0,0,0,0.4),inset_0_1px_2px_rgba(255,255,255,0.1)] scale-105"
+                      ? "bg-gradient-to-br from-background to-background border border-border/10 text-[color:var(--text-primary)] shadow-[0_4px_12px_rgba(0,0,0,0.08),inset_0_1px_2px_rgba(255,255,255,0.15)] dark:shadow-[0_4px_12px_rgba(0,0,0,0.4),inset_0_1px_2px_rgba(255,255,255,0.1)] scale-105"
                       : "text-[color:var(--text-muted)] hover:text-[color:var(--text-primary)] hover:bg-background/30"
                   )}
                   onClick={() => setActiveMobileTab("achievements")}
@@ -347,7 +347,7 @@ export function Dashboard() {
                   className={cn(
                     "rounded-xl px-4 py-3 text-sm font-bold transition-all duration-300",
                     activeMobileTab === "recent"
-                      ? "bg-gradient-to-br from-background to-background border border-border/30 text-[color:var(--text-primary)] shadow-[0_4px_12px_rgba(0,0,0,0.08),inset_0_1px_2px_rgba(255,255,255,0.15)] dark:shadow-[0_4px_12px_rgba(0,0,0,0.4),inset_0_1px_2px_rgba(255,255,255,0.1)] scale-105"
+                      ? "bg-gradient-to-br from-background to-background border border-border/10 text-[color:var(--text-primary)] shadow-[0_4px_12px_rgba(0,0,0,0.08),inset_0_1px_2px_rgba(255,255,255,0.15)] dark:shadow-[0_4px_12px_rgba(0,0,0,0.4),inset_0_1px_2px_rgba(255,255,255,0.1)] scale-105"
                       : "text-[color:var(--text-muted)] hover:text-[color:var(--text-primary)] hover:bg-background/30"
                   )}
                   onClick={() => setActiveMobileTab("recent")}
