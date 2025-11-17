@@ -430,14 +430,58 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
                 ? `${joinableGames.length} game${joinableGames.length > 1 ? 's' : ''} available to join`
                 : "No joinable games right now"}
             </p>
-            <div className="flex items-center gap-2 text-xs text-[color:var(--text-muted)]">
-              <span
-                className={cn(
-                  "h-2 w-2 rounded-full",
-                  isConnected ? "bg-[color:var(--success)] animate-pulse" : "bg-[color:var(--warning)]"
-                )}
-              />
-              {isConnected ? "Live updates" : "Syncing..."}
+            <div className="flex items-center gap-3">
+              <Button
+                variant="ghost"
+                size="sm"
+                className="h-7 px-2 text-xs"
+                onClick={() => {
+                  setIsLoading(true);
+                  const fetchGames = async () => {
+                    try {
+                      const response = await fetch(
+                        `${process.env.NEXT_PUBLIC_API_URL}/api/games/active`
+                      );
+                      if (response.ok) {
+                        const data = await response.json();
+                        const payload = data?.data ?? data;
+                        const gamesList: Game[] = payload?.games ?? [];
+                        updateGames(gamesList);
+                      }
+                    } catch (error) {
+                      console.error("Error refreshing games:", error);
+                    } finally {
+                      setIsLoading(false);
+                    }
+                  };
+                  fetchGames();
+                }}
+                disabled={isLoading}
+              >
+                <svg
+                  className={cn("h-3 w-3 mr-1", isLoading && "animate-spin")}
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth={2}
+                    d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                  />
+                </svg>
+                Refresh
+              </Button>
+              <div className="flex items-center gap-2 text-xs text-[color:var(--text-muted)]">
+                <span
+                  className={cn(
+                    "h-2 w-2 rounded-full",
+                    isConnected ? "bg-[color:var(--success)] animate-pulse" : "bg-[color:var(--warning)]"
+                  )}
+                />
+                {isConnected ? "Live" : "Syncing..."}
+              </div>
             </div>
           </div>
 

@@ -19,7 +19,7 @@ export class MatchmakingService {
   private matchingInterval: NodeJS.Timeout | null = null;
   private readonly STAKE_TOLERANCE = 0.1; // ±10%
   private readonly CLEANUP_INTERVAL = 60_000; // 1 minute
-  private readonly MATCHING_INTERVAL = 5_000; // 5 seconds
+  private readonly MATCHING_INTERVAL = 2_000; // 2 seconds - improved responsiveness
 
   constructor(
     private readonly gameService: GameService,

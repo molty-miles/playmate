@@ -178,7 +178,7 @@ export function setupSocketHandlers(io: Server) {
     activeGamesBroadcastTimeout = setTimeout(async () => {
       activeGamesBroadcastTimeout = null;
       await emitActiveGamesSnapshot();
-    }, 200);
+    }, 50); // Reduced from 200ms to 50ms for better responsiveness
   };
 
   const matchmakingService = new MatchmakingService(
@@ -289,7 +289,9 @@ export function setupSocketHandlers(io: Server) {
 
           const startedGame = await gameService.startGame(game.id);
           io.to(`game:${game.id}`).emit("game_started", startedGame);
-          scheduleActiveGamesBroadcast();
+
+          // Immediately emit active games snapshot for instant UI update
+          await emitActiveGamesSnapshot();
 
           logger.info(`Game ${game.id} started via invite code`);
 
@@ -345,7 +347,9 @@ export function setupSocketHandlers(io: Server) {
 
           const startedGame = await gameService.startGame(game.id);
           io.to(`game:${game.id}`).emit("game_started", startedGame);
-          scheduleActiveGamesBroadcast();
+
+          // Immediately emit active games snapshot for instant UI update
+          await emitActiveGamesSnapshot();
 
           logger.info(`Game ${game.id} started with players`);
           return;
