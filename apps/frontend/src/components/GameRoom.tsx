@@ -65,6 +65,7 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
   const [activeCapturePosition, setActiveCapturePosition] = useState<Position | null>(null);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [isChatOpen, setIsChatOpen] = useState<boolean>(false);
+  const [unreadChatCount, setUnreadChatCount] = useState<number>(0);
 
   const gameRef = useRef<GameWithPlayers | null>(null);
   const fetchAttemptsRef = useRef<number>(0);
@@ -376,6 +377,10 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
     const handleChatMessage = (message: ChatMessage) => {
       console.log(`💬 Chat message received:`, message);
       setChatMessages((prev) => [...prev, message]);
+      // Increment unread count if chat is closed
+      if (!isChatOpen) {
+        setUnreadChatCount((prev) => prev + 1);
+      }
     };
 
     // Define event-handler mapping
@@ -1123,9 +1128,16 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
           gameId={gameId}
           currentUserId={address}
           isOpen={isChatOpen}
-          onToggle={() => setIsChatOpen(!isChatOpen)}
+          onToggle={() => {
+            setIsChatOpen(!isChatOpen);
+            // Reset unread count when opening chat
+            if (!isChatOpen) {
+              setUnreadChatCount(0);
+            }
+          }}
           messages={chatMessages}
           onSendMessage={handleSendChatMessage}
+          unreadCount={unreadChatCount}
         />
       )}
     </div>
