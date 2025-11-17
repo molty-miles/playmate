@@ -129,7 +129,7 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
     // Exponential backoff: prevent rapid retries
     const now = Date.now();
     const timeSinceLastFetch = now - lastFetchTimeRef.current;
-    const minDelay = Math.min(1000 * Math.pow(2, fetchAttemptsRef.current), 30000); // Max 30s
+    const minDelay = Math.min(1000 * Math.pow(2, fetchAttemptsRef.current), 5000); // Max 5s - improved responsiveness
 
     if (timeSinceLastFetch < minDelay && fetchAttemptsRef.current > 0) {
       console.log(`Waiting ${minDelay - timeSinceLastFetch}ms before next fetch attempt`);
