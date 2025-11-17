@@ -20,6 +20,7 @@ interface ChatPanelProps {
   onToggle: () => void;
   messages: ChatMessage[];
   onSendMessage: (message: string) => void;
+  unreadCount?: number;
 }
 
 export function ChatPanel({
@@ -29,6 +30,7 @@ export function ChatPanel({
   onToggle,
   messages,
   onSendMessage,
+  unreadCount = 0,
 }: ChatPanelProps) {
   const [inputMessage, setInputMessage] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -62,12 +64,17 @@ export function ChatPanel({
         <Button
           type="button"
           variant="ghost"
-          className="fixed bottom-24 right-4 md:bottom-6 md:right-6 z-50 h-14 w-14 rounded-full border-2 border-[color:var(--primary)] bg-[color:var(--card)] shadow-xl transition hover:bg-[color:var(--primary)]/10 hover:scale-110"
+          className="fixed bottom-24 right-4 md:bottom-6 md:right-6 z-50 h-14 w-14 rounded-full border-2 border-[color:var(--primary)] bg-[color:var(--card)] shadow-xl transition hover:bg-[color:var(--primary)]/10 hover:scale-110 relative"
           onClick={onToggle}
           title="Open chat"
           aria-label="Open chat"
         >
           <MessageCircle className="h-6 w-6 text-[color:var(--primary)]" />
+          {unreadCount > 0 && (
+            <span className="absolute -top-1 -right-1 flex h-6 w-6 items-center justify-center rounded-full bg-red-500 text-xs font-bold text-white shadow-lg animate-pulse">
+              {unreadCount > 9 ? "9+" : unreadCount}
+            </span>
+          )}
         </Button>
       )}
 
