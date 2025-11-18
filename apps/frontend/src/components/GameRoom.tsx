@@ -69,6 +69,7 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [isChatOpen, setIsChatOpen] = useState<boolean>(false);
   const [unreadChatCount, setUnreadChatCount] = useState<number>(0);
+  const [rematchRequestedBy, setRematchRequestedBy] = useState<string | null>(null);
 
   const gameRef = useRef<GameWithPlayers | null>(null);
   const fetchAttemptsRef = useRef<number>(0);
@@ -396,6 +397,26 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
       }
     };
 
+    const handleRematchRequested = (data: { game_id: string; requested_by: string; rule_type: string; stake: string }) => {
+      console.log(`🔄 Rematch requested by ${data.requested_by}`);
+      setRematchRequestedBy(data.requested_by);
+    };
+
+    const handleRematchAccepted = (newGame: Game) => {
+      console.log(`✅ Rematch accepted, new game: ${newGame.id}`);
+      setRematchRequestedBy(null);
+      // Navigate to new game
+      if (onGameCreated) {
+        onGameCreated(newGame.id);
+      }
+    };
+
+    const handleRematchDeclined = (data: { game_id: string }) => {
+      console.log(`❌ Rematch declined`);
+      setRematchRequestedBy(null);
+      setError("Opponent declined the rematch request");
+    };
+
     // Define event-handler mapping
     const eventHandlers: Record<string, (...args: any[]) => void> = {
       "game_joined": handleGameJoined,
@@ -409,6 +430,9 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
       "draw_offered": handleDrawOffered,
       "draw_accepted": handleDrawAccepted,
       "draw_declined": handleDrawDeclined,
+      "rematch_requested": handleRematchRequested,
+      "rematch_accepted": handleRematchAccepted,
+      "rematch_declined": handleRematchDeclined,
       "player_disconnected": handlePlayerDisconnected,
       "player_reconnected": handlePlayerReconnected,
       "chat_message": handleChatMessage,
@@ -566,72 +590,51 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
       return;
     }
 
-    // Set up one-time listeners for the new game creation
-    const handleNewGameCreated = (newGame: Game) => {
-      // Clear timeout
-      if (timeoutId) clearTimeout(timeoutId);
-
-      // Leave current game and navigate to new one
-      if (socket) {
-        socket.emit("leave_game", { game_id: gameId });
-      }
-      // Use the parent's onGameCreated callback to navigate to the new game
-      if (onGameCreated) {
-        onGameCreated(newGame.id);
-      } else {
-        // Fallback: if no callback, just go back to lobby
-        console.warn("No onGameCreated callback provided, returning to lobby");
-        onBack();
-      }
-    };
-
-    const handleGameMatched = (newGame: Game) => {
-      // Clear timeout
-      if (timeoutId) clearTimeout(timeoutId);
-
-      // Leave current game and navigate to new one
-      if (socket) {
-        socket.emit("leave_game", { game_id: gameId });
-      }
-      // Use the parent's onGameCreated callback to navigate to the new game
-      if (onGameCreated) {
-        onGameCreated(newGame.id);
-      } else {
-        // Fallback: if no callback, just go back to lobby
-        console.warn("No onGameCreated callback provided, returning to lobby");
-        onBack();
-      }
-    };
-
-    const handleReplayError = (err: any) => {
-      // Clear timeout
-      if (timeoutId) clearTimeout(timeoutId);
-
-      setError(err.message || "Failed to create replay game. Please try again.");
-      console.error("Replay error:", err);
-    };
-
-    const cleanupListeners = () => {
-      socket.off("game_created", handleNewGameCreated);
-      socket.off("game_matched", handleGameMatched);
-      socket.off("error", handleReplayError);
-    };
-
-    socket.once("game_created", handleNewGameCreated);
-    socket.once("game_matched", handleGameMatched);
-    socket.once("error", handleReplayError);
-
-    // Set a timeout to handle no response case
-    const timeoutId = setTimeout(() => {
-      cleanupListeners();
-      setError("Server took too long to respond. Please try again or check your connection.");
-      console.error("Replay timeout: no response from server");
-    }, 10000);
-
     const isPracticeMode = game.game_mode === GameMode.FREE_PLAY;
+    const isCompletedCompetitiveGame = game.game_mode === GameMode.COMPETITIVE && gameStatus === GameStatus.COMPLETED;
 
-    if (isPracticeMode) {
+    if (isCompletedCompetitiveGame) {
+      // For completed competitive games: request rematch with same opponent
+      console.log("🎮 Requesting rematch with same opponent");
+      socket.emit("request_rematch", { game_id: gameId });
+      // The rematch_requested event will show UI to opponent
+      // We'll show "waiting for opponent" state
+      setRematchRequestedBy(address || null);
+    } else if (isPracticeMode) {
       // For practice mode: restart with same rule type and AI difficulty
+      const handleNewGameCreated = (newGame: Game) => {
+        if (timeoutId) clearTimeout(timeoutId);
+        if (socket) {
+          socket.emit("leave_game", { game_id: gameId });
+        }
+        if (onGameCreated) {
+          onGameCreated(newGame.id);
+        } else {
+          console.warn("No onGameCreated callback provided, returning to lobby");
+          onBack();
+        }
+      };
+
+      const handleReplayError = (err: any) => {
+        if (timeoutId) clearTimeout(timeoutId);
+        setError(err.message || "Failed to create replay game. Please try again.");
+        console.error("Replay error:", err);
+      };
+
+      const cleanupListeners = () => {
+        socket.off("game_created", handleNewGameCreated);
+        socket.off("error", handleReplayError);
+      };
+
+      socket.once("game_created", handleNewGameCreated);
+      socket.once("error", handleReplayError);
+
+      const timeoutId = setTimeout(() => {
+        cleanupListeners();
+        setError("Server took too long to respond. Please try again or check your connection.");
+        console.error("Replay timeout: no response from server");
+      }, 10000);
+
       console.log("🎮 Restarting practice game with params:", {
         rule_type: game.rule_type,
         stake: "0",
@@ -647,25 +650,26 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
         game_mode: GameMode.FREE_PLAY,
         ai_difficulty: game.ai_difficulty || undefined,
       });
-    } else {
-      // For competitive mode: create new game with same rule type and stake
-      console.log("🎮 Creating replay match with params:", {
-        rule_type: game.rule_type,
-        stake: game.stake,
-        matchmaking_type: game.matchmaking_type,
-        game_mode: GameMode.COMPETITIVE,
-      });
-
-      socket.emit("create_game", {
-        rule_type: game.rule_type,
-        stake: game.stake,
-        matchmaking_type: game.matchmaking_type,
-        game_mode: GameMode.COMPETITIVE,
-      });
     }
+  }, [socket, isConnected, game, gameId, gameStatus, address, onGameCreated, onBack, pendingMove]);
 
-    // Note: timeout is already set above and will clean up listeners
-  }, [socket, isConnected, game, gameId, onGameCreated, onBack, pendingMove]);
+  const handleAcceptRematch = useCallback(() => {
+    if (!socket || !isConnected) {
+      setError("Not connected to server");
+      return;
+    }
+    socket.emit("accept_rematch", { game_id: gameId });
+    setRematchRequestedBy(null);
+  }, [socket, isConnected, gameId]);
+
+  const handleDeclineRematch = useCallback(() => {
+    if (!socket || !isConnected) {
+      setError("Not connected to server");
+      return;
+    }
+    socket.emit("decline_rematch", { game_id: gameId });
+    setRematchRequestedBy(null);
+  }, [socket, isConnected, gameId]);
 
   // PERFORMANCE: Memoize expensive computations to avoid recalculating on every render
   const gameData = useMemo(() => {
@@ -1148,6 +1152,77 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
                   Forfeit Game
                 </Button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Rematch Request Dialog */}
+      {rematchRequestedBy && rematchRequestedBy !== address && gameStatus === GameStatus.COMPLETED && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[color:var(--bg-overlay)] p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-[32px] border border-[color:var(--primary)]/40 bg-[color:var(--card)] px-6 py-8 text-center shadow-[0_35px_80px_rgba(0,0,0,0.3)]">
+            <div className="space-y-4">
+              <div className="flex items-center justify-center gap-3 text-2xl font-semibold text-[color:var(--primary)]">
+                <RotateCcw className="h-7 w-7" />
+                <span>Rematch Request</span>
+              </div>
+              <p className="text-sm text-[color:var(--text-secondary)]">
+                Your opponent wants a rematch with the same rules and stake. Do you accept?
+              </p>
+              {game && (
+                <div className="rounded-2xl bg-[color:var(--muted)]/30 p-3 text-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[color:var(--text-muted)]">Rule Type:</span>
+                    <span className="font-semibold text-[color:var(--text-primary)] uppercase">{game.rule_type}</span>
+                  </div>
+                  <div className="flex items-center justify-between mt-2">
+                    <span className="text-[color:var(--text-muted)]">Stake:</span>
+                    <span className="font-semibold text-[color:var(--text-primary)]">${(Number(game.stake) / 1_000_000).toFixed(2)} USDC</span>
+                  </div>
+                </div>
+              )}
+              <div className="flex gap-3">
+                <Button
+                  variant="outline"
+                  className="flex-1 rounded-3xl py-4 text-base font-semibold"
+                  onClick={handleDeclineRematch}
+                >
+                  Decline
+                </Button>
+                <Button
+                  className="flex-1 rounded-3xl py-4 text-base font-semibold"
+                  onClick={handleAcceptRematch}
+                >
+                  Accept Rematch
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Waiting for Rematch Response */}
+      {rematchRequestedBy && rematchRequestedBy === address && gameStatus === GameStatus.COMPLETED && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[color:var(--bg-overlay)] p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-[32px] border border-[color:var(--card-border)] bg-[color:var(--card)] px-6 py-8 text-center shadow-[0_35px_80px_rgba(0,0,0,0.3)]">
+            <div className="space-y-4">
+              <div className="flex items-center justify-center gap-3 text-2xl font-semibold text-[color:var(--text-primary)]">
+                <Loader2 className="h-7 w-7 animate-spin text-[color:var(--primary)]" />
+                <span>Waiting for Opponent</span>
+              </div>
+              <p className="text-sm text-[color:var(--text-secondary)]">
+                Rematch request sent. Waiting for your opponent to accept...
+              </p>
+              <Button
+                variant="outline"
+                className="w-full rounded-3xl py-4 text-base font-semibold"
+                onClick={() => {
+                  setRematchRequestedBy(null);
+                  handleExitMatch();
+                }}
+              >
+                Cancel & Return to Lobby
+              </Button>
             </div>
           </div>
         </div>
