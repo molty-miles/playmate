@@ -176,8 +176,8 @@ importers:
         version: 4.5.7(@types/react@18.3.26)(react@18.3.1)
     devDependencies:
       '@next/bundle-analyzer':
-        specifier: ^16.0.3
-        version: 16.0.3
+        specifier: ^14.1.0
+        version: 14.2.33
       '@types/node':
         specifier: ^20.10.6
         version: 20.19.23
@@ -2505,8 +2505,8 @@ packages:
     dev: true
     optional: true
 
-  /@next/bundle-analyzer@16.0.3:
-    resolution: {integrity: sha512-6Xo8f8/ZXtASfTPa6TH1aUn+xDg9Pkyl1YHVxu+89cVdLH7MnYjxv3rPOfEJ9BwCZCU2q4Flyw5MwltfD2pGbA==}
+  /@next/bundle-analyzer@14.2.33:
+    resolution: {integrity: sha512-pKrmt1oQXOICfbQKytSbWwxh3Txqd+NG5nLb24ginP4neYy9GW6wZ3STEAcCLVhXPIBAMs9IEefuMtPJF4z9FA==}
     dependencies:
       webpack-bundle-analyzer: 4.10.1
     transitivePeerDependencies:

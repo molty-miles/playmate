@@ -34,6 +34,13 @@ export function ChatPanel({
 }: ChatPanelProps) {
   const [inputMessage, setInputMessage] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  // Draggable handle state
+  const [isDragging, setIsDragging] = useState(false);
+  const [dragStartY, setDragStartY] = useState(0);
+  const [currentHeight, setCurrentHeight] = useState(35); // Default 35vh
+  const [dragOffset, setDragOffset] = useState(0);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -42,6 +49,77 @@ export function ChatPanel({
   useEffect(() => {
     scrollToBottom();
   }, [messages]);
+
+  // Handle keyboard visibility on mobile
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const handleResize = () => {
+      // When keyboard opens on mobile, the viewport height changes
+      // Scroll the input into view to ensure it's visible
+      if (inputRef.current && document.activeElement === inputRef.current) {
+        setTimeout(() => {
+          inputRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+        }, 100);
+      }
+    };
+
+    window.addEventListener("resize", handleResize);
+    return () => window.removeEventListener("resize", handleResize);
+  }, [isOpen]);
+
+  // Draggable handle handlers
+  const handleTouchStart = (e: React.TouchEvent) => {
+    setIsDragging(true);
+    setDragStartY(e.touches[0].clientY);
+    setDragOffset(0);
+  };
+
+  const handleTouchMove = (e: React.TouchEvent) => {
+    if (!isDragging) return;
+
+    const currentY = e.touches[0].clientY;
+    const deltaY = dragStartY - currentY; // Positive = dragging up, negative = dragging down
+    setDragOffset(deltaY);
+  };
+
+  const handleTouchEnd = () => {
+    if (!isDragging) return;
+
+    setIsDragging(false);
+
+    // Calculate new height based on drag offset
+    const viewportHeight = window.innerHeight;
+    const dragPercentage = (dragOffset / viewportHeight) * 100;
+    let newHeight = currentHeight + dragPercentage;
+
+    // Snap to predefined heights
+    if (newHeight < 25) {
+      newHeight = 35; // Snap to default
+    } else if (newHeight < 50) {
+      newHeight = 35; // Snap to default
+    } else if (newHeight < 65) {
+      newHeight = 60; // Snap to medium
+    } else {
+      newHeight = 75; // Snap to large
+    }
+
+    // Ensure it stays within bounds
+    newHeight = Math.max(30, Math.min(75, newHeight));
+
+    setCurrentHeight(newHeight);
+    setDragOffset(0);
+  };
+
+  // Calculate effective height with drag offset
+  const getEffectiveHeight = () => {
+    if (!isDragging) return `${currentHeight}vh`;
+
+    const viewportHeight = window.innerHeight;
+    const dragPercentage = (dragOffset / viewportHeight) * 100;
+    const effectiveHeight = Math.max(30, Math.min(75, currentHeight + dragPercentage));
+    return `${effectiveHeight}vh`;
+  };
 
   const handleSend = () => {
     if (inputMessage.trim()) {
@@ -64,7 +142,7 @@ export function ChatPanel({
         <Button
           type="button"
           variant="ghost"
-          className="fixed right-4 top-[45vh] md:right-8 md:top-[40vh] z-[60] h-14 w-14 rounded-full border-2 border-[color:var(--primary)] bg-[color:var(--card)] shadow-xl transition hover:bg-[color:var(--primary)]/10 hover:scale-110 relative"
+          className="fixed right-4 bottom-20 md:right-6 md:bottom-6 z-[60] h-14 w-14 rounded-full border-2 border-[color:var(--primary)] bg-[color:var(--card)] shadow-xl transition hover:bg-[color:var(--primary)]/10 hover:scale-110 relative"
           onClick={onToggle}
           title="Open chat"
           aria-label="Open chat"
@@ -84,16 +162,34 @@ export function ChatPanel({
           className={cn(
             "fixed z-[60] border border-[color:var(--card-border)] bg-[color:var(--card)] shadow-[0_20px_50px_rgba(0,0,0,0.3)] backdrop-blur-sm",
             "flex flex-col",
-            "transition-all duration-300 ease-in-out",
-            // Mobile: compact bottom sheet (35% height)
-            "bottom-0 left-0 right-0 h-[35vh] max-h-[400px] min-h-[280px] rounded-t-3xl",
-            // Desktop: side panel (adjusted height)
+            isDragging ? "transition-none" : "transition-all duration-300 ease-in-out",
+            // Mobile: compact bottom sheet with dynamic height
+            "bottom-0 left-0 right-0 max-h-[75vh] min-h-[280px] rounded-t-3xl",
+            // Desktop: side panel (fixed height)
             "md:bottom-6 md:right-6 md:left-auto md:h-[420px] md:w-[350px] md:rounded-3xl"
           )}
+          style={{
+            height: window.innerWidth < 768 ? getEffectiveHeight() : undefined,
+          }}
         >
           {/* Draggable Handle - Bottom sheet indicator (mobile only) */}
-          <div className="md:hidden pt-2 pb-1 flex items-center justify-center">
-            <div className="w-12 h-1 rounded-full bg-[color:var(--border)] opacity-50"></div>
+          <div
+            className={cn(
+              "md:hidden pt-2 pb-1 flex items-center justify-center cursor-grab active:cursor-grabbing",
+              isDragging && "bg-[color:var(--muted)]/30"
+            )}
+            onTouchStart={handleTouchStart}
+            onTouchMove={handleTouchMove}
+            onTouchEnd={handleTouchEnd}
+            role="button"
+            aria-label="Drag to resize chat panel"
+          >
+            <div
+              className={cn(
+                "w-12 h-1 rounded-full bg-[color:var(--border)] transition-opacity",
+                isDragging ? "opacity-100" : "opacity-50"
+              )}
+            ></div>
           </div>
 
           {/* Header */}
@@ -166,6 +262,7 @@ export function ChatPanel({
           <div className="border-t border-[color:var(--border)] p-3 md:p-4 flex-shrink-0 bg-[color:var(--card)]">
             <div className="flex gap-2">
               <input
+                ref={inputRef}
                 type="text"
                 value={inputMessage}
                 onChange={(e) => setInputMessage(e.target.value)}
