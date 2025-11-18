@@ -18,6 +18,7 @@ import { createLogger } from "../utils/logger";
 import { AppError } from "../middleware/errorHandler";
 import crypto from "crypto";
 import { withTimeoutAndRetry } from "../utils/db-helpers";
+import { redisService } from "./RedisService";
 
 const logger = createLogger("GameService");
 
@@ -392,6 +393,9 @@ export class GameService {
 
       logger.info(`Game created successfully: ${game.id} (${gameMode})`);
 
+      // Invalidate active games cache since a new game was created
+      await redisService.invalidateActiveGames();
+
       return this.toGame(game);
     } catch (error: unknown) {
       if (allowRetry && this.isFreePlaySchemaError(error)) {
@@ -494,6 +498,9 @@ export class GameService {
 
       logger.info(`Player ${userId} joined game ${game.id}`);
 
+      // Invalidate caches since game state changed
+      await redisService.invalidateGameRelated(game.id);
+
       return this.toGame(updatedGame);
     } catch (error) {
       if (error instanceof AppError) throw error;
@@ -520,6 +527,9 @@ export class GameService {
       { maxAttempts: 3 },
       "Start game"
     );
+
+    // Invalidate caches since game state changed
+    await redisService.invalidateGameRelated(gameId);
 
     return this.toGame(game);
   }
@@ -678,6 +688,9 @@ export class GameService {
 
       const { savedMove, nextTurn } = result;
 
+      // Invalidate game cache since board state changed
+      await redisService.invalidateGame(gameId);
+
       // Check for game end
       const gameResult = engine.checkGameEnd(newBoardState, nextTurn as PlayerColor);
 
@@ -762,14 +775,24 @@ export class GameService {
     // Clean up engine from memory
     this.removeEngine(gameId);
 
+    // Invalidate all caches related to this game (game, active games, and user stats)
+    await redisService.invalidateGameRelated(gameId, game.player1_id, game.player2_id || undefined);
+
     return this.toGame(game);
   }
 
   /**
    * Get a snapshot of active competitive games for lobby/active views.
    * Optimized: Filter at database level instead of in JavaScript
+   * Cached: Uses Redis cache with 60s TTL to reduce database load
    */
   async getActiveCompetitiveGames(limit = 50): Promise<Game[]> {
+    // Try to get from cache first
+    const cached = await redisService.getActiveGames<Game>();
+    if (cached) {
+      return cached;
+    }
+
     const { and } = await import('drizzle-orm');
 
     const activeGames = await withTimeoutAndRetry(
@@ -796,20 +819,40 @@ export class GameService {
     );
 
     // No need to filter in JavaScript anymore - done at DB level
-    return activeGames.map((game) => this.toGame(game));
+    const result = activeGames.map((game) => this.toGame(game));
+
+    // Cache the result
+    await redisService.cacheActiveGames(result);
+
+    return result;
   }
 
   /**
    * Get game by ID
+   * Cached: Uses Redis cache with 60s TTL to reduce database load
    */
   async getGame(gameId: string): Promise<Game | null> {
+    // Try to get from cache first
+    const cached = await redisService.getGame<Game>(gameId);
+    if (cached) {
+      return cached;
+    }
+
     const [game] = await withTimeoutAndRetry(
       async () => db.select().from(games).where(eq(games.id, gameId)),
       5000,
       { maxAttempts: 3 },
       "Get game by ID"
     );
-    return game ? this.toGame(game) : null;
+
+    const result = game ? this.toGame(game) : null;
+
+    // Cache the result
+    if (result) {
+      await redisService.cacheGame(gameId, result);
+    }
+
+    return result;
   }
 
   /**

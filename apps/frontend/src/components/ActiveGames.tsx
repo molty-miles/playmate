@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useState, useRef } from "react";
 import { useAccount } from "wagmi";
 import { Game, GameStatus } from "@onchain-checkers/shared-types";
 import { useExistingSocket } from "../lib/useSocket";
@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
+import { useVirtualizer } from "@tanstack/react-virtual";
 
 interface ActiveGamesProps {
   onGameJoined: (gameId: string) => void;
@@ -23,6 +24,7 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
     totalStaked: 0,
   });
   const [isLoading, setIsLoading] = useState(true);
+  const parentRef = useRef<HTMLDivElement>(null);
 
   const updateGames = useCallback((gamesList: Game[]) => {
     // Filter to only show live games (PLAYING or WAITING status)
@@ -145,19 +147,6 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
     onGameJoined(gameId);
   };
 
-  if (isLoading) {
-    return (
-      <div className="min-h-[400px] flex items-center justify-center">
-        <div className="text-center">
-          <div className="w-12 h-12 border-4 border-[color:var(--divider)] border-t-[color:var(--text-accent)] rounded-full animate-spin mx-auto mb-4"></div>
-          <p className="font-medium text-[color:var(--text-primary)]">
-            Loading active games...
-          </p>
-        </div>
-      </div>
-    );
-  }
-
   // Separate games: My active game vs waiting games
   const myActiveGame = games.find(
     (g) =>
@@ -170,6 +159,28 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
   const joinableGames = games.filter(
     (g) => g.status === GameStatus.WAITING && !g.player2_id && g.matchmaking_type === "auto"
   );
+
+  // Virtual scrolling for joinable games list (improves performance with many games)
+  // Must be called before any conditional returns (React Hooks rule)
+  const rowVirtualizer = useVirtualizer({
+    count: joinableGames.length,
+    getScrollElement: () => parentRef.current,
+    estimateSize: () => 120, // Estimated height of each game card
+    overscan: 5, // Number of items to render outside of the visible area
+  });
+
+  if (isLoading) {
+    return (
+      <div className="min-h-[400px] flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-12 h-12 border-4 border-[color:var(--divider)] border-t-[color:var(--text-accent)] rounded-full animate-spin mx-auto mb-4"></div>
+          <p className="font-medium text-[color:var(--text-primary)]">
+            Loading active games...
+          </p>
+        </div>
+      </div>
+    );
+  }
 
   const renderMyActiveGameCard = (game: Game) => {
     const player1Short = game.player1_id
@@ -492,7 +503,38 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
                   💡 <strong>Game Discovery:</strong> Join any game below to accept their stake amount and rule type. Perfect for quick matches!
                 </p>
               </div>
-              {joinableGames.map((game) => renderJoinableGameCard(game))}
+              <div
+                ref={parentRef}
+                className="max-h-[600px] overflow-auto"
+                style={{
+                  contain: 'strict',
+                }}
+              >
+                <div
+                  style={{
+                    height: `${rowVirtualizer.getTotalSize()}px`,
+                    width: '100%',
+                    position: 'relative',
+                  }}
+                >
+                  {rowVirtualizer.getVirtualItems().map((virtualItem) => (
+                    <div
+                      key={virtualItem.key}
+                      style={{
+                        position: 'absolute',
+                        top: 0,
+                        left: 0,
+                        width: '100%',
+                        transform: `translateY(${virtualItem.start}px)`,
+                      }}
+                    >
+                      <div className="pb-3">
+                        {renderJoinableGameCard(joinableGames[virtualItem.index])}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
             </div>
           ) : (
             <Card className="p-8 text-center sm:p-10">

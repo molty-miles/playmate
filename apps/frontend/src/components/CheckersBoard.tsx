@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useMemo, useState, useCallback } from "react";
+import { memo, useEffect, useMemo, useState, useCallback, useRef } from "react";
 import { getPieceAt, MoveValidator, getRuleConfig } from "@onchain-checkers/game-engine";
 import {
   BoardState,

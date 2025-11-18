@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { Providers } from "./providers";
 import { ErrorBoundary } from "../components/ErrorBoundary";
+import { ServiceWorkerRegistration } from "../components/ServiceWorkerRegistration";
 
 const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://onchain-checkers.vercel.app";
 const normalizedAppUrl = appUrl.endsWith("/") ? appUrl.slice(0, -1) : appUrl;
@@ -99,7 +100,10 @@ export default function RootLayout({
     <html lang="en">
       <body>
         <ErrorBoundary>
-          <Providers>{children}</Providers>
+          <Providers>
+            <ServiceWorkerRegistration />
+            {children}
+          </Providers>
         </ErrorBoundary>
       </body>
     </html>

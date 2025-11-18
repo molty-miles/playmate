@@ -6,12 +6,34 @@ import type { Game } from "@onchain-checkers/shared-types";
 import { useAccount, useDisconnect } from "wagmi";
 import Link from "next/link";
 import Image from "next/image";
+import dynamic from "next/dynamic";
 
-import { Lobby } from "@/components/Lobby";
-import { GameRoom } from "@/components/GameRoom";
-import { Dashboard } from "@/components/Dashboard";
-import { ActiveGames } from "@/components/ActiveGames";
-import { FreePlayLobby } from "@/components/FreePlayLobby";
+// Lazy load heavy components
+const Lobby = dynamic(() => import("@/components/Lobby").then(mod => ({ default: mod.Lobby })), {
+  loading: () => <div className="flex items-center justify-center p-8"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[color:var(--text-primary)]"></div></div>,
+  ssr: false
+});
+
+const GameRoom = dynamic(() => import("@/components/GameRoom").then(mod => ({ default: mod.GameRoom })), {
+  loading: () => <div className="flex items-center justify-center p-8"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[color:var(--text-primary)]"></div></div>,
+  ssr: false
+});
+
+const Dashboard = dynamic(() => import("@/components/Dashboard").then(mod => ({ default: mod.Dashboard })), {
+  loading: () => <div className="flex items-center justify-center p-8"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[color:var(--text-primary)]"></div></div>,
+  ssr: false
+});
+
+const ActiveGames = dynamic(() => import("@/components/ActiveGames").then(mod => ({ default: mod.ActiveGames })), {
+  loading: () => <div className="flex items-center justify-center p-8"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[color:var(--text-primary)]"></div></div>,
+  ssr: false
+});
+
+const FreePlayLobby = dynamic(() => import("@/components/FreePlayLobby").then(mod => ({ default: mod.FreePlayLobby })), {
+  loading: () => <div className="flex items-center justify-center p-8"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[color:var(--text-primary)]"></div></div>,
+  ssr: false
+});
+
 import { ConnectWallet } from "@/components/ConnectWallet";
 import { useTheme } from "@/lib/ThemeContext";
 import { useExistingSocket } from "@/lib/useSocket";
