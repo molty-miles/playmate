@@ -59,12 +59,12 @@ export function ChatPanel({
 
   return (
     <>
-      {/* Chat Toggle Button */}
+      {/* Chat Toggle Button - Positioned on right side, clearly separated from game controls */}
       {!isOpen && (
         <Button
           type="button"
           variant="ghost"
-          className="fixed bottom-24 right-4 md:bottom-6 md:right-6 z-50 h-14 w-14 rounded-full border-2 border-[color:var(--primary)] bg-[color:var(--card)] shadow-xl transition hover:bg-[color:var(--primary)]/10 hover:scale-110 relative"
+          className="fixed right-4 top-[45vh] md:right-8 md:top-[40vh] z-50 h-14 w-14 rounded-full border-2 border-[color:var(--primary)] bg-[color:var(--card)] shadow-xl transition hover:bg-[color:var(--primary)]/10 hover:scale-110 relative"
           onClick={onToggle}
           title="Open chat"
           aria-label="Open chat"
@@ -78,20 +78,26 @@ export function ChatPanel({
         </Button>
       )}
 
-      {/* Chat Panel */}
+      {/* Chat Panel - Compact bottom sheet design */}
       {isOpen && (
         <div
           className={cn(
             "fixed z-50 border border-[color:var(--card-border)] bg-[color:var(--card)] shadow-[0_20px_50px_rgba(0,0,0,0.3)] backdrop-blur-sm",
             "flex flex-col",
-            // Mobile: bottom sheet style
-            "bottom-0 left-0 right-0 h-[60vh] rounded-t-3xl md:rounded-3xl",
-            // Desktop: side panel
-            "md:bottom-6 md:right-6 md:left-auto md:h-[500px] md:w-[350px]"
+            "transition-all duration-300 ease-in-out",
+            // Mobile: compact bottom sheet (35% height)
+            "bottom-0 left-0 right-0 h-[35vh] max-h-[400px] min-h-[280px] rounded-t-3xl",
+            // Desktop: side panel (adjusted height)
+            "md:bottom-6 md:right-6 md:left-auto md:h-[420px] md:w-[350px] md:rounded-3xl"
           )}
         >
+          {/* Draggable Handle - Bottom sheet indicator (mobile only) */}
+          <div className="md:hidden pt-2 pb-1 flex items-center justify-center">
+            <div className="w-12 h-1 rounded-full bg-[color:var(--border)] opacity-50"></div>
+          </div>
+
           {/* Header */}
-          <div className="flex items-center justify-between border-b border-[color:var(--border)] px-4 py-3">
+          <div className="flex items-center justify-between border-b border-[color:var(--border)] px-4 py-3 flex-shrink-0">
             <div className="flex items-center gap-2">
               <MessageCircle className="h-5 w-5 text-[color:var(--primary)]" />
               <span className="font-semibold text-[color:var(--text-primary)]">Chat</span>
@@ -100,7 +106,7 @@ export function ChatPanel({
               type="button"
               variant="ghost"
               size="sm"
-              className="h-8 w-8 rounded-full p-0"
+              className="h-8 w-8 rounded-full p-0 hover:bg-[color:var(--muted)] transition"
               onClick={onToggle}
               title="Close chat"
               aria-label="Close chat"
@@ -156,8 +162,8 @@ export function ChatPanel({
             <div ref={messagesEndRef} />
           </div>
 
-          {/* Input */}
-          <div className="border-t border-[color:var(--border)] p-4">
+          {/* Input - Fixed at bottom */}
+          <div className="border-t border-[color:var(--border)] p-3 md:p-4 flex-shrink-0 bg-[color:var(--card)]">
             <div className="flex gap-2">
               <input
                 type="text"
@@ -165,12 +171,12 @@ export function ChatPanel({
                 onChange={(e) => setInputMessage(e.target.value)}
                 onKeyPress={handleKeyPress}
                 placeholder="Type a message..."
-                className="flex-1 rounded-2xl border border-[color:var(--border)] bg-[color:var(--background)] px-4 py-2 text-sm text-[color:var(--text-primary)] placeholder:text-[color:var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[color:var(--ring)]"
+                className="flex-1 rounded-2xl border border-[color:var(--border)] bg-[color:var(--background)] px-4 py-2.5 text-sm text-[color:var(--text-primary)] placeholder:text-[color:var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[color:var(--primary)] transition"
                 maxLength={500}
               />
               <Button
                 type="button"
-                className="h-10 w-10 rounded-full p-0"
+                className="h-10 w-10 rounded-full p-0 flex-shrink-0"
                 onClick={handleSend}
                 disabled={!inputMessage.trim()}
                 title="Send message"
@@ -179,7 +185,7 @@ export function ChatPanel({
                 <Send className="h-4 w-4" />
               </Button>
             </div>
-            <div className="mt-2 text-xs text-[color:var(--text-muted)] text-center">
+            <div className="mt-1.5 text-xs text-[color:var(--text-muted)] text-center hidden md:block">
               Supports emojis: 😊 🎮 👍 ❤️ 🔥
             </div>
           </div>
