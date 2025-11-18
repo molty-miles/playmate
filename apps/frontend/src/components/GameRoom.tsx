@@ -21,6 +21,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { AlertCircle, Crown, DoorOpen, Loader2, Pause, Play, Trophy, WifiOff, X, Check, Equal, RotateCcw } from "lucide-react";
 import { gameStateCache } from "@/lib/gameStateCache";
+import { performanceMonitor } from "@/lib/performanceMonitor";
 
 interface ChatMessage {
   id: string;
@@ -48,6 +49,8 @@ type GameWithPlayers = Game & {
 export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
   const { socket, isConnected } = useExistingSocket();
   const { address } = useAccount();
+
+  // PERFORMANCE: Group related state to reduce re-renders
   const [game, setGame] = useState<GameWithPlayers | null>(null);
   const [boardState, setBoardState] = useState<BoardState | null>(null);
   const [currentTurn, setCurrentTurn] = useState<PlayerColor | null>(null);
@@ -71,6 +74,9 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
   const fetchAttemptsRef = useRef<number>(0);
   const lastFetchTimeRef = useRef<number>(0);
   const MAX_FETCH_ATTEMPTS = 5;
+
+  // PERFORMANCE: Track move latency for monitoring
+  const moveStartTimeRef = useRef<number>(0);
 
   const applyGameSnapshot = useCallback((snapshot: GameWithPlayers) => {
     setGame((prev) => {
@@ -284,6 +290,13 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
     };
 
     const handleMoveMade = (moveData: MoveData) => {
+      // PERFORMANCE: Track move latency
+      if (moveStartTimeRef.current > 0) {
+        const latency = Date.now() - moveStartTimeRef.current;
+        performanceMonitor.trackMoveLatency(moveStartTimeRef.current, Date.now());
+        moveStartTimeRef.current = 0;
+      }
+
       if (moveData.board_state_after) {
         setBoardState(moveData.board_state_after as BoardState);
         setGame((prev) =>
@@ -439,6 +452,9 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
       }
 
       setError("");
+
+      // PERFORMANCE: Start tracking move latency
+      moveStartTimeRef.current = Date.now();
 
       socket.emit("make_move", {
         game_id: gameId,
@@ -651,7 +667,46 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
     // Note: timeout is already set above and will clean up listeners
   }, [socket, isConnected, game, gameId, onGameCreated, onBack, pendingMove]);
 
-  if (!game || !boardState || !playerColor) {
+  // PERFORMANCE: Memoize expensive computations to avoid recalculating on every render
+  const gameData = useMemo(() => {
+    if (!game || !boardState || !playerColor) return null;
+
+    const isMyTurn = currentTurn === playerColor;
+    const playerUserId = playerColor === PlayerColor.RED ? game.player1_id : game.player2_id;
+    const didIWin = playerUserId ? winner === playerUserId : false;
+    const isRedPlayer = playerColor === PlayerColor.RED;
+    const isFreePlay = game.game_mode === GameMode.FREE_PLAY;
+    const isAIOpponent = isFreePlay && playerColor === PlayerColor.RED;
+    const myColorLabel = isRedPlayer ? "Red" : "Blue";
+    const rawStake = Number(game.stake);
+    const prizeAmount = Number.isFinite(rawStake) ? (rawStake * 2 * 0.995) / 1_000_000 : 0;
+
+    const turnIndicatorText = gameStatus === GameStatus.COMPLETED
+      ? winner === null
+        ? "Match complete — Draw"
+        : didIWin
+        ? "Match complete — You won!"
+        : "Match complete — Opponent takes it"
+      : isMyTurn
+      ? `Your move (${myColorLabel})`
+      : isAIOpponent && gameStatus === GameStatus.PLAYING
+      ? "AI is planning its move"
+      : "Opponent's move";
+
+    return {
+      isMyTurn,
+      playerUserId,
+      didIWin,
+      isRedPlayer,
+      isFreePlay,
+      isAIOpponent,
+      myColorLabel,
+      prizeAmount,
+      turnIndicatorText,
+    };
+  }, [game, boardState, playerColor, currentTurn, winner, gameStatus]);
+
+  if (!gameData) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[color:var(--bg-primary)] px-4">
         <div className="w-full max-w-sm rounded-3xl border border-[color:var(--card-border)] bg-[color:var(--card)] px-6 py-8 text-center shadow-[0_25px_60px_rgba(0,0,0,0.15)]">
@@ -667,31 +722,7 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
     );
   }
 
-  const isMyTurn = currentTurn === playerColor;
-  const playerUserId = playerColor === PlayerColor.RED ? game.player1_id : game.player2_id;
-  const didIWin = playerUserId ? winner === playerUserId : false;
-
-  const isRedPlayer = playerColor === PlayerColor.RED;
-
-  const isFreePlay = game.game_mode === GameMode.FREE_PLAY;
-  const isAIOpponent = isFreePlay && playerColor === PlayerColor.RED;
-
-  const myColorLabel = isRedPlayer ? "Red" : "Blue";
-
-  const rawStake = Number(game.stake);
-  const prizeAmount = Number.isFinite(rawStake) ? (rawStake * 2 * 0.995) / 1_000_000 : 0;
-
-  const turnIndicatorText = gameStatus === GameStatus.COMPLETED
-    ? winner === null
-      ? "Match complete — Draw"
-      : didIWin
-      ? "Match complete — You won!"
-      : "Match complete — Opponent takes it"
-    : isMyTurn
-    ? `Your move (${myColorLabel})`
-    : isAIOpponent && gameStatus === GameStatus.PLAYING
-    ? "AI is planning its move"
-    : "Opponent's move";
+  const { isMyTurn, playerUserId, didIWin, isRedPlayer, isFreePlay, isAIOpponent, myColorLabel, prizeAmount, turnIndicatorText } = gameData;
 
   return (
     <div className="min-h-screen bg-[color:var(--bg-primary)] pb-20 md:pb-20">

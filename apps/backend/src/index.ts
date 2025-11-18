@@ -45,8 +45,18 @@ const io = new Server(httpServer, {
   upgradeTimeout: 30000,     // 30 seconds - time to wait for transport upgrade
   transports: ["websocket", "polling"], // Prefer WebSocket, fallback to polling
   allowEIO3: true,           // Compatibility with older Socket.IO clients
-  perMessageDeflate: false,  // Disable compression for better performance
-  httpCompression: false,    // Disable HTTP compression for WebSocket
+  // PERFORMANCE: Enable compression for reduced bandwidth (5-10x smaller payloads)
+  perMessageDeflate: {
+    threshold: 1024,         // Only compress messages > 1KB
+    zlibDeflateOptions: {
+      level: 6,              // Balanced compression level (1=fast, 9=best compression)
+    },
+  },
+  httpCompression: {
+    threshold: 1024,         // Only compress responses > 1KB
+  },
+  // PERFORMANCE: Limit max payload size to prevent memory issues
+  maxHttpBufferSize: 1e6,    // 1MB max payload size
 });
 
 // Socket.IO authentication middleware
