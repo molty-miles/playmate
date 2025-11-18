@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { MessageCircle, X, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -36,11 +36,31 @@ export function ChatPanel({
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  // Draggable handle state
+  // Draggable handle state (for resizing panel)
   const [isDragging, setIsDragging] = useState(false);
   const [dragStartY, setDragStartY] = useState(0);
   const [currentHeight, setCurrentHeight] = useState(35); // Default 35vh
   const [dragOffset, setDragOffset] = useState(0);
+
+  // Draggable button state (for repositioning button)
+  const [buttonPosition, setButtonPosition] = useState<{ x: number; y: number } | null>(null);
+  const [isButtonDragging, setIsButtonDragging] = useState(false);
+  const [buttonDragStart, setButtonDragStart] = useState<{ x: number; y: number } | null>(null);
+  const [hasDragged, setHasDragged] = useState(false);
+  const buttonRef = useRef<HTMLButtonElement>(null);
+
+  // Load saved button position from localStorage
+  useEffect(() => {
+    const saved = localStorage.getItem(`chat-button-position-${gameId}`);
+    if (saved) {
+      try {
+        const pos = JSON.parse(saved);
+        setButtonPosition(pos);
+      } catch (e) {
+        // Invalid saved position, use default
+      }
+    }
+  }, [gameId]);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -135,17 +155,141 @@ export function ChatPanel({
     }
   };
 
+  // Draggable button handlers
+  const handleButtonDragStart = useCallback((clientX: number, clientY: number) => {
+    setIsButtonDragging(true);
+    setHasDragged(false);
+
+    // Get current button position
+    const button = buttonRef.current;
+    if (button) {
+      const rect = button.getBoundingClientRect();
+      setButtonDragStart({
+        x: clientX - rect.left,
+        y: clientY - rect.top,
+      });
+    }
+  }, []);
+
+  const handleButtonDragMove = useCallback((clientX: number, clientY: number) => {
+    if (!isButtonDragging || !buttonDragStart) return;
+
+    setHasDragged(true); // Mark that actual dragging occurred
+
+    const viewportWidth = window.innerWidth;
+    const viewportHeight = window.innerHeight;
+    const buttonSize = 56; // 14 * 4 (h-14 w-14)
+
+    // Calculate new position
+    let newX = clientX - buttonDragStart.x;
+    let newY = clientY - buttonDragStart.y;
+
+    // Keep within viewport bounds with padding
+    const padding = 16;
+    newX = Math.max(padding, Math.min(viewportWidth - buttonSize - padding, newX));
+    newY = Math.max(padding, Math.min(viewportHeight - buttonSize - padding, newY));
+
+    setButtonPosition({ x: newX, y: newY });
+  }, [isButtonDragging, buttonDragStart]);
+
+  const handleButtonDragEnd = useCallback(() => {
+    if (isButtonDragging && buttonPosition) {
+      // Save position to localStorage
+      localStorage.setItem(`chat-button-position-${gameId}`, JSON.stringify(buttonPosition));
+    }
+    setIsButtonDragging(false);
+    setButtonDragStart(null);
+  }, [isButtonDragging, buttonPosition, gameId]);
+
+  // Mouse events
+  const handleMouseDown = (e: React.MouseEvent) => {
+    e.preventDefault();
+    handleButtonDragStart(e.clientX, e.clientY);
+  };
+
+  const handleMouseMove = useCallback((e: MouseEvent) => {
+    e.preventDefault();
+    handleButtonDragMove(e.clientX, e.clientY);
+  }, [handleButtonDragMove]);
+
+  const handleMouseUp = useCallback(() => {
+    handleButtonDragEnd();
+  }, [handleButtonDragEnd]);
+
+  // Touch events
+  const handleTouchStartButton = (e: React.TouchEvent) => {
+    const touch = e.touches[0];
+    handleButtonDragStart(touch.clientX, touch.clientY);
+  };
+
+  const handleTouchMoveButton = useCallback((e: TouchEvent) => {
+    e.preventDefault();
+    const touch = e.touches[0];
+    handleButtonDragMove(touch.clientX, touch.clientY);
+  }, [handleButtonDragMove]);
+
+  const handleTouchEndButton = useCallback(() => {
+    handleButtonDragEnd();
+  }, [handleButtonDragEnd]);
+
+  // Add/remove event listeners for dragging
+  useEffect(() => {
+    if (isButtonDragging) {
+      window.addEventListener("mousemove", handleMouseMove);
+      window.addEventListener("mouseup", handleMouseUp);
+      window.addEventListener("touchmove", handleTouchMoveButton, { passive: false });
+      window.addEventListener("touchend", handleTouchEndButton);
+
+      return () => {
+        window.removeEventListener("mousemove", handleMouseMove);
+        window.removeEventListener("mouseup", handleMouseUp);
+        window.removeEventListener("touchmove", handleTouchMoveButton);
+        window.removeEventListener("touchend", handleTouchEndButton);
+      };
+    }
+  }, [isButtonDragging, handleMouseMove, handleMouseUp, handleTouchMoveButton, handleTouchEndButton]);
+
+  // Handle button click vs drag
+  const handleButtonClick = (e: React.MouseEvent | React.TouchEvent) => {
+    // Only trigger toggle if button wasn't actually dragged
+    if (!hasDragged) {
+      onToggle();
+    }
+  };
+
   return (
     <>
-      {/* Chat Toggle Button - Positioned on right side, clearly separated from game controls */}
+      {/* Chat Toggle Button - Draggable, can be positioned anywhere */}
       {!isOpen && (
         <Button
+          ref={buttonRef}
           type="button"
           variant="ghost"
-          className="fixed right-4 bottom-20 md:right-6 md:bottom-6 z-[60] h-14 w-14 rounded-full border-2 border-[color:var(--primary)] bg-[color:var(--card)] shadow-xl transition hover:bg-[color:var(--primary)]/10 hover:scale-110 relative"
-          onClick={onToggle}
-          title="Open chat"
-          aria-label="Open chat"
+          className={cn(
+            "fixed z-[60] h-14 w-14 rounded-full border-2 border-[color:var(--primary)] bg-[color:var(--card)] shadow-xl relative",
+            isButtonDragging
+              ? "cursor-grabbing scale-110"
+              : "cursor-grab transition hover:bg-[color:var(--primary)]/10 hover:scale-110"
+          )}
+          style={
+            buttonPosition
+              ? {
+                  left: `${buttonPosition.x}px`,
+                  top: `${buttonPosition.y}px`,
+                  right: "auto",
+                  bottom: "auto",
+                }
+              : {
+                  // Default position
+                  right: "1rem",
+                  bottom: "5rem",
+                }
+          }
+          onClick={handleButtonClick}
+          onMouseDown={handleMouseDown}
+          onTouchStart={handleTouchStartButton}
+          title="Drag to reposition, click to open chat"
+          aria-label="Draggable chat button"
         >
           <MessageCircle className="h-6 w-6 text-[color:var(--primary)]" />
           {unreadCount > 0 && (

@@ -35,6 +35,7 @@ interface GameRoomProps {
   gameId: string;
   onBack: () => void;
   onGameCreated?: (gameId: string) => void;
+  onCompetitiveGameStateChange?: (isActive: boolean) => void;
 }
 
 type GameWithPlayers = Game & {
@@ -46,7 +47,7 @@ type GameWithPlayers = Game & {
   turn_time_remaining_seconds?: number | null;
 };
 
-export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
+export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameStateChange }: GameRoomProps) {
   const { socket, isConnected } = useExistingSocket();
   const { address } = useAccount();
 
@@ -652,6 +653,25 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
       });
     }
   }, [socket, isConnected, game, gameId, gameStatus, address, onGameCreated, onBack, pendingMove]);
+
+  // Track active competitive game state for navigation protection
+  useEffect(() => {
+    if (!onCompetitiveGameStateChange) return;
+
+    const isActiveCompetitiveGame =
+      game &&
+      game.game_mode === GameMode.COMPETITIVE &&
+      gameStatus === GameStatus.PLAYING;
+
+    onCompetitiveGameStateChange(!!isActiveCompetitiveGame);
+
+    // Cleanup: clear active state when component unmounts or game ends
+    return () => {
+      if (gameStatus !== GameStatus.PLAYING) {
+        onCompetitiveGameStateChange(false);
+      }
+    };
+  }, [game, gameStatus, onCompetitiveGameStateChange]);
 
   const handleAcceptRematch = useCallback(() => {
     if (!socket || !isConnected) {

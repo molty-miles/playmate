@@ -9,6 +9,7 @@ import { useExistingSocket } from "@/lib/useSocket";
 import { cn } from "@/lib/utils";
 
 interface UserStats {
+  userId?: string; // User's database ID for comparison
   totalGames: number;
   totalWins: number;
   totalLosses: number;
@@ -457,8 +458,9 @@ export function Dashboard() {
                   {stats.recentGames.length > 0 ? (
                     <div className="space-y-3">
                       {stats.recentGames.slice(0, 5).map((game) => {
-                        const isWin = game.winner_id === address;
-                        const opponent = game.player1_id === address ? game.player2_id : game.player1_id;
+                        // Use userId from stats to correctly determine wins/losses
+                        const isWin = game.winner_id === stats.userId;
+                        const opponent = game.player1_id === stats.userId ? game.player2_id : game.player1_id;
 
                         return (
                           <div

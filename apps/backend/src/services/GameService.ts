@@ -742,23 +742,36 @@ export class GameService {
           // Update user stats only for competitive games
           const isFreePlay = this.isFreePlayGame(updatedGame);
           if (!isFreePlay) {
-            // Update winner's stats
+            // Calculate winner's earnings: total stakes (stake * 2) minus 0.5% platform fee
+            const totalStakes = updatedGame.stake * BigInt(2);
+            const platformFee = totalStakes * BigInt(5) / BigInt(1000); // 0.5% fee
+            const winnerEarnings = totalStakes - platformFee;
+
+            // Update player1's stats
+            const isPlayer1Winner = winnerId === updatedGame.player1_id;
             await tx
               .update(users)
               .set({
                 total_games: sql`${users.total_games} + 1`,
-                total_wins: sql`${users.total_wins} + ${winnerId === updatedGame.player1_id ? 1 : 0}`,
+                total_wins: sql`${users.total_wins} + ${isPlayer1Winner ? 1 : 0}`,
+                total_earned: isPlayer1Winner
+                  ? sql`${users.total_earned} + ${winnerEarnings}`
+                  : users.total_earned,
                 updated_at: new Date(),
               })
               .where(eq(users.id, updatedGame.player1_id));
 
-            // Update loser's stats
+            // Update player2's stats
             if (updatedGame.player2_id && updatedGame.player2_id !== updatedGame.player1_id) {
+              const isPlayer2Winner = winnerId === updatedGame.player2_id;
               await tx
                 .update(users)
                 .set({
                   total_games: sql`${users.total_games} + 1`,
-                  total_wins: sql`${users.total_wins} + ${winnerId === updatedGame.player2_id ? 1 : 0}`,
+                  total_wins: sql`${users.total_wins} + ${isPlayer2Winner ? 1 : 0}`,
+                  total_earned: isPlayer2Winner
+                    ? sql`${users.total_earned} + ${winnerEarnings}`
+                    : users.total_earned,
                   updated_at: new Date(),
                 })
                 .where(eq(users.id, updatedGame.player2_id));

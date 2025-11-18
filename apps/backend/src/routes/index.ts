@@ -1,6 +1,6 @@
 import { Router, type Router as ExpressRouter } from "express";
 import { db, users, games, leaderboard } from "../db";
-import { desc, eq, inArray } from "drizzle-orm";
+import { desc, eq, inArray, or } from "drizzle-orm";
 import { SignatureService } from "../services/SignatureService";
 import { GameService } from "../services/GameService";
 import { AppError } from "../middleware/errorHandler";
@@ -104,10 +104,16 @@ apiRouter.get("/users/:address/stats", async (req, res, next) => {
     }
 
     // Get recent competitive games (exclude free play)
+    // Fetch games where user is either player1 or player2
     const recentGames = await db
       .select()
       .from(games)
-      .where(eq(games.player1_id, user.id))
+      .where(
+        or(
+          eq(games.player1_id, user.id),
+          eq(games.player2_id, user.id)
+        )
+      )
       .orderBy(desc(games.created_at))
       .limit(10);
 
@@ -122,6 +128,7 @@ apiRouter.get("/users/:address/stats", async (req, res, next) => {
     res.json({
       success: true,
       data: serializeBigInts({
+        userId: user.id, // Include user ID for frontend comparison
         totalGames,
         totalWins,
         totalLosses,

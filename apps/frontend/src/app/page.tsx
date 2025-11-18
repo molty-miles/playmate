@@ -53,6 +53,7 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import {
+  AlertCircle,
   BarChart3,
   Check,
   Copy,
@@ -92,6 +93,11 @@ export default function Home() {
   const [copyState, setCopyState] = useState<"idle" | "copied">("idle");
   const [showManualConnect, setShowManualConnect] = useState(false);
 
+  // Track if there's an active competitive game to prevent accidental navigation
+  const [hasActiveCompetitiveGame, setHasActiveCompetitiveGame] = useState(false);
+  const [showNavigationWarning, setShowNavigationWarning] = useState(false);
+  const [pendingNavigation, setPendingNavigation] = useState<View | null>(null);
+
   useEffect(() => {
     if (!socket) return;
 
@@ -121,6 +127,23 @@ export default function Home() {
     }
   }, [isFarcasterReady, isFarcaster, user, isConnected]);
 
+  // Browser navigation protection - warn user before closing/refreshing during active competitive game
+  useEffect(() => {
+    if (!hasActiveCompetitiveGame) return;
+
+    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = "You have an active competitive match. Leaving will forfeit the game!";
+      return "You have an active competitive match. Leaving will forfeit the game!";
+    };
+
+    window.addEventListener("beforeunload", handleBeforeUnload);
+
+    return () => {
+      window.removeEventListener("beforeunload", handleBeforeUnload);
+    };
+  }, [hasActiveCompetitiveGame]);
+
   const handleGameCreated = (gameId: string) => {
     setCurrentGameId(gameId);
     setCurrentView("game");
@@ -132,8 +155,54 @@ export default function Home() {
   };
 
   const handleBackToLobby = () => {
+    // If there's an active competitive game, show warning
+    if (hasActiveCompetitiveGame) {
+      setShowNavigationWarning(true);
+      setPendingNavigation("play");
+      return;
+    }
+
     setCurrentGameId(null);
     setCurrentView("play");
+    setHasActiveCompetitiveGame(false);
+  };
+
+  const handleSafeNavigation = (targetView: View) => {
+    // If there's an active competitive game and user is trying to navigate away from game view
+    if (hasActiveCompetitiveGame && currentView === "game" && targetView !== "game") {
+      setShowNavigationWarning(true);
+      setPendingNavigation(targetView);
+      return;
+    }
+
+    setCurrentView(targetView);
+  };
+
+  const handleConfirmNavigationForfeit = () => {
+    if (!socket || !currentGameId) {
+      setShowNavigationWarning(false);
+      return;
+    }
+
+    // Emit forfeit event
+    socket.emit("forfeit_game", { game_id: currentGameId });
+
+    // Complete the navigation
+    setHasActiveCompetitiveGame(false);
+    setShowNavigationWarning(false);
+
+    if (pendingNavigation) {
+      setCurrentView(pendingNavigation);
+      setPendingNavigation(null);
+    }
+
+    // Reset game state
+    setCurrentGameId(null);
+  };
+
+  const handleCancelNavigation = () => {
+    setShowNavigationWarning(false);
+    setPendingNavigation(null);
   };
 
   const handleLogout = () => {
@@ -334,7 +403,7 @@ export default function Home() {
           <div className="hidden md:flex md:flex-1 md:items-center md:justify-end md:gap-2">
             <Tabs
               value={currentView === "game" ? "active" : currentView}
-              onValueChange={(value) => setCurrentView(value as View)}
+              onValueChange={(value) => handleSafeNavigation(value as View)}
               className="hidden md:flex"
             >
               <TabsList>
@@ -415,9 +484,52 @@ export default function Home() {
             gameId={currentGameId}
             onBack={handleBackToLobby}
             onGameCreated={handleGameCreated}
+            onCompetitiveGameStateChange={setHasActiveCompetitiveGame}
           />
         )}
       </main>
+
+      {/* Forfeiture Warning Dialog */}
+      {showNavigationWarning && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-[color:var(--card-border)] bg-[color:var(--card)] p-6 shadow-2xl">
+            <div className="mb-4 flex items-center gap-3">
+              <div className="flex h-12 w-12 items-center justify-center rounded-full bg-red-500/15">
+                <AlertCircle className="h-6 w-6 text-red-500" />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-[color:var(--text-primary)]">
+                  Forfeit Competitive Match?
+                </h3>
+                <p className="text-sm text-[color:var(--text-muted)]">
+                  This action cannot be undone
+                </p>
+              </div>
+            </div>
+
+            <p className="mb-6 text-sm text-[color:var(--text-secondary)]">
+              You are in an active competitive match. Leaving now will forfeit the game, your opponent will be declared the winner, and you will lose your stake.
+            </p>
+
+            <div className="flex gap-3">
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={handleCancelNavigation}
+              >
+                Stay in Match
+              </Button>
+              <Button
+                variant="destructive"
+                className="flex-1 bg-red-500 hover:bg-red-600 text-white"
+                onClick={handleConfirmNavigationForfeit}
+              >
+                Forfeit & Leave
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <nav
         className={cn(
@@ -440,7 +552,7 @@ export default function Home() {
                   "text-[color:var(--text-muted)]",
                   active && "bg-[color:var(--tab-active-bg)] text-[color:var(--text-primary)] shadow-soft"
                 )}
-                onClick={() => setCurrentView(value)}
+                onClick={() => handleSafeNavigation(value)}
               >
                 <Icon
                   className={cn(
