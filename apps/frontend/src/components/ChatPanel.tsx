@@ -137,12 +137,12 @@ export function ChatPanel({
 
   return (
     <>
-      {/* Chat Toggle Button - Positioned on right side, clearly separated from game controls */}
+      {/* Chat Toggle Button - Positioned on left side, clearly separated from game controls */}
       {!isOpen && (
         <Button
           type="button"
           variant="ghost"
-          className="fixed right-4 bottom-20 md:right-6 md:bottom-6 z-[60] h-14 w-14 rounded-full border-2 border-[color:var(--primary)] bg-[color:var(--card)] shadow-xl transition hover:bg-[color:var(--primary)]/10 hover:scale-110 relative"
+          className="fixed left-4 bottom-20 md:left-6 md:bottom-6 z-[60] h-14 w-14 rounded-full border-2 border-[color:var(--primary)] bg-[color:var(--card)] shadow-xl transition hover:bg-[color:var(--primary)]/10 hover:scale-110 relative"
           onClick={onToggle}
           title="Open chat"
           aria-label="Open chat"
@@ -166,7 +166,7 @@ export function ChatPanel({
             // Mobile: compact bottom sheet with dynamic height
             "bottom-0 left-0 right-0 max-h-[75vh] min-h-[280px] rounded-t-3xl",
             // Desktop: side panel (fixed height)
-            "md:bottom-6 md:right-6 md:left-auto md:h-[420px] md:w-[350px] md:rounded-3xl"
+            "md:bottom-6 md:left-6 md:right-auto md:h-[420px] md:w-[350px] md:rounded-3xl"
           )}
           style={{
             height: window.innerWidth < 768 ? getEffectiveHeight() : undefined,
