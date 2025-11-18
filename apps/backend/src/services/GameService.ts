@@ -756,7 +756,7 @@ export class GameService {
                 total_wins: sql`${users.total_wins} + ${isPlayer1Winner ? 1 : 0}`,
                 total_earned: isPlayer1Winner
                   ? sql`${users.total_earned} + ${winnerEarnings}`
-                  : users.total_earned,
+                  : sql`${users.total_earned}`,
                 updated_at: new Date(),
               })
               .where(eq(users.id, updatedGame.player1_id));
@@ -771,7 +771,7 @@ export class GameService {
                   total_wins: sql`${users.total_wins} + ${isPlayer2Winner ? 1 : 0}`,
                   total_earned: isPlayer2Winner
                     ? sql`${users.total_earned} + ${winnerEarnings}`
-                    : users.total_earned,
+                    : sql`${users.total_earned}`,
                   updated_at: new Date(),
                 })
                 .where(eq(users.id, updatedGame.player2_id));
