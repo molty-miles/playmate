@@ -71,13 +71,13 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
     if (!socket) return;
 
     const handleGameCreated = (game: any) => {
-      setIsCreating(false);
-
+      // Only clear isCreating for invite games - automatch games should wait for matching
       if (game.matchmaking_type === "invite" && game.invite_code) {
+        setIsCreating(false);
         setCreatedGame({ id: game.id, invite_code: game.invite_code });
-      } else {
-        onGameCreated(game.id);
       }
+      // For automatch games, keep isCreating true and show "Searching for opponent..." state
+      // Don't navigate until game_matched event is received
     };
 
     const handleGameMatched = (game: any) => {
@@ -351,7 +351,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
                   onClick={handleCreateGame}
                   disabled={!isConnected || isCreating}
                 >
-                  {isCreating ? "Creating match..." : "Play"}
+                  {isCreating ? (matchmakingType === MatchmakingType.AUTO ? "Searching for opponent..." : "Creating match...") : "Play"}
                 </Button>
               </div>
             </div>
@@ -541,7 +541,7 @@ function CreateMatchSection({
               onClick={handleCreateGame}
               disabled={!isConnected || isCreating}
             >
-              {isCreating ? "Creating match..." : "Play"}
+              {isCreating ? (matchmakingType === MatchmakingType.AUTO ? "Searching for opponent..." : "Creating match...") : "Play"}
             </Button>
           </div>
         </div>

@@ -579,6 +579,197 @@ export function setupSocketHandlers(io: Server) {
       }
     });
 
+    // Request rematch
+    socket.on("request_rematch", async (data: { game_id: string }) => {
+      try {
+        const sessionUserId = socket.userId;
+        if (!sessionUserId) {
+          socket.emit("error", {
+            code: "UNAUTHORIZED",
+            message: "User not authenticated",
+          });
+          return;
+        }
+
+        const game = await gameService.getGame(data.game_id);
+        if (!game) {
+          socket.emit("error", {
+            code: "REMATCH_ERROR",
+            message: "Game not found",
+          });
+          return;
+        }
+
+        // Only allow rematch for completed competitive games
+        if (game.game_mode !== "competitive" || game.status !== "completed") {
+          socket.emit("error", {
+            code: "REMATCH_ERROR",
+            message: "Rematch only available for completed competitive games",
+          });
+          return;
+        }
+
+        // Verify user is a player in this game
+        if (game.player1_id !== sessionUserId && game.player2_id !== sessionUserId) {
+          socket.emit("error", {
+            code: "REMATCH_ERROR",
+            message: "You are not a player in this game",
+          });
+          return;
+        }
+
+        // Broadcast rematch request to opponent
+        io.to(`game:${data.game_id}`).emit("rematch_requested", {
+          game_id: data.game_id,
+          requested_by: sessionUserId,
+          rule_type: game.rule_type,
+          stake: game.stake,
+        });
+
+        logger.info(`Rematch requested in game ${data.game_id} by user ${sessionUserId}`);
+      } catch (error: any) {
+        logger.error("Error requesting rematch:", error);
+        socket.emit("error", {
+          code: "REMATCH_ERROR",
+          message: error.message,
+        });
+      }
+    });
+
+    // Accept rematch
+    socket.on("accept_rematch", async (data: { game_id: string }) => {
+      try {
+        const sessionUserId = socket.userId;
+        if (!sessionUserId) {
+          socket.emit("error", {
+            code: "UNAUTHORIZED",
+            message: "User not authenticated",
+          });
+          return;
+        }
+
+        const oldGame = await gameService.getGame(data.game_id);
+        if (!oldGame) {
+          socket.emit("error", {
+            code: "REMATCH_ERROR",
+            message: "Game not found",
+          });
+          return;
+        }
+
+        // Verify user is a player in this game
+        if (oldGame.player1_id !== sessionUserId && oldGame.player2_id !== sessionUserId) {
+          socket.emit("error", {
+            code: "REMATCH_ERROR",
+            message: "You are not a player in this game",
+          });
+          return;
+        }
+
+        // Determine the opponent
+        const opponentId = oldGame.player1_id === sessionUserId ? oldGame.player2_id : oldGame.player1_id;
+        if (!opponentId) {
+          socket.emit("error", {
+            code: "REMATCH_ERROR",
+            message: "Opponent not found",
+          });
+          return;
+        }
+
+        // Create new game with same settings
+        const newGame = await gameService.createGame(oldGame.player1_id, {
+          rule_type: oldGame.rule_type,
+          stake: oldGame.stake,
+          matchmaking_type: "invite" as any,
+          game_mode: "competitive" as any,
+        });
+
+        // Join the opponent to the new game
+        const matchedGame = await gameService.joinGame(opponentId, {
+          game_id: newGame.id,
+        });
+
+        // Get sockets for both players
+        const player1Socket = Array.from(io.sockets.sockets.values()).find(
+          s => (s as AuthenticatedSocket).userId === oldGame.player1_id
+        );
+        const player2Socket = Array.from(io.sockets.sockets.values()).find(
+          s => (s as AuthenticatedSocket).userId === opponentId
+        );
+
+        // Have both players join the new game room
+        if (player1Socket) {
+          await player1Socket.join(`game:${matchedGame.id}`);
+          await player1Socket.leave(`game:${data.game_id}`);
+        }
+        if (player2Socket) {
+          await player2Socket.join(`game:${matchedGame.id}`);
+          await player2Socket.leave(`game:${data.game_id}`);
+        }
+
+        // Emit rematch accepted and game matched events
+        io.to(`game:${matchedGame.id}`).emit("rematch_accepted", matchedGame);
+
+        // Start the new game
+        const startedGame = await gameService.startGame(matchedGame.id);
+        io.to(`game:${matchedGame.id}`).emit("game_started", startedGame);
+
+        scheduleActiveGamesBroadcast();
+
+        logger.info(`Rematch accepted for game ${data.game_id}, new game created: ${matchedGame.id}`);
+      } catch (error: any) {
+        logger.error("Error accepting rematch:", error);
+        socket.emit("error", {
+          code: "REMATCH_ERROR",
+          message: error.message,
+        });
+      }
+    });
+
+    // Decline rematch
+    socket.on("decline_rematch", async (data: { game_id: string }) => {
+      try {
+        const sessionUserId = socket.userId;
+        if (!sessionUserId) {
+          socket.emit("error", {
+            code: "UNAUTHORIZED",
+            message: "User not authenticated",
+          });
+          return;
+        }
+
+        const game = await gameService.getGame(data.game_id);
+        if (!game) {
+          socket.emit("error", {
+            code: "REMATCH_ERROR",
+            message: "Game not found",
+          });
+          return;
+        }
+
+        // Verify user is a player in this game
+        if (game.player1_id !== sessionUserId && game.player2_id !== sessionUserId) {
+          socket.emit("error", {
+            code: "REMATCH_ERROR",
+            message: "You are not a player in this game",
+          });
+          return;
+        }
+
+        io.to(`game:${data.game_id}`).emit("rematch_declined", {
+          game_id: data.game_id,
+        });
+
+        logger.info(`Rematch declined in game ${data.game_id} by user ${sessionUserId}`);
+      } catch (error: any) {
+        logger.error("Error declining rematch:", error);
+        socket.emit("error", {
+          code: "REMATCH_ERROR",
+          message: error.message,
+        });
+      }
+    });
+
     // Leave game
     socket.on("leave_game", async (data: { game_id: string }) => {
       try {

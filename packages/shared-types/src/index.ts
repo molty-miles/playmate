@@ -215,6 +215,9 @@ export interface ServerToClientEvents {
   draw_offered: (data: { game_id: string; offered_by: string }) => void;
   draw_accepted: (game: Game) => void;
   draw_declined: (data: { game_id: string }) => void;
+  rematch_requested: (data: { game_id: string; requested_by: string; rule_type: RuleType; stake: string }) => void;
+  rematch_accepted: (game: Game) => void;
+  rematch_declined: (data: { game_id: string }) => void;
   active_games_snapshot: (payload: { games: Game[] }) => void;
   player_disconnected: (playerId: string) => void;
   player_reconnected: (playerId: string) => void;
@@ -232,6 +235,9 @@ export interface ClientToServerEvents {
   offer_draw: (data: { game_id: string }) => void;
   accept_draw: (data: { game_id: string }) => void;
   decline_draw: (data: { game_id: string }) => void;
+  request_rematch: (data: { game_id: string }) => void;
+  accept_rematch: (data: { game_id: string }) => void;
+  decline_rematch: (data: { game_id: string }) => void;
   leave_game: (data: { game_id: string }) => void;
   forfeit_game: (data: { game_id: string }) => void;
   chat_message: (data: { game_id: string; message: string }) => void;
