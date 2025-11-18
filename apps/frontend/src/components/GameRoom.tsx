@@ -829,7 +829,7 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
           ) : null}
 
           {/* Draw Offer UI - Only for competitive mode */}
-          {game.game_mode !== GameMode.FREE_PLAY && gameStatus === GameStatus.PLAYING && (
+          {game && game.game_mode !== GameMode.FREE_PLAY && gameStatus === GameStatus.PLAYING && (
             <>
               {drawOfferedBy && drawOfferedBy !== game.player1_id && drawOfferedBy !== game.player2_id ? null : drawOfferedBy && drawOfferedBy !== address ? (
                 // Opponent offered draw - show accept/decline
@@ -942,7 +942,7 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
         </div>
 
         <div className="w-full max-w-[min(96vw,512px)] md:max-w-2xl rounded-2xl md:rounded-3xl border border-[color:var(--card-border)]/40 bg-[color:var(--card)] p-1 md:p-6 shadow-[0_20px_50px_rgba(0,0,0,0.12)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
-          <CheckersBoard
+          {boardState && game && currentTurn && playerColor && <CheckersBoard
             boardState={boardState}
             ruleType={game.rule_type}
             currentTurn={currentTurn}
@@ -969,7 +969,7 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
                 setPendingMove(move);
               }
             }}
-          />
+          />}
         </div>
 
         {/* Mobile: Control buttons at bottom - reorganized for better fit */}
@@ -1016,7 +1016,7 @@ export function GameRoom({ gameId, onBack, onGameCreated }: GameRoomProps) {
           </div>
 
           {/* Row 2: Draw Offer UI - Only for competitive mode */}
-          {game.game_mode !== GameMode.FREE_PLAY && gameStatus === GameStatus.PLAYING && (
+          {game && game.game_mode !== GameMode.FREE_PLAY && gameStatus === GameStatus.PLAYING && (
             <div className="flex gap-3">
               {drawOfferedBy && drawOfferedBy !== game.player1_id && drawOfferedBy !== game.player2_id ? null : drawOfferedBy && drawOfferedBy !== address ? (
                 // Opponent offered draw - show accept/decline
