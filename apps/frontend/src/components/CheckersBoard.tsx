@@ -42,10 +42,24 @@ export const CheckersBoard = memo(function CheckersBoard({
   const { playClickSound, playMoveSound, playCaptureSound, playKingSound } = useSoundEffects();
   const { vibrateLight, vibrateMedium, vibrateHeavy, vibrateError } = useHapticFeedback();
 
+  // PERFORMANCE: Cache validator instance
   const validator = useMemo(() => {
     const ruleConfig = getRuleConfig(ruleType);
     return new MoveValidator(ruleConfig);
   }, [ruleType]);
+
+  // PERFORMANCE: Cache legal moves per piece to avoid re-computation
+  const legalMovesMap = useRef<Map<string, Move[]>>(new Map());
+  const boardStateHash = useRef<string>("");
+
+  // Clear cache when board state changes
+  useEffect(() => {
+    const newHash = JSON.stringify(boardState.pieces.map(p => `${p.position.row},${p.position.col},${p.color},${p.type}`));
+    if (newHash !== boardStateHash.current) {
+      boardStateHash.current = newHash;
+      legalMovesMap.current.clear();
+    }
+  }, [boardState]);
 
   useEffect(() => {
     if (pendingMove) {
@@ -95,8 +109,18 @@ export const CheckersBoard = memo(function CheckersBoard({
 
       setSelectedSquare(position);
 
-      const legalMoves = validator.getAllLegalMoves(boardState, position, playerColor);
-      console.log(`[CheckersBoard] Found ${legalMoves.length} legal moves for this piece`);
+      // PERFORMANCE: Use cached legal moves if available
+      const posKey = `${position.row},${position.col}`;
+      let legalMoves = legalMovesMap.current.get(posKey);
+
+      if (!legalMoves) {
+        legalMoves = validator.getAllLegalMoves(boardState, position, playerColor);
+        legalMovesMap.current.set(posKey, legalMoves);
+        console.log(`[CheckersBoard] Computed and cached ${legalMoves.length} legal moves for position ${posKey}`);
+      } else {
+        console.log(`[CheckersBoard] Using cached ${legalMoves.length} legal moves for position ${posKey}`);
+      }
+
       const legalDestinations = legalMoves.map(move => move.to);
       setValidMoves(legalDestinations);
       setLegalMovesCache(legalMoves); // Cache the full moves with captures
