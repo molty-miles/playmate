@@ -13,6 +13,7 @@ COPY package.json pnpm-workspace.yaml pnpm-lock.yaml tsconfig.base.json ./
 # Copy all package.json files from workspace
 COPY packages/shared-types/package.json ./packages/shared-types/
 COPY packages/game-engine/package.json ./packages/game-engine/
+COPY packages/chess-engine/package.json ./packages/chess-engine/
 COPY apps/backend/package.json ./apps/backend/
 
 # Install all dependencies
@@ -21,11 +22,13 @@ RUN pnpm install --frozen-lockfile
 # Copy all source code and tsconfig files
 COPY packages/shared-types ./packages/shared-types
 COPY packages/game-engine ./packages/game-engine
+COPY packages/chess-engine ./packages/chess-engine
 COPY apps/backend ./apps/backend
 
 # Build workspace packages
 RUN pnpm --filter @onchain-checkers/shared-types build
 RUN pnpm --filter @onchain-checkers/game-engine build
+RUN pnpm --filter @onchain-checkers/chess-engine build
 RUN pnpm --filter @onchain-checkers/backend build
 
 # Production stage
@@ -40,6 +43,7 @@ WORKDIR /app
 COPY package.json pnpm-workspace.yaml pnpm-lock.yaml tsconfig.base.json ./
 COPY packages/shared-types/package.json ./packages/shared-types/
 COPY packages/game-engine/package.json ./packages/game-engine/
+COPY packages/chess-engine/package.json ./packages/chess-engine/
 COPY apps/backend/package.json ./apps/backend/
 
 # Install production dependencies only
@@ -50,6 +54,8 @@ COPY --from=builder /app/packages/shared-types/dist ./packages/shared-types/dist
 COPY --from=builder /app/packages/shared-types/package.json ./packages/shared-types/package.json
 COPY --from=builder /app/packages/game-engine/dist ./packages/game-engine/dist
 COPY --from=builder /app/packages/game-engine/package.json ./packages/game-engine/package.json
+COPY --from=builder /app/packages/chess-engine/dist ./packages/chess-engine/dist
+COPY --from=builder /app/packages/chess-engine/package.json ./packages/chess-engine/package.json
 COPY --from=builder /app/apps/backend/drizzle ./apps/backend/drizzle
 COPY --from=builder /app/apps/backend/dist ./apps/backend/dist
 
