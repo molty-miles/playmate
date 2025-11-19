@@ -39,6 +39,11 @@ const ChessLobby = dynamic(() => import("@/components/ChessLobby").then(mod => (
   ssr: false
 });
 
+const ChessFreePlayLobby = dynamic(() => import("@/components/ChessFreePlayLobby").then(mod => ({ default: mod.ChessFreePlayLobby })), {
+  loading: () => <div className="flex items-center justify-center p-8"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[color:var(--text-primary)]"></div></div>,
+  ssr: false
+});
+
 import { ConnectWallet } from "@/components/ConnectWallet";
 import { useTheme } from "@/lib/ThemeContext";
 import { useExistingSocket } from "@/lib/useSocket";
@@ -545,19 +550,11 @@ export default function Home() {
               </button>
             </div>
 
-            {/* Practice Content - Chess practice coming soon */}
+            {/* Practice Content */}
             {practiceGameTab === "checkers" ? (
               <FreePlayLobby onGameCreated={handleGameCreated} />
             ) : (
-              <div className="text-center py-12">
-                <div className="text-6xl mb-4">♟️</div>
-                <h3 className="text-xl font-bold text-[color:var(--text-primary)] mb-2">
-                  Chess Practice Coming Soon
-                </h3>
-                <p className="text-[color:var(--text-muted)]">
-                  Practice against AI with adjustable difficulty levels
-                </p>
-              </div>
+              <ChessFreePlayLobby onGameCreated={handleGameCreated} />
             )}
           </div>
         )}

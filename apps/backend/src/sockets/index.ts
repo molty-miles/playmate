@@ -1,22 +1,30 @@
 import { Server, Socket } from "socket.io";
 import { GameService } from "../services/GameService";
 import { MatchmakingService } from "../services/MatchmakingService";
-import { AIService } from "../services/AIService";
+import { AIService, ChessAIService } from "../services/AIService";
 import { logger } from "../utils/logger";
 import { AuthenticatedSocket } from "../middleware/socketAuth";
+import { GameEngine } from "@onchain-checkers/game-engine";
+import { ChessEngine } from "@onchain-checkers/chess-engine";
 import type {
   CreateGameRequest,
   JoinGameRequest,
   Move,
+  ChessMove,
   ServerToClientEvents,
   ClientToServerEvents,
   Game,
   PlayerColor,
   AIDifficulty,
+  BoardState,
+  ChessBoardState,
+  RuleType,
 } from "@onchain-checkers/shared-types";
+import { getGameTypeFromRule, GameType } from "@onchain-checkers/shared-types";
 
 const gameService = new GameService();
 const aiService = new AIService();
+const chessAIService = new ChessAIService();
 
 type TypedSocket = Socket<ClientToServerEvents, ServerToClientEvents>;
 
@@ -92,15 +100,27 @@ async function makeAIMove(io: Server, gameId: string) {
       return;
     }
 
-    const engine = gameService.getGameEngine(gameId, game.rule_type);
+    const engine = gameService.getGameEngine(gameId, game.rule_type as RuleType);
+    const isChess = getGameTypeFromRule(game.rule_type as RuleType) === GameType.CHESS;
 
-    // Get AI move (AI currently only supports checkers)
-    const aiMove = aiService.getAIMove(
-      engine as any, // Type assertion for mixed engine types
-      game.board_state as any, // Type assertion for mixed board types
-      "black" as PlayerColor,
-      aiDifficulty as AIDifficulty
-    );
+    // Get AI move based on game type
+    let aiMove: Move | ChessMove | null;
+
+    if (isChess) {
+      aiMove = chessAIService.getAIMove(
+        engine as ChessEngine,
+        game.board_state as ChessBoardState,
+        "black" as PlayerColor,
+        aiDifficulty as AIDifficulty
+      );
+    } else {
+      aiMove = aiService.getAIMove(
+        engine as GameEngine,
+        game.board_state as BoardState,
+        "black" as PlayerColor,
+        aiDifficulty as AIDifficulty
+      );
+    }
 
     if (!aiMove) {
       logger.warn(`AI has no legal moves in game ${gameId}`);

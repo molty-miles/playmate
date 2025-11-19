@@ -36,7 +36,8 @@
       "Bash(pnpm --filter @onchain-checkers/shared-types build:*)",
       "Bash(gh pr create:*)",
       "Bash(gh pr view:*)",
-      "Bash(git checkout:*)"
+      "Bash(git checkout:*)",
+      "Bash(pnpm --filter @onchain-checkers/chess-engine build:*)"
     ],
     "deny": [],
     "ask": []

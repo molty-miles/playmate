@@ -6,6 +6,7 @@ import { GameMode, GameType, getGameTypeFromRule } from "@onchain-checkers/share
 import type {
   Game,
   Move,
+  ChessMove,
   CreateGameRequest,
   JoinGameRequest,
   BoardState,
@@ -1285,24 +1286,109 @@ export class GameService {
       const engine = this.getOrCreateEngine(gameId, game.rule_type as RuleType);
       const isChess = this.isChessRuleType(game.rule_type as RuleType);
 
-      // AI move only supported for checkers currently
+      let newBoardState: BoardState | ChessBoardState;
+
       if (isChess) {
-        return {
-          isValid: false,
-          reason: "AI moves not yet supported for chess",
-        };
-      }
+        // Chess AI move
+        const chessEngine = engine as ChessEngine;
+        const boardState = game.board_state as ChessBoardState;
+        const chessMove = move as ChessMove;
 
-      // Apply move (checkers only)
-      const checkersEngine = engine as GameEngine;
-      const boardState = game.board_state as BoardState;
-      const newBoardState = checkersEngine.applyMove(boardState, move, aiColor);
+        const result = chessEngine.applyMoveWithContinuation(
+          boardState,
+          chessMove,
+          aiColor,
+          null
+        );
 
-      if (!newBoardState) {
-        return {
-          isValid: false,
-          reason: "Invalid move",
-        };
+        if (!result.success) {
+          return {
+            isValid: false,
+            reason: result.error || "Invalid chess move",
+          };
+        }
+
+        newBoardState = result.newBoardState;
+
+        // Check for game end conditions
+        if (result.gameResult && result.gameResult.isGameOver) {
+          // Get move sequence for saving the move
+          const maxSequenceResult = await withTimeoutAndRetry(
+            async () =>
+              db
+                .select({ maxSeq: max(moves.move_sequence) })
+                .from(moves)
+                .where(eq(moves.game_id, gameId)),
+            10000,
+            { maxAttempts: 3 },
+            "Get AI move sequence"
+          );
+
+          const moveSequence = (maxSequenceResult[0]?.maxSeq ?? 0) + 1;
+
+          // Save move
+          const [savedMove] = await withTimeoutAndRetry(
+            async () =>
+              db
+                .insert(moves)
+                .values({
+                  game_id: gameId,
+                  move_sequence: moveSequence,
+                  player_color: aiColor,
+                  move_data: move as any,
+                  board_state_after: newBoardState as any,
+                })
+                .returning(),
+            10000,
+            { maxAttempts: 3 },
+            "Save AI chess move"
+          );
+
+          // Determine winner
+          let winnerId: string | undefined;
+          if (result.gameResult.winner) {
+            winnerId = result.gameResult.winner === "red"
+              ? game.player1_id
+              : game.player2_id || undefined;
+          }
+
+          // Update game status
+          await withTimeoutAndRetry(
+            async () =>
+              db
+                .update(games)
+                .set({
+                  board_state: newBoardState as any,
+                  status: "completed",
+                  winner_id: winnerId || null,
+                })
+                .where(eq(games.id, gameId)),
+            10000,
+            { maxAttempts: 3 },
+            "Update game state after AI chess move"
+          );
+
+          return {
+            isValid: true,
+            moveData: this.toMoveData(savedMove),
+            gameEnded: true,
+            winner: winnerId,
+          };
+        }
+      } else {
+        // Checkers AI move
+        const checkersEngine = engine as GameEngine;
+        const boardState = game.board_state as BoardState;
+        const checkersBoardState = checkersEngine.applyMove(boardState, move, aiColor);
+
+        if (!checkersBoardState) {
+          return {
+            isValid: false,
+            reason: "Invalid move",
+          };
+        }
+
+        newBoardState = checkersBoardState;
       }
 
       // Get move sequence using MAX instead of COUNT for better performance with index
@@ -1354,10 +1440,36 @@ export class GameService {
         "Update game state after AI move"
       );
 
-      // Check for game end (using checkers engine since AI is only for checkers)
-      const gameResult = checkersEngine.checkGameEnd(newBoardState, nextTurn as PlayerColor);
+      // Check for game end
+      let gameResult;
+      if (isChess) {
+        const chessEngine = engine as ChessEngine;
+        gameResult = chessEngine.checkGameEnd(newBoardState as ChessBoardState, nextTurn as PlayerColor);
+      } else {
+        const checkersEngine = engine as GameEngine;
+        gameResult = checkersEngine.checkGameEnd(newBoardState as BoardState, nextTurn as PlayerColor);
+      }
 
       if (gameResult.winner || gameResult.isDraw) {
+        // Update game status for completed game
+        await withTimeoutAndRetry(
+          async () =>
+            db
+              .update(games)
+              .set({
+                status: "completed",
+                winner_id: gameResult.winner
+                  ? gameResult.winner === "red"
+                    ? game.player1_id
+                    : game.player2_id || null
+                  : null,
+              })
+              .where(eq(games.id, gameId)),
+          10000,
+          { maxAttempts: 3 },
+          "Update game status after AI move"
+        );
+
         return {
           isValid: true,
           moveData: this.toMoveData(savedMove),

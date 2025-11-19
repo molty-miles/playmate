@@ -1,4 +1,5 @@
 import { GameEngine } from "@onchain-checkers/game-engine";
+import { ChessEngine } from "@onchain-checkers/chess-engine";
 import type {
   BoardState,
   Move,
@@ -7,7 +8,11 @@ import type {
   Position,
   Piece,
   PieceType,
+  ChessBoardState,
+  ChessMove,
+  ChessPiece,
 } from "@onchain-checkers/shared-types";
+import { ChessPieceType } from "@onchain-checkers/shared-types";
 import { createLogger } from "../utils/logger";
 
 const logger = createLogger("AIService");
@@ -290,5 +295,412 @@ export class AIService {
    */
   private getPiecesByColor(board: BoardState, color: PlayerColor): Piece[] {
     return board.pieces.filter((p) => p.color === color);
+  }
+}
+
+const chessLogger = createLogger("ChessAIService");
+
+/**
+ * Chess AI Service - Implements minimax with alpha-beta pruning for chess
+ */
+export class ChessAIService {
+  // Standard piece values in centipawns
+  private readonly PIECE_VALUES: Record<ChessPieceType, number> = {
+    [ChessPieceType.PAWN]: 100,
+    [ChessPieceType.KNIGHT]: 320,
+    [ChessPieceType.BISHOP]: 330,
+    [ChessPieceType.ROOK]: 500,
+    [ChessPieceType.QUEEN]: 900,
+    [ChessPieceType.KING]: 20000,
+  };
+
+  // Piece-square tables for positional evaluation
+  // Values are from white's perspective (row 0 = rank 8)
+  private readonly PAWN_TABLE = [
+    0, 0, 0, 0, 0, 0, 0, 0,
+    50, 50, 50, 50, 50, 50, 50, 50,
+    10, 10, 20, 30, 30, 20, 10, 10,
+    5, 5, 10, 25, 25, 10, 5, 5,
+    0, 0, 0, 20, 20, 0, 0, 0,
+    5, -5, -10, 0, 0, -10, -5, 5,
+    5, 10, 10, -20, -20, 10, 10, 5,
+    0, 0, 0, 0, 0, 0, 0, 0,
+  ];
+
+  private readonly KNIGHT_TABLE = [
+    -50, -40, -30, -30, -30, -30, -40, -50,
+    -40, -20, 0, 0, 0, 0, -20, -40,
+    -30, 0, 10, 15, 15, 10, 0, -30,
+    -30, 5, 15, 20, 20, 15, 5, -30,
+    -30, 0, 15, 20, 20, 15, 0, -30,
+    -30, 5, 10, 15, 15, 10, 5, -30,
+    -40, -20, 0, 5, 5, 0, -20, -40,
+    -50, -40, -30, -30, -30, -30, -40, -50,
+  ];
+
+  private readonly BISHOP_TABLE = [
+    -20, -10, -10, -10, -10, -10, -10, -20,
+    -10, 0, 0, 0, 0, 0, 0, -10,
+    -10, 0, 5, 10, 10, 5, 0, -10,
+    -10, 5, 5, 10, 10, 5, 5, -10,
+    -10, 0, 10, 10, 10, 10, 0, -10,
+    -10, 10, 10, 10, 10, 10, 10, -10,
+    -10, 5, 0, 0, 0, 0, 5, -10,
+    -20, -10, -10, -10, -10, -10, -10, -20,
+  ];
+
+  private readonly ROOK_TABLE = [
+    0, 0, 0, 0, 0, 0, 0, 0,
+    5, 10, 10, 10, 10, 10, 10, 5,
+    -5, 0, 0, 0, 0, 0, 0, -5,
+    -5, 0, 0, 0, 0, 0, 0, -5,
+    -5, 0, 0, 0, 0, 0, 0, -5,
+    -5, 0, 0, 0, 0, 0, 0, -5,
+    -5, 0, 0, 0, 0, 0, 0, -5,
+    0, 0, 0, 5, 5, 0, 0, 0,
+  ];
+
+  private readonly QUEEN_TABLE = [
+    -20, -10, -10, -5, -5, -10, -10, -20,
+    -10, 0, 0, 0, 0, 0, 0, -10,
+    -10, 0, 5, 5, 5, 5, 0, -10,
+    -5, 0, 5, 5, 5, 5, 0, -5,
+    0, 0, 5, 5, 5, 5, 0, -5,
+    -10, 5, 5, 5, 5, 5, 0, -10,
+    -10, 0, 5, 0, 0, 0, 0, -10,
+    -20, -10, -10, -5, -5, -10, -10, -20,
+  ];
+
+  private readonly KING_MIDDLE_TABLE = [
+    -30, -40, -40, -50, -50, -40, -40, -30,
+    -30, -40, -40, -50, -50, -40, -40, -30,
+    -30, -40, -40, -50, -50, -40, -40, -30,
+    -30, -40, -40, -50, -50, -40, -40, -30,
+    -20, -30, -30, -40, -40, -30, -30, -20,
+    -10, -20, -20, -20, -20, -20, -20, -10,
+    20, 20, 0, 0, 0, 0, 20, 20,
+    20, 30, 10, 0, 0, 10, 30, 20,
+  ];
+
+  /**
+   * Get AI move based on difficulty level
+   */
+  getAIMove(
+    engine: ChessEngine,
+    board: ChessBoardState,
+    aiColor: PlayerColor,
+    difficulty: AIDifficulty
+  ): ChessMove | null {
+    const allMoves = engine.getAllPlayerMoves(board, aiColor);
+
+    if (allMoves.length === 0) {
+      chessLogger.warn(`No legal moves available for Chess AI (${aiColor})`);
+      return null;
+    }
+
+    switch (difficulty) {
+      case "easy":
+        return this.getEasyMove(allMoves);
+      case "medium":
+        return this.getMediumMove(engine, board, allMoves, aiColor);
+      case "hard":
+        return this.getHardMove(engine, board, allMoves, aiColor);
+      default:
+        return this.getEasyMove(allMoves);
+    }
+  }
+
+  /**
+   * Easy difficulty - Random move with slight preference for captures
+   */
+  private getEasyMove(moves: ChessMove[]): ChessMove {
+    // 30% chance to prefer captures if available
+    const captureMoves = moves.filter(
+      (move) => move.captures && move.captures.length > 0
+    );
+
+    if (captureMoves.length > 0 && Math.random() < 0.3) {
+      const randomIndex = Math.floor(Math.random() * captureMoves.length);
+      return captureMoves[randomIndex];
+    }
+
+    const randomIndex = Math.floor(Math.random() * moves.length);
+    return moves[randomIndex];
+  }
+
+  /**
+   * Medium difficulty - Basic evaluation with depth 3
+   */
+  private getMediumMove(
+    engine: ChessEngine,
+    board: ChessBoardState,
+    moves: ChessMove[],
+    aiColor: PlayerColor
+  ): ChessMove {
+    const depth = 3;
+    let bestMove = moves[0];
+    let bestScore = -Infinity;
+
+    for (const move of moves) {
+      const newBoard = engine.applyMoveToBoard(board, move);
+      const score = this.minimax(
+        engine,
+        newBoard,
+        depth - 1,
+        false,
+        aiColor,
+        -Infinity,
+        Infinity
+      );
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestMove = move;
+      }
+    }
+
+    return bestMove;
+  }
+
+  /**
+   * Hard difficulty - Full evaluation with depth 4 and alpha-beta pruning
+   */
+  private getHardMove(
+    engine: ChessEngine,
+    board: ChessBoardState,
+    moves: ChessMove[],
+    aiColor: PlayerColor
+  ): ChessMove {
+    const depth = 4;
+    let bestMove = moves[0];
+    let bestScore = -Infinity;
+    let alpha = -Infinity;
+    const beta = Infinity;
+
+    // Order moves for better pruning (captures first)
+    const orderedMoves = this.orderMoves(moves);
+
+    for (const move of orderedMoves) {
+      const newBoard = engine.applyMoveToBoard(board, move);
+      const score = this.minimax(
+        engine,
+        newBoard,
+        depth - 1,
+        false,
+        aiColor,
+        alpha,
+        beta
+      );
+
+      if (score > bestScore) {
+        bestScore = score;
+        bestMove = move;
+      }
+
+      alpha = Math.max(alpha, score);
+    }
+
+    return bestMove;
+  }
+
+  /**
+   * Order moves for better alpha-beta pruning (captures and checks first)
+   */
+  private orderMoves(moves: ChessMove[]): ChessMove[] {
+    return moves.sort((a, b) => {
+      // Captures first
+      const aCapture = a.captures && a.captures.length > 0 ? 1 : 0;
+      const bCapture = b.captures && b.captures.length > 0 ? 1 : 0;
+      if (aCapture !== bCapture) return bCapture - aCapture;
+
+      // Promotions second
+      const aPromo = a.promotion ? 1 : 0;
+      const bPromo = b.promotion ? 1 : 0;
+      return bPromo - aPromo;
+    });
+  }
+
+  /**
+   * Minimax algorithm with alpha-beta pruning
+   */
+  private minimax(
+    engine: ChessEngine,
+    board: ChessBoardState,
+    depth: number,
+    isMaximizing: boolean,
+    aiColor: PlayerColor,
+    alpha: number,
+    beta: number
+  ): number {
+    // Base case - evaluate position
+    if (depth === 0) {
+      return this.evaluatePosition(engine, board, aiColor);
+    }
+
+    const currentColor = isMaximizing
+      ? aiColor
+      : aiColor === "red"
+      ? ("black" as PlayerColor)
+      : ("red" as PlayerColor);
+
+    const moves = engine.getAllPlayerMoves(board, currentColor);
+
+    // Check for game end
+    if (moves.length === 0) {
+      const inCheck = engine.isKingInCheck(board, currentColor);
+      if (inCheck) {
+        // Checkmate - return large score adjusted by depth to prefer faster mates
+        return isMaximizing ? -100000 + depth : 100000 - depth;
+      }
+      // Stalemate
+      return 0;
+    }
+
+    if (isMaximizing) {
+      let maxScore = -Infinity;
+      for (const move of moves) {
+        const newBoard = engine.applyMoveToBoard(board, move);
+        const score = this.minimax(
+          engine,
+          newBoard,
+          depth - 1,
+          false,
+          aiColor,
+          alpha,
+          beta
+        );
+
+        maxScore = Math.max(maxScore, score);
+        alpha = Math.max(alpha, score);
+
+        if (beta <= alpha) break; // Alpha-beta pruning
+      }
+      return maxScore;
+    } else {
+      let minScore = Infinity;
+      for (const move of moves) {
+        const newBoard = engine.applyMoveToBoard(board, move);
+        const score = this.minimax(
+          engine,
+          newBoard,
+          depth - 1,
+          true,
+          aiColor,
+          alpha,
+          beta
+        );
+
+        minScore = Math.min(minScore, score);
+        beta = Math.min(beta, score);
+
+        if (beta <= alpha) break; // Alpha-beta pruning
+      }
+      return minScore;
+    }
+  }
+
+  /**
+   * Evaluate board position for the AI
+   */
+  private evaluatePosition(
+    engine: ChessEngine,
+    board: ChessBoardState,
+    aiColor: PlayerColor
+  ): number {
+    const opponentColor =
+      aiColor === "red" ? ("black" as PlayerColor) : ("red" as PlayerColor);
+
+    let score = 0;
+
+    // Material and positional evaluation
+    for (const piece of board.pieces) {
+      const pieceValue = this.PIECE_VALUES[piece.type];
+      const positionBonus = this.getPieceSquareBonus(piece, board);
+      const totalValue = pieceValue + positionBonus;
+
+      if (piece.color === aiColor) {
+        score += totalValue;
+      } else {
+        score -= totalValue;
+      }
+    }
+
+    // Mobility bonus
+    const aiMoves = engine.getAllPlayerMoves(board, aiColor).length;
+    const oppMoves = engine.getAllPlayerMoves(board, opponentColor).length;
+    score += (aiMoves - oppMoves) * 5;
+
+    // King safety - penalize if king is in check
+    if (engine.isKingInCheck(board, aiColor)) {
+      score -= 50;
+    }
+    if (engine.isKingInCheck(board, opponentColor)) {
+      score += 50;
+    }
+
+    // Bishop pair bonus
+    if (this.hasBishopPair(board, aiColor)) score += 30;
+    if (this.hasBishopPair(board, opponentColor)) score -= 30;
+
+    // Castling bonus - encourage castling
+    const aiKing = engine.findKing(board, aiColor);
+    if (aiKing && aiKing.hasMoved) {
+      // Check if king is in a castled position
+      if (aiColor === "red" && (aiKing.position.col === 6 || aiKing.position.col === 2)) {
+        score += 30;
+      } else if (aiColor === "black" && (aiKing.position.col === 6 || aiKing.position.col === 2)) {
+        score += 30;
+      }
+    }
+
+    return score;
+  }
+
+  /**
+   * Get piece-square table bonus for a piece
+   */
+  private getPieceSquareBonus(piece: ChessPiece, _board: ChessBoardState): number {
+    let table: number[];
+    switch (piece.type) {
+      case ChessPieceType.PAWN:
+        table = this.PAWN_TABLE;
+        break;
+      case ChessPieceType.KNIGHT:
+        table = this.KNIGHT_TABLE;
+        break;
+      case ChessPieceType.BISHOP:
+        table = this.BISHOP_TABLE;
+        break;
+      case ChessPieceType.ROOK:
+        table = this.ROOK_TABLE;
+        break;
+      case ChessPieceType.QUEEN:
+        table = this.QUEEN_TABLE;
+        break;
+      case ChessPieceType.KING:
+        table = this.KING_MIDDLE_TABLE;
+        break;
+      default:
+        return 0;
+    }
+
+    // For black pieces, flip the table vertically
+    let row = piece.position.row;
+    if (piece.color === "black") {
+      row = 7 - row;
+    }
+
+    const index = row * 8 + piece.position.col;
+    return table[index];
+  }
+
+  /**
+   * Check if a player has the bishop pair
+   */
+  private hasBishopPair(board: ChessBoardState, color: PlayerColor): boolean {
+    const bishops = board.pieces.filter(
+      (p) => p.color === color && p.type === ChessPieceType.BISHOP
+    );
+    return bishops.length >= 2;
   }
 }
