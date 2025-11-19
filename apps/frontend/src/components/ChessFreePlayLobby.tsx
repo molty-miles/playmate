@@ -93,31 +93,29 @@ export function ChessFreePlayLobby({ onGameCreated }: ChessFreePlayLobbyProps) {
   };
 
   return (
-    <div className="relative mx-auto max-w-xl space-y-6">
-      <div className="space-y-2 text-center">
-        <h1 className="text-3xl font-display font-semibold text-[color:var(--text-primary)]">
+    <div className="relative mx-auto max-w-xl space-y-4">
+      <div className="space-y-1 text-center">
+        <h1 className="text-xl font-display font-semibold text-[color:var(--text-primary)] sm:text-2xl">
           Chess Practice
         </h1>
-        <p className="text-[color:var(--text-secondary)]">
-          Play against AI with FIDE standard rules
+        <p className="text-sm text-[color:var(--text-secondary)]">
+          Play AI with FIDE rules
         </p>
       </div>
 
       {error && (
         <Card className="border border-error/60">
-          <CardContent className="py-4 text-sm font-medium text-error">{error}</CardContent>
+          <CardContent className="py-3 text-sm font-medium text-error">{error}</CardContent>
         </Card>
       )}
 
       <Card>
-        <CardHeader>
-          <CardTitle>Set up your match</CardTitle>
-          <CardDescription>Choose your difficulty level and start playing instantly.</CardDescription>
+        <CardHeader className="pb-2 pt-4">
+          <CardTitle className="text-sm">AI Difficulty</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-6">
-          <div className="space-y-3">
-            <Label>AI Difficulty</Label>
-            <div className="flex items-center gap-2 rounded-full bg-[color:var(--surface-muted)]/70 p-1 backdrop-blur-sm">
+        <CardContent className="space-y-4 pt-0">
+          <div className="space-y-2">
+            <div className="flex items-center gap-1.5 rounded-full bg-[color:var(--surface-muted)]/70 p-1 backdrop-blur-sm">
               {DIFFICULTY_OPTIONS.map((option) => {
                 const isSelected = option.value === difficulty;
                 return (
@@ -125,7 +123,7 @@ export function ChessFreePlayLobby({ onGameCreated }: ChessFreePlayLobbyProps) {
                     key={option.value}
                     type="button"
                     className={cn(
-                      "inline-flex flex-1 items-center justify-center rounded-full py-2 px-4 text-sm font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--surface-base)]",
+                      "inline-flex flex-1 items-center justify-center rounded-full py-1.5 px-3 text-xs font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--surface-base)]",
                       isSelected
                         ? option.selectedClass
                         : "bg-[color:var(--surface-muted)] text-[color:var(--text-secondary)] shadow-none hover:bg-[color:var(--surface-muted)]/80"
@@ -138,7 +136,7 @@ export function ChessFreePlayLobby({ onGameCreated }: ChessFreePlayLobbyProps) {
               })}
             </div>
             {activeDifficulty?.description && (
-              <p className="text-sm text-[color:var(--text-secondary)] text-center">
+              <p className="text-xs text-[color:var(--text-secondary)] text-center">
                 {activeDifficulty.description}
               </p>
             )}
@@ -148,7 +146,7 @@ export function ChessFreePlayLobby({ onGameCreated }: ChessFreePlayLobbyProps) {
             {!isConnected && (
               <span
                 className="flex h-2 w-2 rounded-full bg-yellow-400 animate-pulse"
-                title="Connecting to server..."
+                title="Connecting..."
               />
             )}
             <Button
@@ -159,7 +157,7 @@ export function ChessFreePlayLobby({ onGameCreated }: ChessFreePlayLobbyProps) {
               disabled={!isConnected || isCreating}
               onClick={handleCreateGame}
             >
-              {isCreating ? "Setting up..." : "Start Chess Practice"}
+              {isCreating ? "Setting up..." : "Start Practice"}
             </Button>
           </div>
         </CardContent>

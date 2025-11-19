@@ -5,10 +5,8 @@ import { MatchmakingType, RuleType } from "@onchain-checkers/shared-types";
 
 import { useExistingSocket } from "@/lib/useSocket";
 import { InviteCodeDisplay } from "./InviteCodeDisplay";
-import { CarouselSection } from "./CarouselSection";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -18,6 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
+import { Users, UserPlus, Loader2 } from "lucide-react";
 
 interface LobbyProps {
   onGameCreated: (gameId: string) => void;
@@ -192,252 +191,24 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
   }, [socket, isConnected, inviteCode]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {error && (
         <Card className="border border-[var(--error)]/60">
-          <CardContent className="flex items-center gap-3 py-4 text-sm font-medium text-white">
+          <CardContent className="flex items-center gap-3 py-3 text-sm font-medium text-white">
             <span className="flex h-2 w-2 rounded-full bg-red-400 animate-pulse" />
             {error}
           </CardContent>
         </Card>
       )}
 
-      {createdGame && createdGame.invite_code && (
-        <InviteCodeDisplay inviteCode={createdGame.invite_code} />
-      )}
-
-      {/* Mobile: Carousel sections */}
-      <div className="lg:hidden h-[calc(100vh-16rem)]">
-        <CarouselSection
-          sections={[
-            <CreateMatchSection
-              key="create"
-              ruleType={ruleType}
-              setRuleType={setRuleType}
-              stake={stake}
-              setStake={setStake}
-              isCustomStake={isCustomStake}
-              setIsCustomStake={setIsCustomStake}
-              matchmakingType={matchmakingType}
-              setMatchmakingType={setMatchmakingType}
-              isConnected={isConnected}
-              isCreating={isCreating}
-              handleCreateGame={handleCreateGame}
-            />,
-            <JoinByInviteSection
-              key="join"
-              inviteCode={inviteCode}
-              setInviteCode={setInviteCode}
-              isConnected={isConnected}
-              isJoining={isJoining}
-              handleJoinWithCode={handleJoinWithCode}
-            />,
-          ]}
-          sectionLabels={["Create a match", "Join by invite"]}
-        />
-      </div>
-
-      {/* Desktop: Side-by-side grid */}
-      <div className="hidden lg:grid gap-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-        <Card className="border border-[var(--glass-border)]">
-          <CardHeader>
-            <CardTitle>Create a match</CardTitle>
-            <CardDescription>Choose your preferred rules, stake, and matchmaking mode.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="space-y-2">
-              <Label>Game rules</Label>
-              <Select value={ruleType} onValueChange={(value) => setRuleType(value as RuleType)}>
-                <SelectTrigger>
-                  <SelectValue placeholder="Select rule set" />
-                </SelectTrigger>
-                <SelectContent>
-                  {RULE_OPTIONS.map((rule) => (
-                    <SelectItem key={rule.value} value={rule.value}>
-                      <span className="mr-2">{rule.flag}</span>
-                      {rule.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-
-            <div className="space-y-3">
-              <Label>Stake amount (USDC)</Label>
-              <Input
-                type="number"
-                min="1"
-                step="1"
-                value={stake}
-                onChange={(event) => {
-                  setStake(event.target.value);
-                  setIsCustomStake(true);
-                }}
-                placeholder="10"
-              />
-              <div className="flex flex-wrap gap-2">
-                {QUICK_STAKES.map((amount) => {
-                  const isActive = stake === amount.toString() && !isCustomStake;
-                  return (
-                    <Button
-                      key={amount}
-                      type="button"
-                      variant={isActive ? "primary" : "outline"}
-                      size="sm"
-                      className={cn(isActive && SOLID_SELECTED_BUTTON_CLASSES)}
-                      onClick={() => {
-                        setStake(amount.toString());
-                        setIsCustomStake(false);
-                      }}
-                    >
-                      {amount}
-                    </Button>
-                  );
-                })}
-                <Button
-                  type="button"
-                  variant={isCustomStake ? "primary" : "outline"}
-                  size="sm"
-                  className={cn(isCustomStake && SOLID_SELECTED_BUTTON_CLASSES)}
-                  onClick={() => setIsCustomStake(true)}
-                >
-                  Custom
-                </Button>
-              </div>
-              <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                Minimum stake is 1 USDC. Platform fees are applied on payouts.
-              </p>
-            </div>
-
-            <div className="space-y-3">
-              <Label>Choose opponent</Label>
-              <div className="grid gap-3 sm:grid-cols-2">
-                <Button
-                  type="button"
-                  variant={matchmakingType === MatchmakingType.AUTO ? "primary" : "outline"}
-                  className={cn(
-                    matchmakingType === MatchmakingType.AUTO && SOLID_SELECTED_BUTTON_CLASSES
-                  )}
-                  onClick={() => setMatchmakingType(MatchmakingType.AUTO)}
-                >
-                  Auto Matchmaking
-                </Button>
-                <Button
-                  type="button"
-                  variant={matchmakingType === MatchmakingType.INVITE ? "primary" : "outline"}
-                  className={cn(
-                    matchmakingType === MatchmakingType.INVITE && SOLID_SELECTED_BUTTON_CLASSES
-                  )}
-                  onClick={() => setMatchmakingType(MatchmakingType.INVITE)}
-                >
-                  Invite Only
-                </Button>
-              </div>
-            </div>
-
-            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                {matchmakingType === MatchmakingType.AUTO
-                  ? "We will match you with the next available player."
-                  : "Your invite code will appear after the game is created."}
-              </div>
-              <div className="flex items-center gap-2 sm:w-auto">
-                {!isConnected && (
-                  <span className="flex h-2 w-2 rounded-full bg-yellow-400 animate-pulse" title="Connecting to server..." />
-                )}
-                <Button
-                  size="lg"
-                  className={cn("w-full sm:w-auto", SOLID_SELECTED_BUTTON_CLASSES)}
-                  onClick={handleCreateGame}
-                  disabled={!isConnected || isCreating}
-                >
-                  {isCreating ? (matchmakingType === MatchmakingType.AUTO ? "Searching for opponent..." : "Creating match...") : "Play"}
-                </Button>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-
-        <Card className="border border-[var(--glass-border)]">
-          <CardHeader>
-            <CardTitle>Join by invite</CardTitle>
-            <CardDescription>Enter an invite code to jump straight into a game.</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-5">
-            <div className="space-y-2">
-              <Label htmlFor="invite-code">Invite code</Label>
-              <Input
-                id="invite-code"
-                value={inviteCode}
-                maxLength={8}
-                onChange={(event) => setInviteCode(event.target.value.toUpperCase())}
-                placeholder="ABCD1234"
-                className="uppercase tracking-[0.3em] text-center text-lg font-mono"
-              />
-              <p className="text-xs text-center" style={{ color: "var(--text-secondary)" }}>
-                Codes are eight characters long and ignore letter casing.
-              </p>
-            </div>
-
-            <div className="flex items-center gap-2">
-              {!isConnected && (
-                <span className="flex h-2 w-2 rounded-full bg-yellow-400 animate-pulse" title="Connecting to server..." />
-              )}
-              <Button
-                variant="success"
-                size="lg"
-                className="flex-1"
-                onClick={handleJoinWithCode}
-                disabled={!isConnected || inviteCode.length !== 8 || isJoining}
-              >
-                {isJoining ? "Joining..." : "Join game"}
-              </Button>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
-    </div>
-  );
-}
-
-interface CreateMatchSectionProps {
-  ruleType: RuleType;
-  setRuleType: (value: RuleType) => void;
-  stake: string;
-  setStake: (value: string) => void;
-  isCustomStake: boolean;
-  setIsCustomStake: (value: boolean) => void;
-  matchmakingType: MatchmakingType;
-  setMatchmakingType: (value: MatchmakingType) => void;
-  isConnected: boolean;
-  isCreating: boolean;
-  handleCreateGame: () => void;
-}
-
-function CreateMatchSection({
-  ruleType,
-  setRuleType,
-  stake,
-  setStake,
-  isCustomStake,
-  setIsCustomStake,
-  matchmakingType,
-  setMatchmakingType,
-  isConnected,
-  isCreating,
-  handleCreateGame,
-}: CreateMatchSectionProps) {
-  return (
-    <Card className="border border-[var(--glass-border)] h-full overflow-y-auto">
-      <CardHeader>
-        <CardTitle>Create a match</CardTitle>
-        <CardDescription>Choose your preferred rules, stake, and matchmaking mode.</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-6">
-        <div className="space-y-2">
-          <Label>Game rules</Label>
+      {/* Rules Selection */}
+      <Card className="glass">
+        <CardHeader className="pb-2 pt-4">
+          <CardTitle className="text-sm">Game Rules</CardTitle>
+        </CardHeader>
+        <CardContent className="pt-0">
           <Select value={ruleType} onValueChange={(value) => setRuleType(value as RuleType)}>
-            <SelectTrigger>
+            <SelectTrigger className="h-9">
               <SelectValue placeholder="Select rule set" />
             </SelectTrigger>
             <SelectContent>
@@ -449,163 +220,156 @@ function CreateMatchSection({
               ))}
             </SelectContent>
           </Select>
-        </div>
+        </CardContent>
+      </Card>
 
-        <div className="space-y-3">
-          <Label>Stake amount (USDC)</Label>
-          <Input
-            type="number"
-            min="1"
-            step="1"
-            value={stake}
-            onChange={(event) => {
-              setStake(event.target.value);
-              setIsCustomStake(true);
-            }}
-            placeholder="10"
-          />
-          <div className="flex flex-wrap gap-2">
-            {QUICK_STAKES.map((amount) => {
-              const isActive = stake === amount.toString() && !isCustomStake;
-              return (
-                <Button
-                  key={amount}
-                  type="button"
-                  variant={isActive ? "primary" : "outline"}
-                  size="sm"
-                  className={cn(isActive && SOLID_SELECTED_BUTTON_CLASSES)}
-                  onClick={() => {
-                    setStake(amount.toString());
-                    setIsCustomStake(false);
-                  }}
-                >
-                  {amount}
-                </Button>
-              );
-            })}
-            <Button
-              type="button"
-              variant={isCustomStake ? "primary" : "outline"}
-              size="sm"
-              className={cn(isCustomStake && SOLID_SELECTED_BUTTON_CLASSES)}
-              onClick={() => setIsCustomStake(true)}
-            >
-              Custom
-            </Button>
+      {/* Stake Selection */}
+      <Card className="glass">
+        <CardHeader className="pb-2 pt-4">
+          <CardTitle className="text-sm">Stake (USDC)</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3 pt-0">
+          <div className="grid grid-cols-4 gap-1.5">
+            {QUICK_STAKES.map((amount) => (
+              <Button
+                key={amount}
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setStake(amount.toString());
+                  setIsCustomStake(false);
+                }}
+                className={cn(
+                  "font-semibold text-sm transition-all",
+                  !isCustomStake && parseFloat(stake) === amount && SOLID_SELECTED_BUTTON_CLASSES
+                )}
+              >
+                ${amount}
+              </Button>
+            ))}
           </div>
-          <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-            Minimum stake is 1 USDC. Platform fees are applied on payouts.
-          </p>
-        </div>
 
-        <div className="space-y-3">
-          <Label>Choose opponent</Label>
-          <div className="grid gap-3 sm:grid-cols-2">
+          <div className="relative">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--text-muted)] text-sm">
+              $
+            </span>
+            <Input
+              type="number"
+              value={isCustomStake ? stake : ""}
+              onChange={(e) => {
+                setStake(e.target.value);
+                setIsCustomStake(true);
+              }}
+              placeholder="Custom"
+              min="1"
+              step="1"
+              className="pl-6 h-9 text-sm"
+            />
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Matchmaking Selection */}
+      <Card className="glass">
+        <CardHeader className="pb-2 pt-4">
+          <CardTitle className="text-sm">Matchmaking</CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-3 pt-0">
+          <div className="grid grid-cols-2 gap-2">
             <Button
-              type="button"
-              variant={matchmakingType === MatchmakingType.AUTO ? "primary" : "outline"}
+              variant="outline"
+              size="sm"
+              onClick={() => setMatchmakingType(MatchmakingType.AUTO)}
               className={cn(
+                "h-auto flex-col gap-1 py-2.5 transition-all",
                 matchmakingType === MatchmakingType.AUTO && SOLID_SELECTED_BUTTON_CLASSES
               )}
-              onClick={() => setMatchmakingType(MatchmakingType.AUTO)}
             >
-              Auto Matchmaking
+              <Users className="h-4 w-4" />
+              <span className="font-semibold text-xs">Auto</span>
             </Button>
             <Button
-              type="button"
-              variant={matchmakingType === MatchmakingType.INVITE ? "primary" : "outline"}
+              variant="outline"
+              size="sm"
+              onClick={() => setMatchmakingType(MatchmakingType.INVITE)}
               className={cn(
+                "h-auto flex-col gap-1 py-2.5 transition-all",
                 matchmakingType === MatchmakingType.INVITE && SOLID_SELECTED_BUTTON_CLASSES
               )}
-              onClick={() => setMatchmakingType(MatchmakingType.INVITE)}
             >
-              Invite Only
+              <UserPlus className="h-4 w-4" />
+              <span className="font-semibold text-xs">Invite</span>
             </Button>
           </div>
-        </div>
 
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="text-xs" style={{ color: "var(--text-secondary)" }}>
-            {matchmakingType === MatchmakingType.AUTO
-              ? "We will match you with the next available player."
-              : "Your invite code will appear after the game is created."}
-          </div>
-          <div className="flex items-center gap-2 w-full sm:w-auto">
-            {!isConnected && (
-              <span className="flex h-2 w-2 rounded-full bg-yellow-400 animate-pulse" title="Connecting to server..." />
-            )}
+          {matchmakingType === MatchmakingType.AUTO && (
             <Button
-              size="lg"
-              variant="primary"
-              className={cn("flex-1 sm:flex-none sm:w-auto", SOLID_SELECTED_BUTTON_CLASSES)}
               onClick={handleCreateGame}
-              disabled={!isConnected || isCreating}
+              disabled={isCreating || !isConnected}
+              size="lg"
+              className={cn("w-full font-bold", SOLID_SELECTED_BUTTON_CLASSES)}
             >
-              {isCreating ? (matchmakingType === MatchmakingType.AUTO ? "Searching for opponent..." : "Creating match...") : "Play"}
+              {isCreating ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Searching...
+                </>
+              ) : (
+                "Find Match"
+              )}
+            </Button>
+          )}
+
+          {matchmakingType === MatchmakingType.INVITE && !createdGame && (
+            <Button
+              onClick={handleCreateGame}
+              disabled={isCreating || !isConnected}
+              size="lg"
+              className={cn("w-full font-bold", SOLID_SELECTED_BUTTON_CLASSES)}
+            >
+              {isCreating ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Creating...
+                </>
+              ) : (
+                "Create Invite"
+              )}
+            </Button>
+          )}
+
+          {matchmakingType === MatchmakingType.INVITE && createdGame?.invite_code && (
+            <InviteCodeDisplay inviteCode={createdGame.invite_code} />
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Join with Invite Code */}
+      <Card className="glass">
+        <CardHeader className="pb-2 pt-4">
+          <CardTitle className="text-sm">Join by Code</CardTitle>
+        </CardHeader>
+        <CardContent className="pt-0">
+          <div className="flex gap-2">
+            <Input
+              type="text"
+              value={inviteCode}
+              onChange={(e) => setInviteCode(e.target.value.toUpperCase().slice(0, 8))}
+              placeholder="ABCD1234"
+              maxLength={8}
+              className="font-mono text-center tracking-wider uppercase h-9 text-sm"
+            />
+            <Button
+              onClick={handleJoinWithCode}
+              disabled={isJoining || inviteCode.length !== 8 || !isConnected}
+              size="sm"
+              className="shrink-0"
+            >
+              {isJoining ? <Loader2 className="h-4 w-4 animate-spin" /> : "Join"}
             </Button>
           </div>
-        </div>
-      </CardContent>
-    </Card>
-  );
-}
-
-interface JoinByInviteSectionProps {
-  inviteCode: string;
-  setInviteCode: (value: string) => void;
-  isConnected: boolean;
-  isJoining: boolean;
-  handleJoinWithCode: () => void;
-}
-
-function JoinByInviteSection({
-  inviteCode,
-  setInviteCode,
-  isConnected,
-  isJoining,
-  handleJoinWithCode,
-}: JoinByInviteSectionProps) {
-  return (
-    <Card className="border border-[var(--glass-border)] h-full overflow-y-auto">
-      <CardHeader>
-        <CardTitle>Join by invite</CardTitle>
-        <CardDescription>Enter an invite code to jump straight into a game.</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-5">
-        <div className="space-y-2">
-          <Label htmlFor="invite-code">Invite code</Label>
-          <Input
-            id="invite-code"
-            value={inviteCode}
-            maxLength={8}
-            onChange={(event) => setInviteCode(event.target.value.toUpperCase())}
-            placeholder="ABCD1234"
-            className="uppercase tracking-[0.3em] text-center text-lg font-mono"
-          />
-          <p className="text-xs text-center" style={{ color: "var(--text-secondary)" }}>
-            Codes are eight characters long and ignore letter casing.
-          </p>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {!isConnected && (
-            <span className="flex h-2 w-2 rounded-full bg-yellow-400 animate-pulse" title="Connecting to server..." />
-          )}
-          <Button
-            variant="success"
-            size="lg"
-            className="flex-1"
-            onClick={handleJoinWithCode}
-            disabled={!isConnected || inviteCode.length !== 8 || isJoining}
-          >
-            {isJoining ? "Joining..." : "Join game"}
-          </Button>
-        </div>
-
-        <div className="rounded-xl border border-white/10 bg-white/10 p-4 text-sm" style={{ color: "var(--text-secondary)" }}>
-          Tip: you can also share a direct link. Anyone who opens it with their connected wallet will join instantly.
-        </div>
-      </CardContent>
-    </Card>
+        </CardContent>
+      </Card>
+    </div>
   );
 }

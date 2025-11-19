@@ -168,10 +168,10 @@ export function ChessLobby({ onGameCreated, onGameJoined }: ChessLobbyProps) {
   }, [socket, isConnected, inviteCode]);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {error && (
         <Card className="border border-[var(--error)]/60">
-          <CardContent className="flex items-center gap-3 py-4 text-sm font-medium text-white">
+          <CardContent className="flex items-center gap-3 py-3 text-sm font-medium text-white">
             <span className="flex h-2 w-2 rounded-full bg-red-400 animate-pulse" />
             {error}
           </CardContent>
@@ -180,14 +180,14 @@ export function ChessLobby({ onGameCreated, onGameJoined }: ChessLobbyProps) {
 
       {/* Game Info */}
       <Card className="glass">
-        <CardHeader className="pb-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-amber-500 to-orange-600 shadow-lg">
-              <Crown className="h-6 w-6 text-white" />
+        <CardHeader className="pb-2 pt-4">
+          <div className="flex items-center gap-2">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-amber-500 to-orange-600 shadow-md">
+              <Crown className="h-4 w-4 text-white" />
             </div>
             <div>
-              <CardTitle className="text-xl">Standard Chess</CardTitle>
-              <CardDescription>FIDE Rules • 8×8 Board</CardDescription>
+              <CardTitle className="text-base">Standard Chess</CardTitle>
+              <CardDescription className="text-xs">FIDE Rules</CardDescription>
             </div>
           </div>
         </CardHeader>
@@ -195,22 +195,22 @@ export function ChessLobby({ onGameCreated, onGameJoined }: ChessLobbyProps) {
 
       {/* Stake Selection */}
       <Card className="glass">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-lg">Stake Amount</CardTitle>
-          <CardDescription>Set your USDC wager for this match</CardDescription>
+        <CardHeader className="pb-2 pt-4">
+          <CardTitle className="text-sm">Stake (USDC)</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-4 gap-2">
+        <CardContent className="space-y-3 pt-0">
+          <div className="grid grid-cols-4 gap-1.5">
             {QUICK_STAKES.map((amount) => (
               <Button
                 key={amount}
                 variant="outline"
+                size="sm"
                 onClick={() => {
                   setStake(amount.toString());
                   setIsCustomStake(false);
                 }}
                 className={cn(
-                  "font-bold text-base transition-all",
+                  "font-semibold text-sm transition-all",
                   !isCustomStake && parseFloat(stake) === amount && SOLID_SELECTED_BUTTON_CLASSES
                 )}
               >
@@ -219,62 +219,56 @@ export function ChessLobby({ onGameCreated, onGameJoined }: ChessLobbyProps) {
             ))}
           </div>
 
-          <div className="space-y-2">
-            <Label className="text-xs uppercase tracking-wider text-[color:var(--text-muted)]">
-              Custom Amount
-            </Label>
-            <div className="relative">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--text-muted)] font-medium">
-                $
-              </span>
-              <Input
-                type="number"
-                value={isCustomStake ? stake : ""}
-                onChange={(e) => {
-                  setStake(e.target.value);
-                  setIsCustomStake(true);
-                }}
-                placeholder="Enter amount"
-                min="1"
-                step="1"
-                className="pl-7"
-              />
-            </div>
+          <div className="relative">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--text-muted)] text-sm">
+              $
+            </span>
+            <Input
+              type="number"
+              value={isCustomStake ? stake : ""}
+              onChange={(e) => {
+                setStake(e.target.value);
+                setIsCustomStake(true);
+              }}
+              placeholder="Custom"
+              min="1"
+              step="1"
+              className="pl-6 h-9 text-sm"
+            />
           </div>
         </CardContent>
       </Card>
 
       {/* Opponent Selection */}
       <Card className="glass">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-lg">Find Opponent</CardTitle>
-          <CardDescription>Choose how to match with your opponent</CardDescription>
+        <CardHeader className="pb-2 pt-4">
+          <CardTitle className="text-sm">Matchmaking</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="grid grid-cols-2 gap-3">
+        <CardContent className="space-y-3 pt-0">
+          <div className="grid grid-cols-2 gap-2">
             <Button
               variant="outline"
+              size="sm"
               onClick={() => setMatchmakingType(MatchmakingType.AUTO)}
               className={cn(
-                "h-auto flex-col gap-2 py-4 transition-all",
+                "h-auto flex-col gap-1 py-2.5 transition-all",
                 matchmakingType === MatchmakingType.AUTO && SOLID_SELECTED_BUTTON_CLASSES
               )}
             >
-              <Users className="h-5 w-5" />
-              <span className="font-semibold">Auto Match</span>
-              <span className="text-xs opacity-80">Find opponent automatically</span>
+              <Users className="h-4 w-4" />
+              <span className="font-semibold text-xs">Auto</span>
             </Button>
             <Button
               variant="outline"
+              size="sm"
               onClick={() => setMatchmakingType(MatchmakingType.INVITE)}
               className={cn(
-                "h-auto flex-col gap-2 py-4 transition-all",
+                "h-auto flex-col gap-1 py-2.5 transition-all",
                 matchmakingType === MatchmakingType.INVITE && SOLID_SELECTED_BUTTON_CLASSES
               )}
             >
-              <UserPlus className="h-5 w-5" />
-              <span className="font-semibold">Invite Friend</span>
-              <span className="text-xs opacity-80">Share code with friend</span>
+              <UserPlus className="h-4 w-4" />
+              <span className="font-semibold text-xs">Invite</span>
             </Button>
           </div>
 
@@ -282,12 +276,13 @@ export function ChessLobby({ onGameCreated, onGameJoined }: ChessLobbyProps) {
             <Button
               onClick={handleCreateGame}
               disabled={isCreating || !isConnected}
-              className="w-full h-12 text-base font-bold bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700"
+              size="lg"
+              className="w-full font-bold bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700"
             >
               {isCreating ? (
                 <>
-                  <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                  Searching for opponent...
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Searching...
                 </>
               ) : (
                 "Find Match"
@@ -299,12 +294,13 @@ export function ChessLobby({ onGameCreated, onGameJoined }: ChessLobbyProps) {
             <Button
               onClick={handleCreateGame}
               disabled={isCreating || !isConnected}
-              className="w-full h-12 text-base font-bold bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700"
+              size="lg"
+              className="w-full font-bold bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-600 hover:to-orange-700"
             >
               {isCreating ? (
                 <>
-                  <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                  Creating game...
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Creating...
                 </>
               ) : (
                 "Create Invite"
@@ -320,23 +316,23 @@ export function ChessLobby({ onGameCreated, onGameJoined }: ChessLobbyProps) {
 
       {/* Join with Invite Code */}
       <Card className="glass">
-        <CardHeader className="pb-3">
-          <CardTitle className="text-lg">Join with Invite Code</CardTitle>
-          <CardDescription>Enter a code to join a friend&apos;s game</CardDescription>
+        <CardHeader className="pb-2 pt-4">
+          <CardTitle className="text-sm">Join by Code</CardTitle>
         </CardHeader>
-        <CardContent className="space-y-4">
+        <CardContent className="pt-0">
           <div className="flex gap-2">
             <Input
               type="text"
               value={inviteCode}
               onChange={(e) => setInviteCode(e.target.value.toUpperCase().slice(0, 8))}
-              placeholder="Enter 8-character code"
+              placeholder="ABCD1234"
               maxLength={8}
-              className="font-mono text-center tracking-widest uppercase"
+              className="font-mono text-center tracking-wider uppercase h-9 text-sm"
             />
             <Button
               onClick={handleJoinWithCode}
               disabled={isJoining || inviteCode.length !== 8 || !isConnected}
+              size="sm"
               className="shrink-0"
             >
               {isJoining ? <Loader2 className="h-4 w-4 animate-spin" /> : "Join"}
