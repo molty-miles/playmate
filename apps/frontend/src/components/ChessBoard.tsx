@@ -471,21 +471,21 @@ export const ChessBoard = memo(function ChessBoard({
       <div className="chess-board">
         {Array.from({ length: 8 }).map((_, displayRow) =>
           Array.from({ length: 8 }).map((_, displayCol) => {
-            // Coordinate transformation based on player color
-            // Each player sees their pieces at the bottom of the screen
+            // DYNAMIC COORDINATE TRANSFORMATION: Each player sees their pieces at bottom
             // Chess board: row 0 = rank 8 (black back), row 7 = rank 1 (white back)
+            // WHITE/RED pieces start at rows 6-7, BLACK pieces start at rows 0-1
             let boardRow: number;
             let boardCol: number;
 
             if (playerColor === PlayerColor.BLACK) {
-              // BLACK player: sees their pieces (rows 0-1) at bottom
+              // BLACK player: Apply 180° rotation (flip both rows AND columns)
               // Display row 7 (bottom) → board row 0 (black back rank)
-              boardRow = displayRow;
+              boardRow = 7 - displayRow;
               boardCol = 7 - displayCol;
             } else {
-              // RED player: sees their pieces (rows 6-7) at bottom
+              // RED/WHITE player: Standard orientation (no flip)
               // Display row 7 (bottom) → board row 7 (white back rank)
-              boardRow = 7 - displayRow;
+              boardRow = displayRow;
               boardCol = displayCol;
             }
 
