@@ -489,25 +489,27 @@ export default function Home() {
         {currentView === "play" && (
           <div className="space-y-6">
             {/* Game Type Tabs */}
-            <div className="flex gap-2 p-1 bg-[color:var(--surface-muted)] rounded-xl">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-border/20 bg-gradient-to-br from-muted/60 to-muted/40 backdrop-blur-xl p-1.5 shadow-[0_2px_8px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.1)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.05)] w-full">
               <button
                 onClick={() => setPlayGameTab("checkers")}
                 className={cn(
-                  "flex-1 py-3 px-4 rounded-lg font-semibold text-sm transition-all",
+                  "flex-1 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-semibold transition-all duration-300 ease-out",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                   playGameTab === "checkers"
-                    ? "bg-[color:var(--card)] text-[color:var(--text-primary)] shadow-md"
-                    : "text-[color:var(--text-muted)] hover:text-[color:var(--text-secondary)]"
+                    ? "bg-gradient-to-br from-background to-background text-[color:var(--text-primary)] shadow-[0_4px_12px_rgba(0,0,0,0.08),inset_0_1px_2px_rgba(255,255,255,0.15)] dark:shadow-[0_4px_12px_rgba(0,0,0,0.4),inset_0_1px_2px_rgba(255,255,255,0.1)] scale-105 border border-border/10"
+                    : "text-[color:var(--text-muted)] hover:text-[color:var(--text-primary)] hover:bg-background/30"
                 )}
               >
-                🎯 Play Checkers
+                ⚫ Play Checkers
               </button>
               <button
                 onClick={() => setPlayGameTab("chess")}
                 className={cn(
-                  "flex-1 py-3 px-4 rounded-lg font-semibold text-sm transition-all",
+                  "flex-1 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-semibold transition-all duration-300 ease-out",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                   playGameTab === "chess"
-                    ? "bg-[color:var(--card)] text-[color:var(--text-primary)] shadow-md"
-                    : "text-[color:var(--text-muted)] hover:text-[color:var(--text-secondary)]"
+                    ? "bg-gradient-to-br from-background to-background text-[color:var(--text-primary)] shadow-[0_4px_12px_rgba(0,0,0,0.08),inset_0_1px_2px_rgba(255,255,255,0.15)] dark:shadow-[0_4px_12px_rgba(0,0,0,0.4),inset_0_1px_2px_rgba(255,255,255,0.1)] scale-105 border border-border/10"
+                    : "text-[color:var(--text-muted)] hover:text-[color:var(--text-primary)] hover:bg-background/30"
                 )}
               >
                 ♟️ Play Chess
@@ -525,25 +527,27 @@ export default function Home() {
         {currentView === "practice" && (
           <div className="space-y-6">
             {/* Game Type Tabs for Practice */}
-            <div className="flex gap-2 p-1 bg-[color:var(--surface-muted)] rounded-xl">
+            <div className="inline-flex items-center gap-1.5 rounded-full border border-border/20 bg-gradient-to-br from-muted/60 to-muted/40 backdrop-blur-xl p-1.5 shadow-[0_2px_8px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.1)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.05)] w-full">
               <button
                 onClick={() => setPracticeGameTab("checkers")}
                 className={cn(
-                  "flex-1 py-3 px-4 rounded-lg font-semibold text-sm transition-all",
+                  "flex-1 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-semibold transition-all duration-300 ease-out",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                   practiceGameTab === "checkers"
-                    ? "bg-[color:var(--card)] text-[color:var(--text-primary)] shadow-md"
-                    : "text-[color:var(--text-muted)] hover:text-[color:var(--text-secondary)]"
+                    ? "bg-gradient-to-br from-background to-background text-[color:var(--text-primary)] shadow-[0_4px_12px_rgba(0,0,0,0.08),inset_0_1px_2px_rgba(255,255,255,0.15)] dark:shadow-[0_4px_12px_rgba(0,0,0,0.4),inset_0_1px_2px_rgba(255,255,255,0.1)] scale-105 border border-border/10"
+                    : "text-[color:var(--text-muted)] hover:text-[color:var(--text-primary)] hover:bg-background/30"
                 )}
               >
-                🎯 Checkers Practice
+                ⚫ Checkers Practice
               </button>
               <button
                 onClick={() => setPracticeGameTab("chess")}
                 className={cn(
-                  "flex-1 py-3 px-4 rounded-lg font-semibold text-sm transition-all",
+                  "flex-1 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-full px-4 py-2.5 text-sm font-semibold transition-all duration-300 ease-out",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2",
                   practiceGameTab === "chess"
-                    ? "bg-[color:var(--card)] text-[color:var(--text-primary)] shadow-md"
-                    : "text-[color:var(--text-muted)] hover:text-[color:var(--text-secondary)]"
+                    ? "bg-gradient-to-br from-background to-background text-[color:var(--text-primary)] shadow-[0_4px_12px_rgba(0,0,0,0.08),inset_0_1px_2px_rgba(255,255,255,0.15)] dark:shadow-[0_4px_12px_rgba(0,0,0,0.4),inset_0_1px_2px_rgba(255,255,255,0.1)] scale-105 border border-border/10"
+                    : "text-[color:var(--text-muted)] hover:text-[color:var(--text-primary)] hover:bg-background/30"
                 )}
               >
                 ♟️ Chess Practice

@@ -318,7 +318,7 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
               </p>
             </div>
             <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[color:var(--text-accent)]/18 shadow-soft sm:h-12 sm:w-12">
-              <span className="text-lg">🎯</span>
+              <span className="text-lg">⚫</span>
             </div>
           </div>
           <div className="mt-3 flex items-center gap-2 text-xs text-[color:var(--text-muted)]">
@@ -369,7 +369,7 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
       <Tabs defaultValue="checkers" className="w-full">
         <TabsList className="grid w-full grid-cols-2">
           <TabsTrigger value="checkers" className="gap-2">
-            <span>🎯</span>
+            <span>⚫</span>
             Active Checkers
           </TabsTrigger>
           <TabsTrigger value="chess" className="gap-2">
@@ -424,7 +424,7 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
             <div className="space-y-3">
               <div className="bg-[color:var(--surface-muted)]/50 border border-[color:var(--card-border)] rounded-lg p-3">
                 <p className="text-xs text-[color:var(--text-secondary)]">
-                  🎯 <strong>Checkers Discovery:</strong> Join any game below to accept their stake amount and rule type. Perfect for quick matches!
+                  ⚫ <strong>Checkers Discovery:</strong> Join any game below to accept their stake amount and rule type. Perfect for quick matches!
                 </p>
               </div>
               <div
@@ -463,7 +463,7 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
           ) : (
             <Card className="p-8 text-center sm:p-10">
               <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[color:var(--btn-secondary-bg)]">
-                <span className="text-3xl">🎯</span>
+                <span className="text-3xl">⚫</span>
               </div>
               <p className="mb-1 text-lg font-semibold text-[color:var(--text-primary)]">No joinable checkers games</p>
               <p className="text-sm text-[color:var(--text-muted)]">Create a new checkers game to add it to the pool, or check back soon!</p>
