@@ -24,7 +24,7 @@ import { ChatPanel } from "./ChatPanel";
 import { useExistingSocket } from "@/lib/useSocket";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { AlertCircle, Crown, DoorOpen, Loader2, Pause, Play, Trophy, WifiOff, X, Check, Equal, RotateCcw } from "lucide-react";
+import { AlertCircle, Crown, DoorOpen, Loader2, MessageCircle, Pause, Play, Trophy, WifiOff, X, Check, Equal, RotateCcw } from "lucide-react";
 import { gameStateCache } from "@/lib/gameStateCache";
 import { performanceMonitor } from "@/lib/performanceMonitor";
 
@@ -975,65 +975,95 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
           )}
         </div>
 
-        <div className="w-full max-w-[min(96vw,512px)] md:max-w-2xl rounded-2xl md:rounded-3xl border border-[color:var(--card-border)]/40 bg-[color:var(--card)] p-1 md:p-6 shadow-[0_20px_50px_rgba(0,0,0,0.12)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
-          {boardState && game && currentTurn && playerColor && (
-            isChessGame ? (
-              <ChessBoard
-                boardState={boardState as ChessBoardState}
-                currentTurn={currentTurn}
-                playerColor={playerColor}
-                disabled={
-                  gameStatus === GameStatus.PAUSED ||
-                  !isMyTurn ||
-                  gameStatus !== GameStatus.PLAYING ||
-                  Boolean(pendingMove)
-                }
-                pendingMove={pendingMove}
-                lastMove={lastMove}
-                onMoveSelected={(move) => {
-                  if (!move) {
-                    setPendingMove(null);
-                    setError("");
-                    return;
+        {/* Game board container with chat button */}
+        <div className="relative w-full max-w-[min(96vw,512px)] md:max-w-2xl overflow-visible">
+          <div className="rounded-2xl md:rounded-3xl border border-[color:var(--card-border)]/40 bg-[color:var(--card)] p-1 md:p-6 shadow-[0_20px_50px_rgba(0,0,0,0.12)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
+            {boardState && game && currentTurn && playerColor && (
+              isChessGame ? (
+                <ChessBoard
+                  boardState={boardState as ChessBoardState}
+                  currentTurn={currentTurn}
+                  playerColor={playerColor}
+                  disabled={
+                    gameStatus === GameStatus.PAUSED ||
+                    !isMyTurn ||
+                    gameStatus !== GameStatus.PLAYING ||
+                    Boolean(pendingMove)
                   }
+                  pendingMove={pendingMove}
+                  lastMove={lastMove}
+                  onMoveSelected={(move) => {
+                    if (!move) {
+                      setPendingMove(null);
+                      setError("");
+                      return;
+                    }
 
-                  setError("");
-                  const accepted = commitMove(move);
-                  if (accepted) {
-                    setPendingMove(move);
-                  }
-                }}
-              />
-            ) : (
-              <CheckersBoard
-                boardState={boardState as BoardState}
-                ruleType={game.rule_type}
-                currentTurn={currentTurn}
-                playerColor={playerColor}
-                disabled={
-                  gameStatus === GameStatus.PAUSED ||
-                  !isMyTurn ||
-                  gameStatus !== GameStatus.PLAYING ||
-                  Boolean(pendingMove)
-                }
-                pendingMove={pendingMove}
-                lastMove={lastMove}
-                activeCapturePosition={activeCapturePosition}
-                onMoveSelected={(move) => {
-                  if (!move) {
-                    setPendingMove(null);
                     setError("");
-                    return;
+                    const accepted = commitMove(move);
+                    if (accepted) {
+                      setPendingMove(move);
+                    }
+                  }}
+                />
+              ) : (
+                <CheckersBoard
+                  boardState={boardState as BoardState}
+                  ruleType={game.rule_type}
+                  currentTurn={currentTurn}
+                  playerColor={playerColor}
+                  disabled={
+                    gameStatus === GameStatus.PAUSED ||
+                    !isMyTurn ||
+                    gameStatus !== GameStatus.PLAYING ||
+                    Boolean(pendingMove)
                   }
+                  pendingMove={pendingMove}
+                  lastMove={lastMove}
+                  activeCapturePosition={activeCapturePosition}
+                  onMoveSelected={(move) => {
+                    if (!move) {
+                      setPendingMove(null);
+                      setError("");
+                      return;
+                    }
 
-                  setError("");
-                  const accepted = commitMove(move);
-                  if (accepted) {
-                    setPendingMove(move);
-                  }
-                }}
-              />
-            )
+                    setError("");
+                    const accepted = commitMove(move);
+                    if (accepted) {
+                      setPendingMove(move);
+                    }
+                  }}
+                />
+              )
+            )}
+          </div>
+
+          {/* Chat Toggle Button - Positioned at bottom right of game area */}
+          {game && game.game_mode === GameMode.COMPETITIVE && address && !isChatOpen && (
+            <Button
+              type="button"
+              variant="ghost"
+              className={cn(
+                "absolute z-40 flex items-center justify-center rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] shadow-lg transition hover:bg-[color:var(--primary)]/10",
+                "bottom-[-60px] right-0",
+                "h-12 w-12 md:h-auto md:w-auto md:px-6 md:py-4 md:gap-2"
+              )}
+              onClick={() => {
+                setIsChatOpen(true);
+                setUnreadChatCount(0);
+              }}
+              title="Open chat"
+              aria-label="Open chat"
+            >
+              <MessageCircle className="h-5 w-5 text-[color:var(--primary)]" />
+              <span className="hidden md:inline text-sm font-semibold text-[color:var(--primary)]">Chat</span>
+              {unreadChatCount > 0 && (
+                <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-xs font-bold text-white shadow-lg animate-pulse">
+                  {unreadChatCount > 9 ? "9+" : unreadChatCount}
+                </span>
+              )}
+            </Button>
           )}
         </div>
 
