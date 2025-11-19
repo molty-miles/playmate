@@ -22,16 +22,15 @@ interface ChessBoardProps {
   isCheck?: boolean;
 }
 
-// Chess piece unicode symbols
-// White/outlined symbols (♔♕♖♗♘♙) for RED player
-// Black/filled symbols (♚♛♜♝♞♟) for BLACK player
-const PIECE_SYMBOLS: Record<ChessPieceType, { red: string; black: string }> = {
-  [ChessPieceType.KING]: { red: "♔", black: "♚" },
-  [ChessPieceType.QUEEN]: { red: "♕", black: "♛" },
-  [ChessPieceType.ROOK]: { red: "♖", black: "♜" },
-  [ChessPieceType.BISHOP]: { red: "♗", black: "♝" },
-  [ChessPieceType.KNIGHT]: { red: "♘", black: "♞" },
-  [ChessPieceType.PAWN]: { red: "♙", black: "♟" },
+// Chess piece unicode symbols - using outlined symbols for all pieces
+// CSS will handle coloring and filling via text-stroke
+const PIECE_SYMBOLS: Record<ChessPieceType, string> = {
+  [ChessPieceType.KING]: "♔",
+  [ChessPieceType.QUEEN]: "♕",
+  [ChessPieceType.ROOK]: "♖",
+  [ChessPieceType.BISHOP]: "♗",
+  [ChessPieceType.KNIGHT]: "♘",
+  [ChessPieceType.PAWN]: "♙",
 };
 
 // Simple chess move validation for client-side
@@ -521,7 +520,7 @@ export const ChessBoard = memo(function ChessBoard({
                         : ""
                     }`}
                   >
-                    {PIECE_SYMBOLS[piece.type][piece.color === PlayerColor.RED ? "red" : "black"]}
+                    {PIECE_SYMBOLS[piece.type]}
                   </div>
                 )}
               </div>
@@ -545,7 +544,7 @@ export const ChessBoard = memo(function ChessBoard({
                     onClick={() => handlePromotion(pieceType)}
                     className="w-14 h-14 flex items-center justify-center text-3xl bg-[color:var(--surface-elevated)] hover:bg-[color:var(--surface-elevated-hover)] rounded-xl transition-colors border border-[color:var(--card-border)]"
                   >
-                    {PIECE_SYMBOLS[pieceType][playerColor === PlayerColor.RED ? "red" : "black"]}
+                    {PIECE_SYMBOLS[pieceType]}
                   </button>
                 )
               )}
