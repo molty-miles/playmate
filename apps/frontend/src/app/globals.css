@@ -506,6 +506,97 @@ a:hover {
   }
 
   /* ===== Chess Board - Professional Design ===== */
+
+  /* Chess board container with coordinates */
+  .chess-board-container {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 100%;
+    margin: 0 auto;
+  }
+
+  @media (min-width: 768px) {
+    .chess-board-container {
+      max-width: 560px;
+    }
+  }
+
+  .chess-board-with-ranks {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+  }
+
+  .chess-coordinates-row {
+    display: flex;
+    flex-direction: row;
+    justify-content: center;
+  }
+
+  .chess-coordinates-col {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-around;
+    width: 18px;
+    padding: 0 2px;
+  }
+
+  @media (min-width: 768px) {
+    .chess-coordinates-col {
+      width: 24px;
+      padding: 0 4px;
+    }
+  }
+
+  .chess-coordinate-corner {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+  }
+
+  @media (min-width: 768px) {
+    .chess-coordinate-corner {
+      width: 24px;
+      height: 24px;
+    }
+  }
+
+  .chess-coordinate-file {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.65rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-transform: lowercase;
+    height: 18px;
+  }
+
+  @media (min-width: 768px) {
+    .chess-coordinate-file {
+      font-size: 0.75rem;
+      height: 24px;
+    }
+  }
+
+  .chess-coordinate-rank {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.65rem;
+    font-weight: 600;
+    color: var(--text-secondary);
+  }
+
+  @media (min-width: 768px) {
+    .chess-coordinate-rank {
+      font-size: 0.75rem;
+    }
+  }
+
   .chess-board {
     aspect-ratio: 1;
     display: grid;
@@ -514,12 +605,13 @@ a:hover {
     width: 100%;
     max-width: 100%;
     margin: 0 auto;
-    border-radius: 1.5rem;
+    border-radius: 1rem;
     overflow: hidden;
     background: linear-gradient(to bottom right, var(--card), var(--muted));
-    border: 4px solid var(--border);
+    border: 3px solid var(--border);
     box-shadow: 0 25px 50px -12px rgb(0 0 0 / 0.25);
     position: relative;
+    flex: 1;
   }
 
   @media (min-width: 768px) {
