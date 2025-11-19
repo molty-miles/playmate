@@ -173,10 +173,8 @@ export function BackgroundMusic() {
       <div
         className={cn(
           "fixed z-40",
-          // Mobile: bottom-left floating (opposite side from chat button)
-          "bottom-20 left-4",
-          // Desktop: top-right near theme toggle
-          "md:top-4 md:right-20 md:bottom-auto md:left-auto"
+          // Mobile & Desktop: top-right near theme toggle
+          "top-4 right-16"
         )}
       >
         <Button

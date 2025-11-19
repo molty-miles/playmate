@@ -466,11 +466,43 @@ export const ChessBoard = memo(function ChessBoard({
     return kingPosition !== null && kingPosition.row === position.row && kingPosition.col === position.col;
   };
 
+  // Generate coordinate labels based on player perspective
+  const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+  const ranks = ['8', '7', '6', '5', '4', '3', '2', '1'];
+
+  // For BLACK player, reverse both files and ranks
+  const displayFiles = playerColor === PlayerColor.BLACK ? [...files].reverse() : files;
+  const displayRanks = playerColor === PlayerColor.BLACK ? [...ranks].reverse() : ranks;
+
   return (
     <>
-      <div className="chess-board">
-        {Array.from({ length: 8 }).map((_, displayRow) =>
-          Array.from({ length: 8 }).map((_, displayCol) => {
+      <div className="chess-board-container">
+        {/* Top file labels (a-h) */}
+        <div className="chess-coordinates-row top">
+          <div className="chess-coordinate-corner"></div>
+          {displayFiles.map((file, index) => (
+            <div key={`top-${file}`} className="chess-coordinate-file">
+              {file}
+            </div>
+          ))}
+          <div className="chess-coordinate-corner"></div>
+        </div>
+
+        {/* Main board with rank labels */}
+        <div className="chess-board-with-ranks">
+          {/* Left rank labels */}
+          <div className="chess-coordinates-col">
+            {displayRanks.map((rank) => (
+              <div key={`left-${rank}`} className="chess-coordinate-rank">
+                {rank}
+              </div>
+            ))}
+          </div>
+
+          {/* Chess board */}
+          <div className="chess-board">
+            {Array.from({ length: 8 }).map((_, displayRow) =>
+              Array.from({ length: 8 }).map((_, displayCol) => {
             // DYNAMIC COORDINATE TRANSFORMATION: Each player sees their pieces at bottom
             // Chess board: row 0 = rank 8 (black back), row 7 = rank 1 (white back)
             // WHITE/RED pieces start at rows 6-7, BLACK pieces start at rows 0-1
@@ -525,8 +557,30 @@ export const ChessBoard = memo(function ChessBoard({
                 )}
               </div>
             );
-          })
-        )}
+              })
+            )}
+          </div>
+
+          {/* Right rank labels */}
+          <div className="chess-coordinates-col">
+            {displayRanks.map((rank) => (
+              <div key={`right-${rank}`} className="chess-coordinate-rank">
+                {rank}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        {/* Bottom file labels (a-h) */}
+        <div className="chess-coordinates-row bottom">
+          <div className="chess-coordinate-corner"></div>
+          {displayFiles.map((file) => (
+            <div key={`bottom-${file}`} className="chess-coordinate-file">
+              {file}
+            </div>
+          ))}
+          <div className="chess-coordinate-corner"></div>
+        </div>
       </div>
 
       {/* Promotion Dialog */}
