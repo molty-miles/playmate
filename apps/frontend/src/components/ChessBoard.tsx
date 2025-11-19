@@ -22,14 +22,15 @@ interface ChessBoardProps {
   isCheck?: boolean;
 }
 
-// Chess piece unicode symbols
-const PIECE_SYMBOLS: Record<ChessPieceType, { white: string; black: string }> = {
-  [ChessPieceType.KING]: { white: "♔", black: "♚" },
-  [ChessPieceType.QUEEN]: { white: "♕", black: "♛" },
-  [ChessPieceType.ROOK]: { white: "♖", black: "♜" },
-  [ChessPieceType.BISHOP]: { white: "♗", black: "♝" },
-  [ChessPieceType.KNIGHT]: { white: "♘", black: "♞" },
-  [ChessPieceType.PAWN]: { white: "♙", black: "♟" },
+// Chess piece unicode symbols - using outlined (white) symbols for both sides
+// to allow consistent CSS coloring
+const PIECE_SYMBOLS: Record<ChessPieceType, string> = {
+  [ChessPieceType.KING]: "♔",
+  [ChessPieceType.QUEEN]: "♕",
+  [ChessPieceType.ROOK]: "♖",
+  [ChessPieceType.BISHOP]: "♗",
+  [ChessPieceType.KNIGHT]: "♘",
+  [ChessPieceType.PAWN]: "♙",
 };
 
 // Simple chess move validation for client-side
@@ -471,13 +472,19 @@ export const ChessBoard = memo(function ChessBoard({
         {Array.from({ length: 8 }).map((_, displayRow) =>
           Array.from({ length: 8 }).map((_, displayCol) => {
             // Coordinate transformation based on player color
+            // Each player sees their pieces at the bottom of the screen
+            // Chess board: row 0 = rank 8 (black back), row 7 = rank 1 (white back)
             let boardRow: number;
             let boardCol: number;
 
             if (playerColor === PlayerColor.BLACK) {
+              // BLACK player: sees their pieces (rows 0-1) at bottom
+              // Display row 7 (bottom) → board row 0 (black back rank)
               boardRow = displayRow;
               boardCol = 7 - displayCol;
             } else {
+              // RED player: sees their pieces (rows 6-7) at bottom
+              // Display row 7 (bottom) → board row 7 (white back rank)
               boardRow = 7 - displayRow;
               boardCol = displayCol;
             }
@@ -513,7 +520,7 @@ export const ChessBoard = memo(function ChessBoard({
                         : ""
                     }`}
                   >
-                    {PIECE_SYMBOLS[piece.type][piece.color === PlayerColor.RED ? "white" : "black"]}
+                    {PIECE_SYMBOLS[piece.type]}
                   </div>
                 )}
               </div>
@@ -537,7 +544,7 @@ export const ChessBoard = memo(function ChessBoard({
                     onClick={() => handlePromotion(pieceType)}
                     className="w-14 h-14 flex items-center justify-center text-3xl bg-[color:var(--surface-elevated)] hover:bg-[color:var(--surface-elevated-hover)] rounded-xl transition-colors border border-[color:var(--card-border)]"
                   >
-                    {PIECE_SYMBOLS[pieceType][playerColor === PlayerColor.RED ? "white" : "black"]}
+                    {PIECE_SYMBOLS[pieceType]}
                   </button>
                 )
               )}
