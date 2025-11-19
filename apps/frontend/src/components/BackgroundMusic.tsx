@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { Volume2, VolumeX } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -9,7 +9,45 @@ const STORAGE_KEY = "music_enabled";
 const VOLUME = 0.2; // Between 0.15-0.25 as specified
 const FADE_IN_DURATION = 1.5; // 1.5 seconds fade-in
 
-export function BackgroundMusic() {
+// Context for music controls
+interface MusicContextType {
+  isPlaying: boolean;
+  toggleMusic: () => void;
+}
+
+const MusicContext = createContext<MusicContextType | undefined>(undefined);
+
+export function useMusicControls() {
+  const context = useContext(MusicContext);
+  if (!context) {
+    // Return default values when not in provider (for SSR safety)
+    return { isPlaying: false, toggleMusic: () => {} };
+  }
+  return context;
+}
+
+// Standalone toggle button that can be placed anywhere
+export function MusicToggleButton({ className }: { className?: string }) {
+  const { isPlaying, toggleMusic } = useMusicControls();
+
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      onClick={toggleMusic}
+      title={isPlaying ? "Mute music" : "Unmute music"}
+      className={cn("h-8 w-8", className)}
+    >
+      {isPlaying ? (
+        <Volume2 className="h-4 w-4" />
+      ) : (
+        <VolumeX className="h-4 w-4 text-[color:var(--text-muted)]" />
+      )}
+    </Button>
+  );
+}
+
+export function BackgroundMusic({ children }: { children?: ReactNode }) {
   const audioRef = useRef<HTMLAudioElement>(null);
   const [isPlaying, setIsPlaying] = useState(true);
   const [isMounted, setIsMounted] = useState(false);
@@ -123,11 +161,15 @@ export function BackgroundMusic() {
 
   // Don't render until mounted (avoid hydration issues)
   if (!isMounted) {
-    return null;
+    return (
+      <MusicContext.Provider value={{ isPlaying: false, toggleMusic: () => {} }}>
+        {children}
+      </MusicContext.Provider>
+    );
   }
 
   return (
-    <>
+    <MusicContext.Provider value={{ isPlaying, toggleMusic }}>
       {/* Enable Sound Prompt (mobile graceful degradation) */}
       {showEnablePrompt && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
@@ -169,37 +211,10 @@ export function BackgroundMusic() {
         </div>
       )}
 
-      {/* Toggle Button - Position based on screen size */}
-      <div
-        className={cn(
-          "fixed z-40",
-          // Mobile & Desktop: top-right near theme toggle
-          "top-4 right-16"
-        )}
-      >
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={toggleMusic}
-          title={isPlaying ? "Mute music" : "Unmute music"}
-          className={cn(
-            "rounded-full shadow-lg transition-all",
-            "bg-[color:var(--surface-base)]/80 backdrop-blur-md",
-            "border border-[color:var(--border-subtle)]",
-            "hover:bg-[color:var(--surface-hover)]",
-            "hover:scale-110 active:scale-95"
-          )}
-        >
-          {isPlaying ? (
-            <Volume2 className="h-4 w-4 text-[color:var(--text-primary)]" />
-          ) : (
-            <VolumeX className="h-4 w-4 text-[color:var(--text-muted)]" />
-          )}
-        </Button>
-      </div>
-
       {/* Hidden audio element */}
       <audio ref={audioRef} src="/audio/idea10.mp3" loop preload="auto" />
-    </>
+
+      {children}
+    </MusicContext.Provider>
   );
 }

@@ -45,6 +45,7 @@ const ChessFreePlayLobby = dynamic(() => import("@/components/ChessFreePlayLobby
 });
 
 import { ConnectWallet } from "@/components/ConnectWallet";
+import { MusicToggleButton } from "@/components/BackgroundMusic";
 import { useTheme } from "@/lib/ThemeContext";
 import { useExistingSocket } from "@/lib/useSocket";
 import { disconnectSocket } from "@/lib/socket";
@@ -360,6 +361,7 @@ export default function Home() {
             </Link>
 
             <div className="flex items-center gap-1.5 md:hidden">
+              <MusicToggleButton />
               <Button
                 variant="ghost"
                 size="icon"
@@ -430,6 +432,7 @@ export default function Home() {
               </TabsList>
             </Tabs>
 
+            <MusicToggleButton className="h-9 w-9" />
             <Button
               variant="ghost"
               size="icon"

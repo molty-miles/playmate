@@ -191,13 +191,12 @@ function SocketInitializer({ children }: { children: React.ReactNode }) {
     return <>{children}</>;
   }
 
-  return (
-    <>
-      {children}
-      {/* Background music plays after login (when connected) */}
-      {isConnected && <BackgroundMusic />}
-    </>
-  );
+  // Wrap children with BackgroundMusic provider when connected
+  if (isConnected) {
+    return <BackgroundMusic>{children}</BackgroundMusic>;
+  }
+
+  return <>{children}</>;
 }
 
 export function Providers({ children }: { children: React.ReactNode }) {
