@@ -1039,15 +1039,15 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
             )}
           </div>
 
-          {/* Chat Toggle Button - Positioned at bottom right of game area */}
+          {/* Chat Toggle Button - Positioned below mobile control buttons */}
           {game && game.game_mode === GameMode.COMPETITIVE && address && !isChatOpen && (
             <Button
               type="button"
               variant="ghost"
               className={cn(
                 "absolute z-40 flex items-center justify-center rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] shadow-lg transition hover:bg-[color:var(--primary)]/10",
-                "bottom-[-60px] right-0",
-                "h-12 w-12 md:h-auto md:w-auto md:px-6 md:py-4 md:gap-2"
+                "bottom-[-140px] right-4",
+                "h-12 w-12 md:h-auto md:w-auto md:px-6 md:py-4 md:gap-2 md:bottom-[-60px] md:right-0"
               )}
               onClick={() => {
                 setIsChatOpen(true);
