@@ -1046,7 +1046,7 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
               variant="ghost"
               className={cn(
                 "absolute z-40 flex items-center justify-center rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] shadow-lg transition hover:bg-[color:var(--primary)]/10",
-                "bottom-[-140px] right-4",
+                "bottom-[-180px] right-4",
                 "h-12 w-12 md:h-auto md:w-auto md:px-6 md:py-4 md:gap-2 md:bottom-[-60px] md:right-0"
               )}
               onClick={() => {
