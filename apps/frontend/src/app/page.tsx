@@ -34,6 +34,11 @@ const FreePlayLobby = dynamic(() => import("@/components/FreePlayLobby").then(mo
   ssr: false
 });
 
+const ChessLobby = dynamic(() => import("@/components/ChessLobby").then(mod => ({ default: mod.ChessLobby })), {
+  loading: () => <div className="flex items-center justify-center p-8"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[color:var(--text-primary)]"></div></div>,
+  ssr: false
+});
+
 import { ConnectWallet } from "@/components/ConnectWallet";
 import { useTheme } from "@/lib/ThemeContext";
 import { useExistingSocket } from "@/lib/useSocket";
@@ -97,6 +102,10 @@ export default function Home() {
   const [hasActiveCompetitiveGame, setHasActiveCompetitiveGame] = useState(false);
   const [showNavigationWarning, setShowNavigationWarning] = useState(false);
   const [pendingNavigation, setPendingNavigation] = useState<View | null>(null);
+
+  // Game type tabs for Play and Practice sections
+  const [playGameTab, setPlayGameTab] = useState<"checkers" | "chess">("checkers");
+  const [practiceGameTab, setPracticeGameTab] = useState<"checkers" | "chess">("checkers");
 
   useEffect(() => {
     if (!socket) return;
@@ -473,9 +482,85 @@ export default function Home() {
 
       <main className="mx-auto w-full max-w-7xl px-4 py-6 pb-24 md:px-6 md:py-8 md:pb-16">
         {currentView === "play" && (
-          <Lobby onGameCreated={handleGameCreated} onGameJoined={handleGameJoined} />
+          <div className="space-y-6">
+            {/* Game Type Tabs */}
+            <div className="flex gap-2 p-1 bg-[color:var(--surface-muted)] rounded-xl">
+              <button
+                onClick={() => setPlayGameTab("checkers")}
+                className={cn(
+                  "flex-1 py-3 px-4 rounded-lg font-semibold text-sm transition-all",
+                  playGameTab === "checkers"
+                    ? "bg-[color:var(--card)] text-[color:var(--text-primary)] shadow-md"
+                    : "text-[color:var(--text-muted)] hover:text-[color:var(--text-secondary)]"
+                )}
+              >
+                🎯 Play Checkers
+              </button>
+              <button
+                onClick={() => setPlayGameTab("chess")}
+                className={cn(
+                  "flex-1 py-3 px-4 rounded-lg font-semibold text-sm transition-all",
+                  playGameTab === "chess"
+                    ? "bg-[color:var(--card)] text-[color:var(--text-primary)] shadow-md"
+                    : "text-[color:var(--text-muted)] hover:text-[color:var(--text-secondary)]"
+                )}
+              >
+                ♟️ Play Chess
+              </button>
+            </div>
+
+            {/* Lobby Content */}
+            {playGameTab === "checkers" ? (
+              <Lobby onGameCreated={handleGameCreated} onGameJoined={handleGameJoined} />
+            ) : (
+              <ChessLobby onGameCreated={handleGameCreated} onGameJoined={handleGameJoined} />
+            )}
+          </div>
         )}
-        {currentView === "practice" && <FreePlayLobby onGameCreated={handleGameCreated} />}
+        {currentView === "practice" && (
+          <div className="space-y-6">
+            {/* Game Type Tabs for Practice */}
+            <div className="flex gap-2 p-1 bg-[color:var(--surface-muted)] rounded-xl">
+              <button
+                onClick={() => setPracticeGameTab("checkers")}
+                className={cn(
+                  "flex-1 py-3 px-4 rounded-lg font-semibold text-sm transition-all",
+                  practiceGameTab === "checkers"
+                    ? "bg-[color:var(--card)] text-[color:var(--text-primary)] shadow-md"
+                    : "text-[color:var(--text-muted)] hover:text-[color:var(--text-secondary)]"
+                )}
+              >
+                🎯 Checkers Practice
+              </button>
+              <button
+                onClick={() => setPracticeGameTab("chess")}
+                className={cn(
+                  "flex-1 py-3 px-4 rounded-lg font-semibold text-sm transition-all",
+                  practiceGameTab === "chess"
+                    ? "bg-[color:var(--card)] text-[color:var(--text-primary)] shadow-md"
+                    : "text-[color:var(--text-muted)] hover:text-[color:var(--text-secondary)]"
+                )}
+              >
+                ♟️ Chess Practice
+              </button>
+            </div>
+
+            {/* Practice Content - Chess practice coming soon */}
+            {practiceGameTab === "checkers" ? (
+              <FreePlayLobby onGameCreated={handleGameCreated} />
+            ) : (
+              <div className="text-center py-12">
+                <div className="text-6xl mb-4">♟️</div>
+                <h3 className="text-xl font-bold text-[color:var(--text-primary)] mb-2">
+                  Chess Practice Coming Soon
+                </h3>
+                <p className="text-[color:var(--text-muted)]">
+                  Practice against AI with adjustable difficulty levels
+                </p>
+              </div>
+            )}
+          </div>
+        )}
         {currentView === "active" && <ActiveGames onGameJoined={handleGameJoined} />}
         {currentView === "stats" && <Dashboard />}
         {currentView === "game" && currentGameId && (

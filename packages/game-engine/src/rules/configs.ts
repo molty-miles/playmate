@@ -1,6 +1,7 @@
 import { RuleConfig, RuleType } from "@onchain-checkers/shared-types";
 
-export const RULE_CONFIGS: Record<RuleType, RuleConfig> = {
+// Checkers rule configurations (chess uses separate engine)
+export const RULE_CONFIGS: Partial<Record<RuleType, RuleConfig>> = {
   [RuleType.AMERICAN]: {
     name: "American Checkers",
     ruleType: RuleType.AMERICAN,
@@ -93,5 +94,9 @@ export const RULE_CONFIGS: Record<RuleType, RuleConfig> = {
 };
 
 export function getRuleConfig(ruleType: RuleType): RuleConfig {
-  return RULE_CONFIGS[ruleType];
+  const config = RULE_CONFIGS[ruleType];
+  if (!config) {
+    throw new Error(`Rule type ${ruleType} is not supported by the checkers engine`);
+  }
+  return config;
 }

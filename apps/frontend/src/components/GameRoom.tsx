@@ -4,17 +4,22 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useAccount } from "wagmi";
 import {
   BoardState,
+  ChessBoardState,
   Game,
   GameMode,
   GameStatus,
+  GameType,
   MatchmakingType,
   Move,
   MoveData,
   PlayerColor,
   Position,
+  RuleType,
+  isChessBoardState,
 } from "@onchain-checkers/shared-types";
 
 import { CheckersBoard } from "./CheckersBoard";
+import { ChessBoard } from "./ChessBoard";
 import { ChatPanel } from "./ChatPanel";
 import { useExistingSocket } from "@/lib/useSocket";
 import { Button } from "@/components/ui/button";
@@ -53,7 +58,12 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
 
   // PERFORMANCE: Group related state to reduce re-renders
   const [game, setGame] = useState<GameWithPlayers | null>(null);
-  const [boardState, setBoardState] = useState<BoardState | null>(null);
+  const [boardState, setBoardState] = useState<BoardState | ChessBoardState | null>(null);
+
+  // Determine if this is a chess game
+  const isChessGame = useMemo(() => {
+    return game?.rule_type === RuleType.CHESS_STANDARD;
+  }, [game?.rule_type]);
   const [currentTurn, setCurrentTurn] = useState<PlayerColor | null>(null);
   const [playerColor, setPlayerColor] = useState<PlayerColor | null>(null);
   const [gameStatus, setGameStatus] = useState<GameStatus>(GameStatus.WAITING);
@@ -966,34 +976,65 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
         </div>
 
         <div className="w-full max-w-[min(96vw,512px)] md:max-w-2xl rounded-2xl md:rounded-3xl border border-[color:var(--card-border)]/40 bg-[color:var(--card)] p-1 md:p-6 shadow-[0_20px_50px_rgba(0,0,0,0.12)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
-          {boardState && game && currentTurn && playerColor && <CheckersBoard
-            boardState={boardState}
-            ruleType={game.rule_type}
-            currentTurn={currentTurn}
-            playerColor={playerColor}
-            disabled={
-              gameStatus === GameStatus.PAUSED ||
-              !isMyTurn ||
-              gameStatus !== GameStatus.PLAYING ||
-              Boolean(pendingMove)
-            }
-            pendingMove={pendingMove}
-            lastMove={lastMove}
-            activeCapturePosition={activeCapturePosition}
-            onMoveSelected={(move) => {
-              if (!move) {
-                setPendingMove(null);
-                setError("");
-                return;
-              }
+          {boardState && game && currentTurn && playerColor && (
+            isChessGame ? (
+              <ChessBoard
+                boardState={boardState as ChessBoardState}
+                currentTurn={currentTurn}
+                playerColor={playerColor}
+                disabled={
+                  gameStatus === GameStatus.PAUSED ||
+                  !isMyTurn ||
+                  gameStatus !== GameStatus.PLAYING ||
+                  Boolean(pendingMove)
+                }
+                pendingMove={pendingMove}
+                lastMove={lastMove}
+                onMoveSelected={(move) => {
+                  if (!move) {
+                    setPendingMove(null);
+                    setError("");
+                    return;
+                  }
 
-              setError("");
-              const accepted = commitMove(move);
-              if (accepted) {
-                setPendingMove(move);
-              }
-            }}
-          />}
+                  setError("");
+                  const accepted = commitMove(move);
+                  if (accepted) {
+                    setPendingMove(move);
+                  }
+                }}
+              />
+            ) : (
+              <CheckersBoard
+                boardState={boardState as BoardState}
+                ruleType={game.rule_type}
+                currentTurn={currentTurn}
+                playerColor={playerColor}
+                disabled={
+                  gameStatus === GameStatus.PAUSED ||
+                  !isMyTurn ||
+                  gameStatus !== GameStatus.PLAYING ||
+                  Boolean(pendingMove)
+                }
+                pendingMove={pendingMove}
+                lastMove={lastMove}
+                activeCapturePosition={activeCapturePosition}
+                onMoveSelected={(move) => {
+                  if (!move) {
+                    setPendingMove(null);
+                    setError("");
+                    return;
+                  }
+
+                  setError("");
+                  const accepted = commitMove(move);
+                  if (accepted) {
+                    setPendingMove(move);
+                  }
+                }}
+              />
+            )
+          )}
         </div>
 
         {/* Mobile: Control buttons at bottom - reorganized for better fit */}

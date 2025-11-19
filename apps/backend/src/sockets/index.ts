@@ -94,10 +94,10 @@ async function makeAIMove(io: Server, gameId: string) {
 
     const engine = gameService.getGameEngine(gameId, game.rule_type);
 
-    // Get AI move
+    // Get AI move (AI currently only supports checkers)
     const aiMove = aiService.getAIMove(
-      engine,
-      game.board_state,
+      engine as any, // Type assertion for mixed engine types
+      game.board_state as any, // Type assertion for mixed board types
       "black" as PlayerColor,
       aiDifficulty as AIDifficulty
     );

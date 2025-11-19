@@ -1,13 +1,15 @@
 import { db, games, moves, users, type Game as DBGame, type Move as DBMove } from "../db";
 import { desc, eq, or, sql, max } from "drizzle-orm";
 import { GameEngine, getRuleConfig } from "@onchain-checkers/game-engine";
-import { GameMode } from "@onchain-checkers/shared-types";
+import { ChessEngine } from "@onchain-checkers/chess-engine";
+import { GameMode, GameType, getGameTypeFromRule } from "@onchain-checkers/shared-types";
 import type {
   Game,
   Move,
   CreateGameRequest,
   JoinGameRequest,
   BoardState,
+  ChessBoardState,
   PlayerColor,
   MoveData,
   RuleType,
@@ -50,8 +52,9 @@ interface MoveResult {
 
 // Track game engine usage for memory management
 interface EngineEntry {
-  engine: GameEngine;
+  engine: GameEngine | ChessEngine;
   lastAccessed: number;
+  gameType: GameType;
 }
 
 export class GameService {
@@ -129,7 +132,7 @@ export class GameService {
   /**
    * Get or create a game engine with proper caching and memory management
    */
-  private getOrCreateEngine(gameId: string, ruleType: RuleType): GameEngine {
+  private getOrCreateEngine(gameId: string, ruleType: RuleType): GameEngine | ChessEngine {
     const entry = this.gameEngines.get(gameId);
 
     if (entry) {
@@ -138,16 +141,31 @@ export class GameService {
       return entry.engine;
     }
 
-    // Create new engine
-    const ruleConfig = getRuleConfig(ruleType);
-    const engine = new GameEngine(ruleConfig);
+    // Determine game type and create appropriate engine
+    const gameType = getGameTypeFromRule(ruleType);
+    let engine: GameEngine | ChessEngine;
+
+    if (gameType === GameType.CHESS) {
+      engine = new ChessEngine();
+    } else {
+      const ruleConfig = getRuleConfig(ruleType);
+      engine = new GameEngine(ruleConfig);
+    }
 
     this.gameEngines.set(gameId, {
       engine,
       lastAccessed: Date.now(),
+      gameType,
     });
 
     return engine;
+  }
+
+  /**
+   * Check if a rule type is for chess
+   */
+  private isChessRuleType(ruleType: RuleType): boolean {
+    return getGameTypeFromRule(ruleType) === GameType.CHESS;
   }
 
   /**
@@ -161,9 +179,11 @@ export class GameService {
    * Convert database game record to Game interface
    */
   private toGame(dbGame: DBGame): Game {
+    const ruleType = dbGame.rule_type as RuleType;
     return {
       id: dbGame.id,
-      rule_type: dbGame.rule_type as RuleType,
+      rule_type: ruleType,
+      game_type: getGameTypeFromRule(ruleType),
       stake: dbGame.stake.toString(),
       status: dbGame.status as Game['status'],
       player1_id: dbGame.player1_id,
@@ -340,9 +360,19 @@ export class GameService {
 
       logger.info(`Creating game for user ${userId}`, { data });
 
-      const ruleConfig = getRuleConfig(data.rule_type);
-      const engine = new GameEngine(ruleConfig);
-      const initialBoard = engine.initializeGame();
+      // Determine game type and create appropriate engine
+      const gameType = getGameTypeFromRule(data.rule_type);
+      let engine: GameEngine | ChessEngine;
+      let initialBoard: BoardState | ChessBoardState;
+
+      if (gameType === GameType.CHESS) {
+        engine = new ChessEngine();
+        initialBoard = engine.initializeGame();
+      } else {
+        const ruleConfig = getRuleConfig(data.rule_type);
+        engine = new GameEngine(ruleConfig);
+        initialBoard = engine.initializeGame();
+      }
 
       const gameMode = data.game_mode || "competitive";
       const isFreePlay = gameMode === "free_play";
@@ -389,6 +419,7 @@ export class GameService {
       this.gameEngines.set(game.id, {
         engine,
         lastAccessed: Date.now(),
+        gameType,
       });
 
       logger.info(`Game created successfully: ${game.id} (${gameMode})`);
@@ -588,9 +619,10 @@ export class GameService {
 
       // Get game engine with proper memory management
       const engine = this.getOrCreateEngine(gameId, game.rule_type as RuleType);
+      const isChess = this.isChessRuleType(game.rule_type as RuleType);
 
       // Apply move with continuation tracking
-      const boardState = game.board_state as BoardState;
+      const boardState = game.board_state as BoardState | ChessBoardState;
       const activeCapturePosition = game.active_capture_position as Position | null;
 
       // Reduced logging to prevent memory pressure (was 500 logs/sec)
@@ -600,30 +632,75 @@ export class GameService {
           activeCapturePosition,
           from: move.from,
           to: move.to,
+          isChess,
         });
       }
 
-      const moveResult = engine.applyMoveWithContinuation(
-        boardState,
-        move,
-        playerColor,
-        activeCapturePosition
-      );
+      let newBoardState: BoardState | ChessBoardState;
+      let capturesAvailable = false;
+      let capturePosition: Position | null = null;
+      let gameEnded = false;
+      let winnerId: string | undefined;
 
-      if (!moveResult.isValid) {
-        // Only log invalid moves (errors)
-        logger.warn(`[GameService] Move validation failed: ${moveResult.reason}`, {
-          gameId,
-          playerColor,
+      if (isChess) {
+        // Chess move handling
+        const chessEngine = engine as ChessEngine;
+        const chessMoveResult = chessEngine.applyMoveWithContinuation(
+          boardState as ChessBoardState,
           move,
-        });
-        return {
-          isValid: false,
-          reason: moveResult.reason,
-        };
-      }
+          playerColor,
+          activeCapturePosition
+        );
 
-      const { newBoard: newBoardState, capturesAvailable, capturePosition } = moveResult;
+        if (!chessMoveResult.success) {
+          logger.warn(`[GameService] Chess move validation failed: ${chessMoveResult.error}`, {
+            gameId,
+            playerColor,
+            move,
+          });
+          return {
+            isValid: false,
+            reason: chessMoveResult.error,
+          };
+        }
+
+        newBoardState = chessMoveResult.newBoardState;
+
+        // Check if game ended
+        if (chessMoveResult.gameResult?.isGameOver) {
+          gameEnded = true;
+          if (chessMoveResult.gameResult.winner) {
+            winnerId = chessMoveResult.gameResult.winner === "red"
+              ? game.player1_id
+              : game.player2_id || undefined;
+          }
+        }
+      } else {
+        // Checkers move handling
+        const checkersEngine = engine as GameEngine;
+        const moveResult = checkersEngine.applyMoveWithContinuation(
+          boardState as BoardState,
+          move,
+          playerColor,
+          activeCapturePosition
+        );
+
+        if (!moveResult.isValid) {
+          logger.warn(`[GameService] Move validation failed: ${moveResult.reason}`, {
+            gameId,
+            playerColor,
+            move,
+          });
+          return {
+            isValid: false,
+            reason: moveResult.reason,
+          };
+        }
+
+        newBoardState = moveResult.newBoard;
+        capturesAvailable = moveResult.capturesAvailable;
+        capturePosition = moveResult.capturePosition;
+      }
 
       // Get move sequence using MAX instead of COUNT for better performance with index
       // The new composite index on (game_id, move_sequence) makes this very fast
@@ -691,20 +768,33 @@ export class GameService {
       // Invalidate game cache since board state changed
       await redisService.invalidateGame(gameId);
 
-      // Check for game end
-      const gameResult = engine.checkGameEnd(newBoardState, nextTurn as PlayerColor);
-
-      if (gameResult.winner || gameResult.isDraw) {
+      // For chess games, we already checked game end above
+      if (isChess && gameEnded) {
         return {
           isValid: true,
           moveData: this.toMoveData(savedMove),
           gameEnded: true,
-          winner: gameResult.winner
-            ? gameResult.winner === "red"
-              ? game.player1_id
-              : game.player2_id || undefined
-            : undefined,
+          winner: winnerId,
         };
+      }
+
+      // Check for game end (checkers only - chess is checked above)
+      if (!isChess) {
+        const checkersEngine = engine as GameEngine;
+        const gameResult = checkersEngine.checkGameEnd(newBoardState as BoardState, nextTurn as PlayerColor);
+
+        if (gameResult.winner || gameResult.isDraw) {
+          return {
+            isValid: true,
+            moveData: this.toMoveData(savedMove),
+            gameEnded: true,
+            winner: gameResult.winner
+              ? gameResult.winner === "red"
+                ? game.player1_id
+                : game.player2_id || undefined
+              : undefined,
+          };
+        }
       }
 
       return {
@@ -1193,10 +1283,20 @@ export class GameService {
 
       // Get game engine with proper memory management
       const engine = this.getOrCreateEngine(gameId, game.rule_type as RuleType);
+      const isChess = this.isChessRuleType(game.rule_type as RuleType);
 
-      // Apply move
+      // AI move only supported for checkers currently
+      if (isChess) {
+        return {
+          isValid: false,
+          reason: "AI moves not yet supported for chess",
+        };
+      }
+
+      // Apply move (checkers only)
+      const checkersEngine = engine as GameEngine;
       const boardState = game.board_state as BoardState;
-      const newBoardState = engine.applyMove(boardState, move, aiColor);
+      const newBoardState = checkersEngine.applyMove(boardState, move, aiColor);
 
       if (!newBoardState) {
         return {
@@ -1254,8 +1354,8 @@ export class GameService {
         "Update game state after AI move"
       );
 
-      // Check for game end
-      const gameResult = engine.checkGameEnd(newBoardState, nextTurn as PlayerColor);
+      // Check for game end (using checkers engine since AI is only for checkers)
+      const gameResult = checkersEngine.checkGameEnd(newBoardState, nextTurn as PlayerColor);
 
       if (gameResult.winner || gameResult.isDraw) {
         return {
@@ -1294,7 +1394,7 @@ export class GameService {
   /**
    * Get game engine for a game
    */
-  getGameEngine(gameId: string, ruleType: RuleType): GameEngine {
+  getGameEngine(gameId: string, ruleType: RuleType): GameEngine | ChessEngine {
     return this.getOrCreateEngine(gameId, ruleType);
   }
 

@@ -9,23 +9,57 @@ export enum GameStatus {
   CANCELLED = 'cancelled'
 }
 
+// Game type to distinguish between checkers and chess
+export enum GameType {
+  CHECKERS = 'checkers',
+  CHESS = 'chess'
+}
+
 export enum RuleType {
+  // Checkers variants
   AMERICAN = 'american',
   INTERNATIONAL = 'international',
   FRENCH = 'french',
   BRAZILIAN = 'brazilian',
   TURKISH = 'turkish',
-  RUSSIAN = 'russian'
+  RUSSIAN = 'russian',
+  // Chess variant
+  CHESS_STANDARD = 'chess_standard'
 }
 
+// Checkers piece types
 export enum PieceType {
   REGULAR = 'regular',
   KING = 'king'
 }
 
+// Chess piece types
+export enum ChessPieceType {
+  PAWN = 'pawn',
+  ROOK = 'rook',
+  KNIGHT = 'knight',
+  BISHOP = 'bishop',
+  QUEEN = 'queen',
+  KING = 'king'
+}
+
 export enum PlayerColor {
   RED = 'red',
-  BLACK = 'black'
+  BLACK = 'black',
+  // Chess uses WHITE/BLACK but we map to RED/BLACK for consistency
+  WHITE = 'red' // Alias for chess
+}
+
+// Chess game end reasons
+export enum ChessEndReason {
+  CHECKMATE = 'checkmate',
+  STALEMATE = 'stalemate',
+  RESIGNATION = 'resignation',
+  TIMEOUT = 'timeout',
+  DRAW_AGREEMENT = 'draw_agreement',
+  THREEFOLD_REPETITION = 'threefold_repetition',
+  FIFTY_MOVE_RULE = 'fifty_move_rule',
+  INSUFFICIENT_MATERIAL = 'insufficient_material'
 }
 
 export enum TransactionType {
@@ -76,13 +110,14 @@ export interface UserStats {
 export interface Game {
   id: string;
   rule_type: RuleType;
+  game_type: GameType; // Derived from rule_type
   stake: string; // Using string for BigInt compatibility
   status: GameStatus;
   player1_id: string;
   player2_id: string | null;
   winner_id: string | null;
   current_turn: PlayerColor;
-  board_state: BoardState;
+  board_state: BoardState | ChessBoardState; // Union type for both games
   active_capture_position: Position | null;
   must_continue_capture: boolean;
   contract_game_id: string | null;
@@ -97,6 +132,24 @@ export interface Game {
   created_at: Date;
   started_at: Date | null;
   ended_at: Date | null;
+  // Chess-specific fields
+  chess_end_reason?: ChessEndReason | null;
+  last_move?: Move | ChessMove | null;
+}
+
+// Helper function to determine game type from rule type
+export function getGameTypeFromRule(ruleType: RuleType): GameType {
+  return ruleType === RuleType.CHESS_STANDARD ? GameType.CHESS : GameType.CHECKERS;
+}
+
+// Helper function to check if a game is chess
+export function isChessGame(game: Game): boolean {
+  return game.rule_type === RuleType.CHESS_STANDARD;
+}
+
+// Helper function to check if board state is chess
+export function isChessBoardState(board: BoardState | ChessBoardState): board is ChessBoardState {
+  return 'castlingRights' in board;
 }
 
 export interface CreateGameRequest {
@@ -135,6 +188,41 @@ export interface Move {
   from: Position;
   to: Position;
   captures?: Position[]; // Captured piece positions
+}
+
+// Chess-specific piece interface
+export interface ChessPiece {
+  color: PlayerColor;
+  type: ChessPieceType;
+  position: Position;
+  hasMoved?: boolean; // For castling and pawn first move
+}
+
+// Chess-specific board state
+export interface ChessBoardState {
+  pieces: ChessPiece[];
+  boardSize: 8;
+  enPassantTarget?: Position | null; // Square that can be captured en passant
+  castlingRights: {
+    whiteKingSide: boolean;
+    whiteQueenSide: boolean;
+    blackKingSide: boolean;
+    blackQueenSide: boolean;
+  };
+  halfMoveClock: number; // For 50-move rule
+  fullMoveNumber: number;
+  positionHistory?: string[]; // FEN positions for threefold repetition
+}
+
+// Chess-specific move with additional metadata
+export interface ChessMove extends Move {
+  piece: ChessPieceType;
+  promotion?: ChessPieceType; // For pawn promotion
+  isCastling?: 'kingside' | 'queenside';
+  isEnPassant?: boolean;
+  isCheck?: boolean;
+  isCheckmate?: boolean;
+  notation?: string; // Standard algebraic notation (e.g., "Nf3", "O-O")
 }
 
 export interface MoveData {

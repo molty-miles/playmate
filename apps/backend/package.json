@@ -17,6 +17,7 @@
     "db:studio": "drizzle-kit studio"
   },
   "dependencies": {
+    "@onchain-checkers/chess-engine": "workspace:*",
     "@onchain-checkers/game-engine": "workspace:*",
     "@onchain-checkers/shared-types": "workspace:*",
     "@upstash/redis": "^1.35.6",

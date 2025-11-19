@@ -19,7 +19,10 @@ export const ruleTypeEnum = pgEnum("rule_type", [
   "brazilian",
   "turkish",
   "russian",
+  "chess_standard",
 ]);
+
+export const gameTypeEnum = pgEnum("game_type", ["checkers", "chess"]);
 
 export const playerColorEnum = pgEnum("player_color", ["red", "black"]);
 
@@ -63,6 +66,7 @@ export const users = pgTable("users", {
 export const games = pgTable("games", {
   id: uuid("id").primaryKey().defaultRandom(),
   rule_type: ruleTypeEnum("rule_type").notNull(),
+  game_type: gameTypeEnum("game_type").default("checkers").notNull(),
   stake: bigint("stake", { mode: "bigint" }).notNull(),
   status: gameStatusEnum("status").default("waiting").notNull(),
   player1_id: uuid("player1_id")
