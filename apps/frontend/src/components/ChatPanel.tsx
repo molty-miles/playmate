@@ -137,30 +137,6 @@ export function ChatPanel({
 
   return (
     <>
-      {/* Chat Toggle Button - Fixed bottom-right position */}
-      {!isOpen && (
-        <Button
-          type="button"
-          variant="ghost"
-          className={cn(
-            "fixed z-[60] h-12 w-12 rounded-full border-2 border-[color:var(--primary)] bg-[color:var(--card)] shadow-xl relative",
-            "right-4 bottom-24",
-            "md:right-6 md:bottom-6",
-            "transition hover:bg-[color:var(--primary)]/10 hover:scale-110"
-          )}
-          onClick={onToggle}
-          title="Open chat"
-          aria-label="Open chat"
-        >
-          <MessageCircle className="h-5 w-5 text-[color:var(--primary)]" />
-          {unreadCount > 0 && (
-            <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-xs font-bold text-white shadow-lg animate-pulse">
-              {unreadCount > 9 ? "9+" : unreadCount}
-            </span>
-          )}
-        </Button>
-      )}
-
       {/* Chat Panel - Compact bottom sheet design */}
       {isOpen && (
         <div
