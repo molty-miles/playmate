@@ -16,12 +16,13 @@ const RECONNECTION_DELAY_MS = 2000;
 const HEALTH_CHECK_INTERVAL_MS = 30000; // Check every 30 seconds
 
 // Configure postgres client with connection pooling
-// Optimized for real-time gameplay with concurrent connections
+// MEMORY OPTIMIZED: Reduced connection pool to prevent memory exhaustion
+// Each connection uses ~10MB, so 50 connections = 500MB just for the pool!
 const queryClient = postgres(process.env.DATABASE_URL, {
-  max: 50,                           // Increased from 20 to handle concurrent gameplay
-  idle_timeout: 120,                 // Increased from 30s to 2min - reduce reconnection overhead
+  max: 10,                           // CRITICAL FIX: Reduced from 50 to 10 (saves ~400MB!)
+  idle_timeout: 60,                  // Reduced from 120s to 60s - faster cleanup
   connect_timeout: 10,               // Reduced from 30s to 10s - fail faster
-  max_lifetime: 60 * 30,             // Max connection lifetime: 30 minutes
+  max_lifetime: 60 * 15,             // Reduced from 30min to 15min - prevent stale connections
 
   // Connection health and monitoring
   fetch_types: false,                // Disable automatic type fetching for performance
@@ -36,7 +37,9 @@ const queryClient = postgres(process.env.DATABASE_URL, {
 
   // Graceful error handling
   onclose: (connection_id) => {
-    logger.warn('PostgreSQL connection closed', { connection_id });
+    if (process.env.NODE_ENV === 'development') {
+      logger.debug('PostgreSQL connection closed', { connection_id });
+    }
     connectionHealthy = false;
   },
 
