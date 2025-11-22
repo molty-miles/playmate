@@ -17,6 +17,7 @@ interface ActiveGamesProps {
 export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
   const { address } = useAccount();
   const { socket, isConnected } = useExistingSocket();
+  const socketRef = useRef(socket);
   const [games, setGames] = useState<Game[]>([]);
   const [stats, setStats] = useState({
     activeGames: 0,
@@ -107,8 +108,14 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
     };
   }, [address, updateGames]);
 
+  // Update socket ref when socket changes
   useEffect(() => {
-    if (!socket) {
+    socketRef.current = socket;
+  }, [socket]);
+
+  useEffect(() => {
+    const currentSocket = socketRef.current;
+    if (!currentSocket || !isConnected) {
       return;
     }
 
@@ -117,12 +124,12 @@ export function ActiveGames({ onGameJoined }: ActiveGamesProps) {
       setIsLoading(false);
     };
 
-    socket.on("active_games_snapshot", handleSnapshot);
+    currentSocket.on("active_games_snapshot", handleSnapshot);
 
     return () => {
-      socket.off("active_games_snapshot", handleSnapshot);
+      currentSocket.off("active_games_snapshot", handleSnapshot);
     };
-  }, [socket, updateGames]);
+  }, [isConnected, updateGames]);
 
   const getTimeSince = (timestamp: string | Date) => {
     try {

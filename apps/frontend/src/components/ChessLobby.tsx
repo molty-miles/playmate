@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { MatchmakingType, RuleType } from "@onchain-checkers/shared-types";
 
 import { useExistingSocket } from "@/lib/useSocket";
@@ -24,6 +24,7 @@ const SOLID_SELECTED_BUTTON_CLASSES =
 
 export function ChessLobby({ onGameCreated, onGameJoined }: ChessLobbyProps) {
   const { socket, isConnected } = useExistingSocket();
+  const socketRef = useRef(socket);
   const [stake, setStake] = useState("10");
   const [isCustomStake, setIsCustomStake] = useState(false);
   const [matchmakingType, setMatchmakingType] = useState<MatchmakingType>(MatchmakingType.AUTO);
@@ -50,8 +51,14 @@ export function ChessLobby({ onGameCreated, onGameJoined }: ChessLobbyProps) {
     }
   }, [matchmakingType, createdGame]);
 
+  // Update socket ref when socket changes
   useEffect(() => {
-    if (!socket) return;
+    socketRef.current = socket;
+  }, [socket]);
+
+  useEffect(() => {
+    const currentSocket = socketRef.current;
+    if (!currentSocket || !isConnected) return;
 
     const handleGameCreated = (game: any) => {
       if (game.matchmaking_type === "invite" && game.invite_code) {
@@ -72,16 +79,16 @@ export function ChessLobby({ onGameCreated, onGameJoined }: ChessLobbyProps) {
       setIsJoining(false);
     };
 
-    socket.on("game_created", handleGameCreated);
-    socket.on("game_matched", handleGameMatched);
-    socket.on("error", handleSocketError);
+    currentSocket.on("game_created", handleGameCreated);
+    currentSocket.on("game_matched", handleGameMatched);
+    currentSocket.on("error", handleSocketError);
 
     return () => {
-      socket.off("game_created", handleGameCreated);
-      socket.off("game_matched", handleGameMatched);
-      socket.off("error", handleSocketError);
+      currentSocket.off("game_created", handleGameCreated);
+      currentSocket.off("game_matched", handleGameMatched);
+      currentSocket.off("error", handleSocketError);
     };
-  }, [socket, onGameCreated, onGameJoined]);
+  }, [isConnected, onGameCreated, onGameJoined]);
 
   const handleCreateGame = useCallback(() => {
     if (!socket) {
