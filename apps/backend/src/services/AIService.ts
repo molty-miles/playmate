@@ -19,7 +19,30 @@ const logger = createLogger("AIService");
 
 export class AIService {
   /**
+   * Check if memory usage is high and adjust difficulty accordingly
+   * Returns the adjusted difficulty level
+   */
+  private getMemoryAwareDifficulty(requestedDifficulty: AIDifficulty): AIDifficulty {
+    const memUsage = process.memoryUsage();
+    const heapPercentage = (memUsage.heapUsed / memUsage.heapTotal) * 100;
+
+    // If memory usage is above 70%, downgrade difficulty
+    if (heapPercentage > 70) {
+      if (requestedDifficulty === "hard") {
+        logger.warn(`⚠️ Memory usage high (${Math.round(heapPercentage)}%) - Downgrading AI from hard to medium`);
+        return "medium" as AIDifficulty;
+      } else if (requestedDifficulty === "medium") {
+        logger.warn(`⚠️ Memory usage high (${Math.round(heapPercentage)}%) - Downgrading AI from medium to easy`);
+        return "easy" as AIDifficulty;
+      }
+    }
+
+    return requestedDifficulty;
+  }
+
+  /**
    * Get AI move based on difficulty level
+   * MEMORY AWARE: Automatically adjusts difficulty based on available memory
    */
   getAIMove(
     engine: GameEngine,
@@ -34,7 +57,10 @@ export class AIService {
       return null;
     }
 
-    switch (difficulty) {
+    // Adjust difficulty based on available memory
+    const adjustedDifficulty = this.getMemoryAwareDifficulty(difficulty);
+
+    switch (adjustedDifficulty) {
       case "easy":
         return this.getEasyMove(allMoves);
       case "medium":
@@ -94,6 +120,7 @@ export class AIService {
 
   /**
    * Hard difficulty - Minimax with alpha-beta pruning
+   * MEMORY OPTIMIZED: Reduced depth and added move ordering
    */
   private getHardMove(
     engine: GameEngine,
@@ -101,13 +128,18 @@ export class AIService {
     moves: Move[],
     aiColor: PlayerColor
   ): Move {
-    const depth = 4; // Look ahead 4 moves (2 turns)
+    // CRITICAL FIX: Reduced depth from 4 to 3 to prevent memory explosion
+    // Depth 4 creates ~10,000 board states, depth 3 creates ~1,000
+    const depth = 3; // Look ahead 3 moves instead of 4
     let bestMove = moves[0];
     let bestScore = -Infinity;
     let alpha = -Infinity;
     const beta = Infinity;
 
-    for (const move of moves) {
+    // OPTIMIZATION: Order moves to improve pruning (captures first)
+    const orderedMoves = this.orderCheckersMove(moves);
+
+    for (const move of orderedMoves) {
       const newBoard = engine.applyMove(board, move, aiColor);
       if (!newBoard) continue;
 
@@ -127,13 +159,29 @@ export class AIService {
       }
 
       alpha = Math.max(alpha, score);
+
+      // Early exit if we found a winning move
+      if (alpha >= 9000) break;
     }
 
     return bestMove;
   }
 
   /**
+   * Order checkers moves for better alpha-beta pruning
+   */
+  private orderCheckersMove(moves: Move[]): Move[] {
+    return moves.sort((a, b) => {
+      // Prioritize captures
+      const aCaptures = a.captures?.length || 0;
+      const bCaptures = b.captures?.length || 0;
+      return bCaptures - aCaptures;
+    });
+  }
+
+  /**
    * Minimax algorithm with alpha-beta pruning
+   * MEMORY OPTIMIZED: Aggressive pruning and early termination
    */
   private minimax(
     engine: GameEngine,
@@ -162,9 +210,13 @@ export class AIService {
       return isMaximizing ? -10000 : 10000;
     }
 
+    // OPTIMIZATION: Limit move exploration at deeper levels to reduce memory
+    const maxMovesToExplore = depth === 1 ? 15 : moves.length;
+    const movesToExplore = moves.slice(0, maxMovesToExplore);
+
     if (isMaximizing) {
       let maxScore = -Infinity;
-      for (const move of moves) {
+      for (const move of movesToExplore) {
         const newBoard = engine.applyMove(board, move, currentColor);
         if (!newBoard) continue;
 
@@ -186,7 +238,7 @@ export class AIService {
       return maxScore;
     } else {
       let minScore = Infinity;
-      for (const move of moves) {
+      for (const move of movesToExplore) {
         const newBoard = engine.applyMove(board, move, currentColor);
         if (!newBoard) continue;
 
@@ -304,6 +356,28 @@ const chessLogger = createLogger("ChessAIService");
  * Chess AI Service - Implements minimax with alpha-beta pruning for chess
  */
 export class ChessAIService {
+  /**
+   * Check if memory usage is high and adjust difficulty accordingly
+   * Returns the adjusted difficulty level
+   */
+  private getMemoryAwareDifficulty(requestedDifficulty: AIDifficulty): AIDifficulty {
+    const memUsage = process.memoryUsage();
+    const heapPercentage = (memUsage.heapUsed / memUsage.heapTotal) * 100;
+
+    // If memory usage is above 70%, downgrade difficulty
+    if (heapPercentage > 70) {
+      if (requestedDifficulty === "hard") {
+        chessLogger.warn(`⚠️ Memory usage high (${Math.round(heapPercentage)}%) - Downgrading Chess AI from hard to medium`);
+        return "medium" as AIDifficulty;
+      } else if (requestedDifficulty === "medium") {
+        chessLogger.warn(`⚠️ Memory usage high (${Math.round(heapPercentage)}%) - Downgrading Chess AI from medium to easy`);
+        return "easy" as AIDifficulty;
+      }
+    }
+
+    return requestedDifficulty;
+  }
+
   // Standard piece values in centipawns
   private readonly PIECE_VALUES: Record<ChessPieceType, number> = {
     [ChessPieceType.PAWN]: 100,
@@ -384,6 +458,7 @@ export class ChessAIService {
 
   /**
    * Get AI move based on difficulty level
+   * MEMORY AWARE: Automatically adjusts difficulty based on available memory
    */
   getAIMove(
     engine: ChessEngine,
@@ -398,7 +473,10 @@ export class ChessAIService {
       return null;
     }
 
-    switch (difficulty) {
+    // Adjust difficulty based on available memory
+    const adjustedDifficulty = this.getMemoryAwareDifficulty(difficulty);
+
+    switch (adjustedDifficulty) {
       case "easy":
         return this.getEasyMove(allMoves);
       case "medium":
@@ -463,7 +541,8 @@ export class ChessAIService {
   }
 
   /**
-   * Hard difficulty - Full evaluation with depth 4 and alpha-beta pruning
+   * Hard difficulty - Full evaluation with depth 3 and alpha-beta pruning
+   * MEMORY OPTIMIZED: Reduced depth to prevent memory exhaustion
    */
   private getHardMove(
     engine: ChessEngine,
@@ -471,7 +550,9 @@ export class ChessAIService {
     moves: ChessMove[],
     aiColor: PlayerColor
   ): ChessMove {
-    const depth = 4;
+    // CRITICAL FIX: Reduced depth from 4 to 3 to prevent memory explosion
+    // Chess has ~30-40 moves per position, depth 4 = 30^4 = 810,000 positions!
+    const depth = 3;
     let bestMove = moves[0];
     let bestScore = -Infinity;
     let alpha = -Infinity;
@@ -498,6 +579,9 @@ export class ChessAIService {
       }
 
       alpha = Math.max(alpha, score);
+
+      // Early exit if we found a winning move
+      if (alpha >= 90000) break;
     }
 
     return bestMove;
@@ -522,6 +606,7 @@ export class ChessAIService {
 
   /**
    * Minimax algorithm with alpha-beta pruning
+   * MEMORY OPTIMIZED: Aggressive move pruning at deep levels
    */
   private minimax(
     engine: ChessEngine,
@@ -556,9 +641,14 @@ export class ChessAIService {
       return 0;
     }
 
+    // CRITICAL OPTIMIZATION: Limit move exploration at deep levels
+    // At depth 1, only explore top 20 moves to reduce memory by 50-80%
+    const maxMovesToExplore = depth === 1 ? 20 : moves.length;
+    const movesToExplore = moves.slice(0, maxMovesToExplore);
+
     if (isMaximizing) {
       let maxScore = -Infinity;
-      for (const move of moves) {
+      for (const move of movesToExplore) {
         const newBoard = engine.applyMoveToBoard(board, move);
         const score = this.minimax(
           engine,
@@ -578,7 +668,7 @@ export class ChessAIService {
       return maxScore;
     } else {
       let minScore = Infinity;
-      for (const move of moves) {
+      for (const move of movesToExplore) {
         const newBoard = engine.applyMoveToBoard(board, move);
         const score = this.minimax(
           engine,

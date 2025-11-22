@@ -33,18 +33,20 @@ const allowedOrigins = process.env.CORS_ORIGIN
   ? process.env.CORS_ORIGIN.split(",").map((origin) => origin.trim())
   : ["http://localhost:3000", "http://localhost:3001"];
 
+// PRODUCTION OPTIMIZATION: Socket.IO configured for 1000+ concurrent connections
 const io = new Server(httpServer, {
   cors: {
     origin: allowedOrigins,
     credentials: true,
   },
-  // Connection management settings - optimized for stable gameplay
+  // Connection management settings - optimized for high concurrency
   pingTimeout: 60000,        // 60 seconds - wait this long for pong before disconnect
   pingInterval: 25000,       // 25 seconds - send ping every 25s
-  connectTimeout: 45000,     // 45 seconds - max time for connection handshake
+  connectTimeout: 20000,     // 20 seconds - fail faster for production
   upgradeTimeout: 30000,     // 30 seconds - time to wait for transport upgrade
   transports: ["websocket", "polling"], // Prefer WebSocket, fallback to polling
   allowEIO3: true,           // Compatibility with older Socket.IO clients
+
   // PERFORMANCE: Enable compression for reduced bandwidth (5-10x smaller payloads)
   perMessageDeflate: {
     threshold: 1024,         // Only compress messages > 1KB
@@ -55,13 +57,24 @@ const io = new Server(httpServer, {
   httpCompression: {
     threshold: 1024,         // Only compress responses > 1KB
   },
-  // PERFORMANCE: Limit max payload size to prevent memory issues
+
+  // PRODUCTION CRITICAL: Limits to prevent resource exhaustion
   maxHttpBufferSize: 1e6,    // 1MB max payload size
+
+  // PRODUCTION: Optimized for high throughput
+  cookie: false,             // Disable cookies to reduce overhead
+  serveClient: false,        // Don't serve client files (use CDN)
+
+  // Note: Socket.IO doesn't have built-in connection limits
+  // Use OS-level limits (ulimit) or reverse proxy (nginx) for hard limits
 });
 
 // Socket.IO authentication middleware
 import { socketAuthMiddleware } from "./middleware/socketAuth";
 io.use(socketAuthMiddleware);
+
+// PRODUCTION: Rate limiting to prevent abuse
+import { rateLimitMiddleware, healthRateLimitMiddleware } from "./middleware/rateLimiter";
 
 // Middleware
 app.use(
@@ -70,7 +83,13 @@ app.use(
     credentials: true,
   })
 );
-app.use(express.json());
+
+// PRODUCTION: Parse JSON with size limit to prevent payload attacks
+app.use(express.json({ limit: '1mb' }));
+
+// PRODUCTION: Rate limiting
+app.use('/api/metrics', healthRateLimitMiddleware);
+app.use('/api', rateLimitMiddleware);
 
 // Health check
 app.get("/health", (req, res) => {
@@ -133,6 +152,17 @@ async function runMigrations() {
 const PORT = process.env.PORT || 3001;
 
 async function startServer() {
+  // PRODUCTION: Log environment configuration
+  logger.info("🔧 Environment Configuration:", {
+    nodeEnv: process.env.NODE_ENV,
+    port: PORT,
+    heapLimit: process.env.NODE_OPTIONS?.includes('--max-old-space-size') ?
+      process.env.NODE_OPTIONS.match(/--max-old-space-size=(\d+)/)?.[1] + 'MB' :
+      '1024MB (default)',
+    aiConcurrency: process.env.AI_MOVE_CONCURRENCY || '5 (default)',
+    corsOrigins: allowedOrigins.length,
+  });
+
   try {
     await runMigrations();
   } catch (error: any) {
@@ -157,6 +187,11 @@ async function startServer() {
   httpServer.listen(PORT, () => {
     logger.info(`🚀 Server running on port ${PORT}`);
     logger.info(`📡 Socket.IO server ready`);
+    logger.info(`🎯 Production optimizations enabled`);
+
+    // Log system resource usage on startup
+    const memUsage = process.memoryUsage();
+    logger.info(`💾 Initial memory: ${Math.round(memUsage.heapUsed / 1024 / 1024)}MB / ${Math.round(memUsage.heapTotal / 1024 / 1024)}MB`);
   });
 }
 

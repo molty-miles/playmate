@@ -355,3 +355,93 @@ apiRouter.get("/health", (req, res) => {
     },
   });
 });
+
+/**
+ * Memory monitoring endpoint - for debugging and alerts
+ */
+apiRouter.get("/metrics/memory", (req, res) => {
+  const memUsage = process.memoryUsage();
+  const heapUsedMB = Math.round(memUsage.heapUsed / 1024 / 1024);
+  const heapTotalMB = Math.round(memUsage.heapTotal / 1024 / 1024);
+  const heapPercentage = Math.round((memUsage.heapUsed / memUsage.heapTotal) * 100);
+  const rssUsedMB = Math.round(memUsage.rss / 1024 / 1024);
+  const externalMB = Math.round(memUsage.external / 1024 / 1024);
+
+  const uptime = process.uptime();
+  const uptimeHours = Math.floor(uptime / 3600);
+  const uptimeMinutes = Math.floor((uptime % 3600) / 60);
+
+  res.json({
+    success: true,
+    data: {
+      heap: {
+        used: heapUsedMB,
+        total: heapTotalMB,
+        percentage: heapPercentage,
+        limit: 1024, // Set via --max-old-space-size
+      },
+      process: {
+        rss: rssUsedMB,
+        external: externalMB,
+      },
+      status: heapPercentage > 80 ? "CRITICAL" : heapPercentage > 70 ? "WARNING" : "OK",
+      uptime: `${uptimeHours}h ${uptimeMinutes}m`,
+      timestamp: new Date().toISOString(),
+    },
+  });
+});
+
+/**
+ * Comprehensive health check endpoint
+ * PRODUCTION: Used by load balancers and monitoring systems
+ */
+apiRouter.get("/metrics/health", async (req, res) => {
+  const { isDatabaseHealthy } = await import("../db");
+  const { redisService } = await import("../services/RedisService");
+  const { aiMoveQueue } = await import("../utils/AIMoveQueue");
+  const { databaseCircuitBreaker, redisCircuitBreaker } = await import("../utils/circuitBreaker");
+
+  const memUsage = process.memoryUsage();
+  const heapPercentage = Math.round((memUsage.heapUsed / memUsage.heapTotal) * 100);
+
+  const dbHealthy = isDatabaseHealthy();
+  const redisHealthy = redisService.isReady();
+  const memoryHealthy = heapPercentage < 90; // Critical at 90%
+
+  const aiQueueStats = aiMoveQueue.getStats();
+  const dbCircuitStats = databaseCircuitBreaker.getStats();
+  const redisCircuitStats = redisCircuitBreaker.getStats();
+
+  // Overall health status
+  const isHealthy = dbHealthy && memoryHealthy;
+  const status = isHealthy ? "healthy" : "unhealthy";
+  const httpStatus = isHealthy ? 200 : 503;
+
+  res.status(httpStatus).json({
+    success: isHealthy,
+    status,
+    timestamp: new Date().toISOString(),
+    uptime: process.uptime(),
+    checks: {
+      database: {
+        status: dbHealthy ? "up" : "down",
+        circuit: dbCircuitStats.state,
+      },
+      redis: {
+        status: redisHealthy ? "up" : "down",
+        circuit: redisCircuitStats.state,
+      },
+      memory: {
+        status: memoryHealthy ? "ok" : "critical",
+        heapPercentage,
+        heapUsedMB: Math.round(memUsage.heapUsed / 1024 / 1024),
+        heapTotalMB: Math.round(memUsage.heapTotal / 1024 / 1024),
+      },
+      aiQueue: {
+        queueLength: aiQueueStats.queueLength,
+        processing: aiQueueStats.processing,
+        utilization: `${aiQueueStats.utilizationPercent}%`,
+      },
+    },
+  });
+});

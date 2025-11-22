@@ -65,9 +65,10 @@ export class GameService {
   private cleanupInterval: NodeJS.Timeout | null = null;
 
   // Memory management configuration
-  private readonly ENGINE_CLEANUP_INTERVAL_MS = 5 * 60 * 1000; // 5 minutes
-  private readonly ENGINE_IDLE_TIMEOUT_MS = 10 * 60 * 1000; // 10 minutes
-  private readonly MAX_ENGINES_IN_MEMORY = 100; // Prevent unbounded growth
+  // CRITICAL FIX: Reduced limits to prevent memory exhaustion
+  private readonly ENGINE_CLEANUP_INTERVAL_MS = 2 * 60 * 1000; // 2 minutes (was 5)
+  private readonly ENGINE_IDLE_TIMEOUT_MS = 3 * 60 * 1000; // 3 minutes (was 10)
+  private readonly MAX_ENGINES_IN_MEMORY = 25; // Reduced from 100 to 25
 
   constructor() {
     // Start periodic cleanup to prevent memory leaks
@@ -123,10 +124,38 @@ export class GameService {
 
     if (removedCount > 0) {
       logger.info(`🧹 Cleaned up ${removedCount} idle game engines (${beforeCount} -> ${this.gameEngines.size})`);
+    }
 
-      // Log memory usage after cleanup
-      const memUsage = process.memoryUsage();
-      logger.info(`💾 Memory usage: ${Math.round(memUsage.heapUsed / 1024 / 1024)}MB / ${Math.round(memUsage.heapTotal / 1024 / 1024)}MB`);
+    // Always log memory usage to track patterns
+    const memUsage = process.memoryUsage();
+    const heapUsedMB = Math.round(memUsage.heapUsed / 1024 / 1024);
+    const heapTotalMB = Math.round(memUsage.heapTotal / 1024 / 1024);
+    const heapPercentage = Math.round((memUsage.heapUsed / memUsage.heapTotal) * 100);
+
+    logger.info(`💾 Memory: ${heapUsedMB}MB / ${heapTotalMB}MB (${heapPercentage}%) | Engines: ${this.gameEngines.size}`);
+
+    // WARNING: If heap usage is above 80%, trigger aggressive cleanup
+    if (heapPercentage > 80) {
+      logger.warn(`⚠️ HIGH MEMORY USAGE (${heapPercentage}%) - Triggering aggressive cleanup`);
+
+      // Force garbage collection if available
+      if (global.gc) {
+        global.gc();
+        logger.info('🗑️ Forced garbage collection');
+      }
+
+      // Remove 50% of engines immediately (LRU eviction)
+      const toRemove = Math.ceil(this.gameEngines.size / 2);
+      if (toRemove > 0) {
+        const sortedEntries = Array.from(this.gameEngines.entries())
+          .sort((a, b) => a[1].lastAccessed - b[1].lastAccessed);
+
+        for (let i = 0; i < toRemove; i++) {
+          this.gameEngines.delete(sortedEntries[i][0]);
+        }
+
+        logger.warn(`🚨 Emergency cleanup: Removed ${toRemove} engines due to memory pressure`);
+      }
     }
   }
 

@@ -4,12 +4,13 @@ import { createLogger } from "../utils/logger";
 const logger = createLogger("RedisService");
 
 // Cache TTL configurations (in seconds)
+// PRODUCTION OPTIMIZED: Shorter TTLs for high-traffic data to ensure freshness
 const CACHE_TTL = {
-  ACTIVE_GAMES: 60, // 1 minute for active games list
-  GAME: 60, // 1 minute for individual game
-  USER_STATS: 300, // 5 minutes for user stats
-  MATCHMAKING: 60, // 1 minute for matchmaking queue
-  LEADERBOARD: 300, // 5 minutes for leaderboard
+  ACTIVE_GAMES: 30, // 30 seconds for active games list (was 60)
+  GAME: 15, // 15 seconds for individual game (was 60) - games change frequently
+  USER_STATS: 180, // 3 minutes for user stats (was 300) - updated after each game
+  MATCHMAKING: 30, // 30 seconds for matchmaking queue (was 60)
+  LEADERBOARD: 300, // 5 minutes for leaderboard - rarely changes
 } as const;
 
 // Cache key prefixes
