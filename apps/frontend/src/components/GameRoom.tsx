@@ -89,6 +89,10 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
 
   // PERFORMANCE: Track move latency for monitoring
   const moveStartTimeRef = useRef<number>(0);
+  
+  // Store socket in ref to avoid dependency issues during reconnection
+  const socketRef = useRef(socket);
+  const hasJoinedGameRef = useRef(false);
 
   const applyGameSnapshot = useCallback((snapshot: GameWithPlayers) => {
     setGame((prev) => {
@@ -260,10 +264,24 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
     }
   }, [address, game]);
 
+  // Update socket ref when socket changes
   useEffect(() => {
-    if (!socket || !isConnected) return;
+    socketRef.current = socket;
+  }, [socket]);
 
-    socket.emit("join_game", { game_id: gameId });
+  useEffect(() => {
+    const currentSocket = socketRef.current;
+    if (!currentSocket || !isConnected) {
+      hasJoinedGameRef.current = false;
+      return;
+    }
+
+    // Only emit join_game once per connection session
+    if (!hasJoinedGameRef.current) {
+      console.log(`🎮 Joining game: ${gameId}`);
+      currentSocket.emit("join_game", { game_id: gameId });
+      hasJoinedGameRef.current = true;
+    }
 
     const mergeWithSnapshot = (incoming: Game) => {
       const current = gameRef.current;
@@ -452,22 +470,27 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
 
     // Remove existing listeners first to prevent duplicates during rapid reconnection
     Object.entries(eventHandlers).forEach(([event, handler]) => {
-      socket.off(event as any, handler);
+      currentSocket.off(event as any, handler);
     });
 
     // Add fresh listeners
     Object.entries(eventHandlers).forEach(([event, handler]) => {
-      socket.on(event as any, handler);
+      currentSocket.on(event as any, handler);
     });
 
     return () => {
-      socket.emit("leave_game", { game_id: gameId });
+      // Only emit leave_game if we actually joined
+      if (hasJoinedGameRef.current && currentSocket.connected) {
+        console.log(`🚪 Leaving game: ${gameId}`);
+        currentSocket.emit("leave_game", { game_id: gameId });
+      }
       // Clean up all listeners
       Object.entries(eventHandlers).forEach(([event, handler]) => {
-        socket.off(event as any, handler);
+        currentSocket.off(event as any, handler);
       });
+      hasJoinedGameRef.current = false;
     };
-  }, [socket, isConnected, gameId]); // Removed applyGameSnapshot to prevent circular dependency
+  }, [isConnected, gameId, applyGameSnapshot]); // Removed socket from dependencies to prevent reconnection loop
 
   useEffect(() => {
     if (currentTurn !== playerColor) {

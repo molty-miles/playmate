@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useAccount } from "wagmi";
 import { Game } from "@onchain-checkers/shared-types";
 import { useIsMobile } from "../hooks/useMediaQuery";
@@ -29,7 +29,8 @@ const ACHIEVEMENT_BADGES = [
 
 export function Dashboard() {
   const { address } = useAccount();
-  const { socket } = useExistingSocket();
+  const { socket, isConnected } = useExistingSocket();
+  const socketRef = useRef(socket);
   const isMobile = useIsMobile();
   const { theme } = useTheme();
   const isDarkTheme = theme === "dark";
@@ -80,9 +81,15 @@ export function Dashboard() {
     fetchStats();
   }, [fetchStats]);
 
+  // Update socket ref when socket changes
+  useEffect(() => {
+    socketRef.current = socket;
+  }, [socket]);
+
   // Listen for game_ended events to refresh stats in real-time
   useEffect(() => {
-    if (!socket) return;
+    const currentSocket = socketRef.current;
+    if (!currentSocket || !isConnected) return;
 
     const handleGameEnded = () => {
       // Refetch stats when any game ends
@@ -90,12 +97,12 @@ export function Dashboard() {
       fetchStats();
     };
 
-    socket.on("game_ended", handleGameEnded);
+    currentSocket.on("game_ended", handleGameEnded);
 
     return () => {
-      socket.off("game_ended", handleGameEnded);
+      currentSocket.off("game_ended", handleGameEnded);
     };
-  }, [socket, fetchStats]);
+  }, [isConnected, fetchStats]);
 
   const winRate = stats.totalGames > 0 ? Math.round((stats.totalWins / stats.totalGames) * 100) : 0;
   const totalEarnedAmount = stats.totalEarned / 1_000_000;
