@@ -6,6 +6,7 @@ import { logger } from "../utils/logger";
 import { AuthenticatedSocket } from "../middleware/socketAuth";
 import { GameEngine } from "@onchain-checkers/game-engine";
 import { ChessEngine } from "@onchain-checkers/chess-engine";
+import { aiMoveQueue } from "../utils/AIMoveQueue";
 import type {
   CreateGameRequest,
   JoinGameRequest,
@@ -52,8 +53,19 @@ async function makeAIMove(io: Server, gameId: string) {
     return activeAIMoves.get(gameId);
   }
 
-  logger.info(`🤖 Starting AI move for game ${gameId}`);
+  logger.info(`🤖 Queueing AI move for game ${gameId}`);
   const movePromise = (async () => {
+  try {
+    // PRODUCTION OPTIMIZATION: Queue AI moves to prevent server overload
+    // Wait for queue slot before computing AI move
+    await aiMoveQueue.enqueue(gameId, 0);
+    logger.info(`🎯 AI move dequeued for game ${gameId} - starting computation`);
+  } catch (error) {
+    logger.error(`AI move queue error for game ${gameId}:`, error);
+    activeAIMoves.delete(gameId);
+    return;
+  }
+
   try {
     const game = await gameService.getGame(gameId);
     if (!game) {
@@ -155,7 +167,8 @@ async function makeAIMove(io: Server, gameId: string) {
   } catch (error) {
     logger.error(`❌ Error making AI move for game ${gameId}:`, error);
   } finally {
-    // Clean up active move tracking
+    // Clean up active move tracking and queue
+    aiMoveQueue.complete(gameId);
     activeAIMoves.delete(gameId);
     logger.info(`🧹 Cleaned up AI move tracking for game ${gameId}`);
   }
