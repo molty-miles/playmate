@@ -19,14 +19,22 @@ export function SocketProvider({
   wallet_address,
 }: SocketProviderProps) {
   // Initialize socket connection with auth data
-  const { isConnected } = useSocket({
+  const { isConnected, error } = useSocket({
     farcaster_id,
     wallet_address,
   });
 
   useEffect(() => {
-    console.log("Socket connection status:", isConnected ? "Connected" : "Disconnected");
-  }, [isConnected]);
+    if (isConnected) {
+      console.log("✅ Socket connection status: Connected");
+    } else {
+      console.log("❌ Socket connection status: Disconnected");
+    }
+
+    if (error) {
+      console.error("Socket error:", error.message);
+    }
+  }, [isConnected, error]);
 
   return <>{children}</>;
 }

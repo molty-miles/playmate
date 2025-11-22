@@ -236,6 +236,15 @@ export function setupSocketHandlers(io: Server) {
       farcasterId,
     });
 
+    // Connection error handler
+    socket.on("error", (error: Error) => {
+      logger.error(`Socket error for user ${userId}:`, {
+        message: error.message,
+        code: (error as any).code,
+        stack: error.stack,
+      });
+    });
+
     emitActiveGamesSnapshot(socket);
 
     // Create game
@@ -908,36 +917,49 @@ export function setupSocketHandlers(io: Server) {
       }
     });
 
-    // Disconnect
+    // Disconnect with proper cleanup
     socket.on("disconnect", async (reason) => {
-      matchmakingService.removeEntriesForSocket(socket.id);
-      scheduleActiveGamesBroadcast();
+      try {
+        // Remove from matchmaking queue
+        matchmakingService.removeEntriesForSocket(socket.id);
+        scheduleActiveGamesBroadcast();
 
-      // Reduced logging: Only log abnormal disconnects to reduce log volume
-      if (reason !== "client namespace disconnect" && reason !== "transport close") {
-        logger.warn(`Client disconnected: ${socket.id} | Reason: ${reason}`);
-      }
+        // Log all disconnects at debug level for debugging, but only warn at console for abnormal ones
+        logger.info(`Client disconnected: ${socket.id} | Reason: ${reason}`);
 
-      // Notify other players in competitive games that this player disconnected
-      // Socket.rooms contains all rooms this socket is in (including game rooms)
-      const gameRooms = Array.from(socket.rooms).filter(room => room.startsWith("game:"));
+        // Notify other players in competitive games that this player disconnected
+        // Socket.rooms contains all rooms this socket is in (including game rooms)
+        const gameRooms = Array.from(socket.rooms).filter(room => room.startsWith("game:"));
 
-      for (const room of gameRooms) {
-        const gameId = room.replace("game:", "");
+        for (const room of gameRooms) {
+          const gameId = room.replace("game:", "");
 
-        try {
-          const game = await gameService.getGame(gameId);
+          try {
+            const game = await gameService.getGame(gameId);
 
-          // Only notify for competitive games that are still active
-          if (game && game.game_mode === "competitive" &&
-              (game.status === "playing" || game.status === "matched")) {
-            // Broadcast to all OTHER players in the room
-            socket.to(room).emit("player_disconnected", userId);
-            // Reduced logging: Removed disconnect notification log to reduce log volume
+            // Only notify for competitive games that are still active
+            if (game && game.game_mode === "competitive" &&
+                (game.status === "playing" || game.status === "matched")) {
+              // Broadcast to all OTHER players in the room
+              socket.to(room).emit("player_disconnected", userId);
+            }
+          } catch (error) {
+            logger.error(`Error notifying player disconnect for game ${gameId}:`, error);
           }
-        } catch (error) {
-          logger.error(`Error notifying player disconnect for game ${gameId}:`, error);
         }
+
+        // Cleanup socket resources
+        socket.removeAllListeners();
+        
+        // Leave all rooms (manually since leaveAll is private)
+        const roomsArray = Array.from(socket.rooms);
+        for (const room of roomsArray) {
+          if (room !== socket.id) {
+            socket.leave(room);
+          }
+        }
+      } catch (error) {
+        logger.error(`Error during socket disconnect cleanup: ${socket.id}`, error);
       }
     });
   });

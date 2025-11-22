@@ -33,19 +33,51 @@ const allowedOrigins = process.env.CORS_ORIGIN
   ? process.env.CORS_ORIGIN.split(",").map((origin) => origin.trim())
   : ["http://localhost:3000", "http://localhost:3001"];
 
+// Log CORS configuration for debugging
+logger.info("CORS Configuration:", {
+  allowedOrigins,
+  corsEnabled: true,
+});
+
 // PRODUCTION OPTIMIZATION: Socket.IO configured for 1000+ concurrent connections
 const io = new Server(httpServer, {
   cors: {
-    origin: allowedOrigins,
+    origin: (origin, callback) => {
+      // Allow requests with no origin (like mobile apps or Postman)
+      if (!origin) {
+        return callback(null, true);
+      }
+      
+      // Check if origin is in allowed list
+      const isAllowed = allowedOrigins.some(allowed => {
+        if (allowed === "*") return true;
+        // Handle wildcard subdomains
+        if (allowed.startsWith("*.")) {
+          const domain = allowed.slice(2);
+          return origin.endsWith(domain) || origin.endsWith("." + domain);
+        }
+        return origin === allowed;
+      });
+      
+      if (isAllowed) {
+        callback(null, true);
+      } else {
+        logger.warn(`CORS blocked request from origin: ${origin}`, {
+          allowedOrigins,
+        });
+        callback(new Error(`CORS policy violation: ${origin}`), false);
+      }
+    },
     credentials: true,
+    methods: ["GET", "POST"],
   },
   // Connection management settings - optimized for high concurrency
+  allowEIO3: true,
   pingTimeout: 60000,        // 60 seconds - wait this long for pong before disconnect
   pingInterval: 25000,       // 25 seconds - send ping every 25s
   connectTimeout: 20000,     // 20 seconds - fail faster for production
   upgradeTimeout: 30000,     // 30 seconds - time to wait for transport upgrade
   transports: ["websocket", "polling"], // Prefer WebSocket, fallback to polling
-  allowEIO3: true,           // Compatibility with older Socket.IO clients
 
   // PERFORMANCE: Enable compression for reduced bandwidth (5-10x smaller payloads)
   perMessageDeflate: {
