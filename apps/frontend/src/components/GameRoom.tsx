@@ -187,7 +187,7 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
 
       const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
       const response = await fetch(`${baseUrl}/api/games/${gameId}`, {
-        signal: AbortSignal.timeout(10000), // 10 second timeout
+        signal: AbortSignal.timeout(30000), // 30 second timeout - accommodates DB pool contention and rate limiting
       });
 
       if (!response.ok) {
@@ -644,7 +644,7 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
         cleanupListeners();
         setError("Server took too long to respond. Please try again or check your connection.");
         console.error("Replay timeout: no response from server");
-      }, 10000);
+      }, 30000); // 30 second timeout - accommodates DB pool contention and rate limiting
 
       console.log("🎮 Restarting practice game with params:", {
         rule_type: game.rule_type,
