@@ -1,14 +1,15 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { Socket } from "socket.io-client";
 import {
   initializeSocket,
   getSocket,
   disconnectSocket,
   isSocketConnected,
-  onSocketChange,
+  onSocketStateChange,
   SocketAuthData,
+  getSocketManagerInstance,
 } from "./socket";
 import type {
   ServerToClientEvents,
@@ -20,6 +21,8 @@ type TypedSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 export function useSocket(auth?: SocketAuthData) {
   const [socket, setSocket] = useState<TypedSocket | null>(null);
   const [isConnected, setIsConnected] = useState(false);
+  const [error, setError] = useState<Error | null>(null);
+  const unsubscribeRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     // Only initialize if we have auth data
@@ -27,35 +30,68 @@ export function useSocket(auth?: SocketAuthData) {
       return;
     }
 
-    // Check if auth credentials changed - if so, disconnect old socket
-    const currentSocket = getSocket();
-    if (currentSocket && currentSocket.connected) {
-      const currentAuth = currentSocket.auth as SocketAuthData;
-      if (currentAuth.farcaster_id !== auth.farcaster_id ||
-          currentAuth.wallet_address !== auth.wallet_address) {
-        console.log("Auth credentials changed, disconnecting old socket");
-        disconnectSocket();
+    let isMounted = true;
+    let socketInstance: TypedSocket | null = null;
+
+    const setupSocket = async () => {
+      try {
+        // Check if auth credentials changed - if so, disconnect old socket
+        const currentSocket = getSocket();
+        if (currentSocket) {
+          const currentAuth = currentSocket.auth as SocketAuthData;
+          if (
+            currentAuth.farcaster_id !== auth.farcaster_id ||
+            currentAuth.wallet_address !== auth.wallet_address
+          ) {
+            console.log("Auth credentials changed, disconnecting old socket");
+            disconnectSocket();
+          }
+        }
+
+        // Initialize new socket
+        socketInstance = await initializeSocket(auth);
+        if (!isMounted) return;
+
+        if (socketInstance) {
+          setSocket(socketInstance);
+          setIsConnected(isSocketConnected());
+          setError(null);
+        } else {
+          setSocket(null);
+          setIsConnected(false);
+          setError(new Error("Failed to initialize socket connection"));
+        }
+
+        // Subscribe to manager state changes for real-time updates
+        if (unsubscribeRef.current) {
+          unsubscribeRef.current();
+        }
+
+        unsubscribeRef.current = onSocketStateChange((state) => {
+          if (isMounted) {
+            setIsConnected(state.connected);
+            if (state.lastError) {
+              setError(state.lastError);
+            }
+          }
+        });
+      } catch (err) {
+        if (isMounted) {
+          const error = err instanceof Error ? err : new Error(String(err));
+          setError(error);
+          console.error("Failed to initialize socket:", error);
+        }
       }
-    }
-
-    const socketInstance = initializeSocket(auth);
-    setSocket(socketInstance);
-
-    // Update connection state
-    const updateConnectionState = () => {
-      setIsConnected(isSocketConnected());
     };
 
-    socketInstance.on("connect", updateConnectionState);
-    socketInstance.on("disconnect", updateConnectionState);
-
-    // Initial state
-    updateConnectionState();
+    setupSocket();
 
     // Cleanup on unmount
     return () => {
-      socketInstance.off("connect", updateConnectionState);
-      socketInstance.off("disconnect", updateConnectionState);
+      isMounted = false;
+      if (unsubscribeRef.current) {
+        unsubscribeRef.current();
+      }
       // Don't disconnect here - let the socket persist across component remounts
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -64,6 +100,7 @@ export function useSocket(auth?: SocketAuthData) {
   return {
     socket,
     isConnected,
+    error,
     disconnect: disconnectSocket,
   };
 }
@@ -74,13 +111,17 @@ export function useSocket(auth?: SocketAuthData) {
 export function useExistingSocket() {
   const [socket, setSocket] = useState<TypedSocket | null>(getSocket());
   const [isConnected, setIsConnected] = useState(isSocketConnected());
+  const [error, setError] = useState<Error | null>(null);
+  const unsubscribeRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     // Event-based socket updates (no polling!)
-    const unsubscribe = onSocketChange((event) => {
-      const { socket: newSocket, connected } = event.detail;
-      setSocket(newSocket);
-      setIsConnected(connected);
+    unsubscribeRef.current = onSocketStateChange((state) => {
+      setSocket(state.socket);
+      setIsConnected(state.connected);
+      if (state.lastError) {
+        setError(state.lastError);
+      }
     });
 
     // Initial sync
@@ -88,13 +129,24 @@ export function useExistingSocket() {
     setSocket(currentSocket);
     setIsConnected(isSocketConnected());
 
+    const manager = getSocketManagerInstance();
+    if (manager && 'getState' in manager) {
+      const state = (manager as any).getState();
+      if (state?.lastError) {
+        setError(state.lastError);
+      }
+    }
+
     return () => {
-      unsubscribe();
+      if (unsubscribeRef.current) {
+        unsubscribeRef.current();
+      }
     };
   }, []);
 
   return {
     socket,
     isConnected,
+    error,
   };
 }
