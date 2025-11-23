@@ -66,9 +66,9 @@ export class GameService {
 
   // Memory management configuration
   // CRITICAL FIX: Reduced limits to prevent memory exhaustion
-  private readonly ENGINE_CLEANUP_INTERVAL_MS = 2 * 60 * 1000; // 2 minutes (was 5)
-  private readonly ENGINE_IDLE_TIMEOUT_MS = 3 * 60 * 1000; // 3 minutes (was 10)
-  private readonly MAX_ENGINES_IN_MEMORY = 25; // Reduced from 100 to 25
+  private readonly ENGINE_CLEANUP_INTERVAL_MS = 1 * 60 * 1000; // 1 minute (was 2)
+  private readonly ENGINE_IDLE_TIMEOUT_MS = 1 * 60 * 1000; // 1 minute (was 3)
+  private readonly MAX_ENGINES_IN_MEMORY = 10; // Reduced from 25 to 10
 
   constructor() {
     // Start periodic cleanup to prevent memory leaks
@@ -132,11 +132,11 @@ export class GameService {
     const v8 = require('v8');
     const heapStats = v8.getHeapStatistics();
     const heapLimit = heapStats.heap_size_limit;
-    
+
     const heapUsedMB = Math.round(memUsage.heapUsed / 1024 / 1024);
     const heapTotalMB = Math.round(memUsage.heapTotal / 1024 / 1024);
     const heapLimitMB = Math.round(heapLimit / 1024 / 1024);
-    
+
     // Calculate percentage against the ACTUAL limit, not the current allocated heap
     const heapPercentage = Math.round((memUsage.heapUsed / heapLimit) * 100);
 

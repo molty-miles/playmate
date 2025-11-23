@@ -188,6 +188,6 @@ export class AIMoveQueue {
 
 // Export singleton instance
 export const aiMoveQueue = new AIMoveQueue(
-  parseInt(process.env.AI_MOVE_CONCURRENCY || '5'),
+  parseInt(process.env.AI_MOVE_CONCURRENCY || '2'),
   parseInt(process.env.AI_MOVE_QUEUE_TIMEOUT || '30000')
 );

@@ -133,8 +133,8 @@ export class AIService {
     moves: Move[],
     aiColor: PlayerColor
   ): Move {
-    const MAX_DEPTH = 4; // RESTORED: Full depth 4
-    const TIME_LIMIT_MS = 2000; // 2 seconds max calculation time
+    const MAX_DEPTH = 3; // DOWNGRADED: Depth 3 for stability
+    const TIME_LIMIT_MS = 1500; // Reduced time limit
     const startTime = Date.now();
 
     let bestMove = moves[0];
@@ -143,7 +143,7 @@ export class AIService {
     // Key: Board signature (string), Value: { score, depth, flag, bestMove }
     // Using a Map with size limit to prevent memory leaks
     const transpositionTable = new Map<string, { score: number; depth: number; flag: 'exact' | 'lower' | 'upper'; bestMove?: Move }>();
-    const MAX_TT_SIZE = 50000; // Limit cache size
+    const MAX_TT_SIZE = 20000; // Reduced cache size to save memory
 
     // Iterative Deepening
     // Start at depth 1 and increase until MAX_DEPTH or time limit
@@ -651,7 +651,7 @@ export class ChessAIService {
     moves: ChessMove[],
     aiColor: PlayerColor
   ): ChessMove {
-    const depth = 4; // RESTORED: Original depth 4 for full strength
+    const depth = 3; // DOWNGRADED: Depth 3 for stability
     let bestMove = moves[0];
     let bestScore = -Infinity;
     let alpha = -Infinity;
