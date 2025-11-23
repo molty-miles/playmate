@@ -94,6 +94,9 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
   const socketRef = useRef(socket);
   const hasJoinedGameRef = useRef(false);
 
+  // Use ref for applyGameSnapshot to prevent effect re-runs
+  const applyGameSnapshotRef = useRef<(snapshot: GameWithPlayers) => void>();
+  
   const applyGameSnapshot = useCallback((snapshot: GameWithPlayers) => {
     setGame((prev) => {
       const merged: GameWithPlayers = {
@@ -145,6 +148,11 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
       });
     }
   }, [moveSequence]);
+  
+  // Update ref when callback changes
+  useEffect(() => {
+    applyGameSnapshotRef.current = applyGameSnapshot;
+  }, [applyGameSnapshot]);
 
   const fetchGame = useCallback(async () => {
     if (!gameId || isFetching) return;
@@ -302,7 +310,8 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
           incomingWithExtras.turn_time_remaining_seconds ?? current?.turn_time_remaining_seconds ?? null,
       };
 
-      applyGameSnapshot(snapshot);
+      // Use ref to avoid dependency on applyGameSnapshot
+      applyGameSnapshotRef.current?.(snapshot);
     };
 
     const handleGameJoined = (incoming: Game) => {
@@ -320,6 +329,8 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
     };
 
     const handleMoveMade = (moveData: MoveData) => {
+      console.log(`🎯 Move made by ${moveData.player_color}:`, moveData.move);
+      
       // PERFORMANCE: Track move latency
       if (moveStartTimeRef.current > 0) {
         const latency = Date.now() - moveStartTimeRef.current;
@@ -490,7 +501,7 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
       });
       hasJoinedGameRef.current = false;
     };
-  }, [isConnected, gameId, applyGameSnapshot]); // Removed socket from dependencies to prevent reconnection loop
+  }, [isConnected, gameId]); // Removed socket and applyGameSnapshot from dependencies to prevent reconnection loop
 
   useEffect(() => {
     if (currentTurn !== playerColor) {
