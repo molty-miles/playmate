@@ -93,6 +93,9 @@ class SocketManager {
         randomizationFactor: this.config.reconnectJitter,
       });
 
+      // CRITICAL FIX: Update state immediately so hooks get the socket instance
+      this.state.socket = this.socket;
+
       this.setupEventHandlers();
 
       // Wait for connection with timeout
@@ -146,6 +149,8 @@ class SocketManager {
     // Connection successful
     this.socket.on("connect", () => {
       console.log("✅ Socket connected:", this.socket?.id);
+      // Ensure state has the socket instance
+      this.state.socket = this.socket;
       this.state.connected = true;
       this.state.reconnectAttempts = 0;
       this.state.isReconnecting = false;
@@ -171,7 +176,7 @@ class SocketManager {
     // Connection error
     this.socket.on("connect_error", (error) => {
       console.error("🔴 Socket connection error:", error.message);
-      
+
       // Distinguish error types for better logging
       const errorMessage = error.message.toLowerCase();
       if (errorMessage.includes("cors")) {
@@ -353,7 +358,7 @@ class SocketManager {
   ): () => void {
     if (!this.socket) {
       console.warn(`Cannot register listener for "${String(event)}" - no socket`);
-      return () => {};
+      return () => { };
     }
 
     try {
@@ -377,7 +382,7 @@ class SocketManager {
       };
     } catch (error) {
       console.error(`Error registering listener for "${String(event)}":`, error);
-      return () => {};
+      return () => { };
     }
   }
 
@@ -389,7 +394,7 @@ class SocketManager {
     handler: (...args: any[]) => void
   ): () => void {
     if (!this.socket) {
-      return () => {};
+      return () => { };
     }
 
     const wrappedHandler = (...args: any[]) => {
