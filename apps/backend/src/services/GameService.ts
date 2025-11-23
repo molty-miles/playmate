@@ -186,10 +186,10 @@ export class GameService {
   /**
    * Get or create a game engine with proper caching and memory management
    */
-  private getOrCreateEngine(gameId: string, ruleType: RuleType, gameMode: GameMode = "competitive"): GameEngine | ChessEngine {
+  private getOrCreateEngine(gameId: string, ruleType: RuleType, gameMode: GameMode = GameMode.COMPETITIVE): GameEngine | ChessEngine {
     // OPTIMIZATION: For competitive games (stateless moves), do NOT cache the engine
     // This prevents memory leaks and heap exhaustion during high load
-    if (gameMode === "competitive") {
+    if (gameMode === GameMode.COMPETITIVE) {
       return this.createEngine(ruleType);
     }
 
@@ -978,7 +978,7 @@ export class GameService {
           .where(
             and(
               // Filter for competitive mode at database level
-              eq(games.game_mode, "competitive"),
+              eq(games.game_mode, GameMode.COMPETITIVE),
               or(
                 eq(games.status, "waiting"),
                 eq(games.status, "matched"),
@@ -1577,7 +1577,7 @@ export class GameService {
   /**
    * Get game engine for a game
    */
-  getGameEngine(gameId: string, ruleType: RuleType, gameMode: GameMode = "competitive"): GameEngine | ChessEngine {
+  getGameEngine(gameId: string, ruleType: RuleType, gameMode: GameMode = GameMode.COMPETITIVE): GameEngine | ChessEngine {
     return this.getOrCreateEngine(gameId, ruleType, gameMode);
   }
 
