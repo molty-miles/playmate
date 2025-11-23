@@ -170,7 +170,29 @@ export class GameService {
   /**
    * Get or create a game engine with proper caching and memory management
    */
-  private getOrCreateEngine(gameId: string, ruleType: RuleType): GameEngine | ChessEngine {
+  /**
+   * Create a new game engine instance
+   */
+  private createEngine(ruleType: RuleType): GameEngine | ChessEngine {
+    const gameType = getGameTypeFromRule(ruleType);
+    if (gameType === GameType.CHESS) {
+      return new ChessEngine();
+    } else {
+      const ruleConfig = getRuleConfig(ruleType);
+      return new GameEngine(ruleConfig);
+    }
+  }
+
+  /**
+   * Get or create a game engine with proper caching and memory management
+   */
+  private getOrCreateEngine(gameId: string, ruleType: RuleType, gameMode: GameMode = "competitive"): GameEngine | ChessEngine {
+    // OPTIMIZATION: For competitive games (stateless moves), do NOT cache the engine
+    // This prevents memory leaks and heap exhaustion during high load
+    if (gameMode === "competitive") {
+      return this.createEngine(ruleType);
+    }
+
     const entry = this.gameEngines.get(gameId);
 
     if (entry) {
@@ -179,16 +201,28 @@ export class GameService {
       return entry.engine;
     }
 
-    // Determine game type and create appropriate engine
-    const gameType = getGameTypeFromRule(ruleType);
-    let engine: GameEngine | ChessEngine;
+    // Enforce strict memory limit BEFORE creating new cached engine
+    if (this.gameEngines.size >= this.MAX_ENGINES_IN_MEMORY) {
+      // Evict least recently used engine
+      let oldestId: string | null = null;
+      let oldestTime = Infinity;
 
-    if (gameType === GameType.CHESS) {
-      engine = new ChessEngine();
-    } else {
-      const ruleConfig = getRuleConfig(ruleType);
-      engine = new GameEngine(ruleConfig);
+      for (const [id, e] of this.gameEngines.entries()) {
+        if (e.lastAccessed < oldestTime) {
+          oldestTime = e.lastAccessed;
+          oldestId = id;
+        }
+      }
+
+      if (oldestId) {
+        this.gameEngines.delete(oldestId);
+        logger.debug(`Evicted engine ${oldestId} to make room for ${gameId}`);
+      }
     }
+
+    // Create new engine for caching
+    const engine = this.createEngine(ruleType);
+    const gameType = getGameTypeFromRule(ruleType);
 
     this.gameEngines.set(gameId, {
       engine,
@@ -562,7 +596,7 @@ export class GameService {
 
       // Initialize game engine if not exists - use helper for proper memory management
       if (!this.gameEngines.has(game.id)) {
-        this.getOrCreateEngine(game.id, game.rule_type as RuleType);
+        this.getOrCreateEngine(game.id, game.rule_type as RuleType, game.game_mode as GameMode);
       }
 
       logger.info(`Player ${userId} joined game ${game.id}`);
@@ -656,7 +690,7 @@ export class GameService {
       }
 
       // Get game engine with proper memory management
-      const engine = this.getOrCreateEngine(gameId, game.rule_type as RuleType);
+      const engine = this.getOrCreateEngine(gameId, game.rule_type as RuleType, game.game_mode as GameMode);
       const isChess = this.isChessRuleType(game.rule_type as RuleType);
 
       // Apply move with continuation tracking
@@ -1320,7 +1354,7 @@ export class GameService {
       }
 
       // Get game engine with proper memory management
-      const engine = this.getOrCreateEngine(gameId, game.rule_type as RuleType);
+      const engine = this.getOrCreateEngine(gameId, game.rule_type as RuleType, game.game_mode as GameMode);
       const isChess = this.isChessRuleType(game.rule_type as RuleType);
 
       let newBoardState: BoardState | ChessBoardState;
@@ -1543,8 +1577,8 @@ export class GameService {
   /**
    * Get game engine for a game
    */
-  getGameEngine(gameId: string, ruleType: RuleType): GameEngine | ChessEngine {
-    return this.getOrCreateEngine(gameId, ruleType);
+  getGameEngine(gameId: string, ruleType: RuleType, gameMode: GameMode = "competitive"): GameEngine | ChessEngine {
+    return this.getOrCreateEngine(gameId, ruleType, gameMode);
   }
 
   /**

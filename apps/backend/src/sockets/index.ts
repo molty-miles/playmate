@@ -20,6 +20,7 @@ import type {
   BoardState,
   ChessBoardState,
   RuleType,
+  GameMode,
 } from "@onchain-checkers/shared-types";
 import { getGameTypeFromRule, GameType } from "@onchain-checkers/shared-types";
 
@@ -55,123 +56,124 @@ async function makeAIMove(io: Server, gameId: string) {
 
   logger.info(`🤖 Queueing AI move for game ${gameId}`);
   const movePromise = (async () => {
-  try {
-    // PRODUCTION OPTIMIZATION: Queue AI moves to prevent server overload
-    // Wait for queue slot before computing AI move
-    await aiMoveQueue.enqueue(gameId, 0);
-    logger.info(`🎯 AI move dequeued for game ${gameId} - starting computation`);
-  } catch (error) {
-    logger.error(`AI move queue error for game ${gameId}:`, error);
-    activeAIMoves.delete(gameId);
-    return;
-  }
-
-  try {
-    const game = await gameService.getGame(gameId);
-    if (!game) {
-      logger.error(`Game ${gameId} not found for AI move`);
+    try {
+      // PRODUCTION OPTIMIZATION: Queue AI moves to prevent server overload
+      // Wait for queue slot before computing AI move
+      await aiMoveQueue.enqueue(gameId, 0);
+      logger.info(`🎯 AI move dequeued for game ${gameId} - starting computation`);
+    } catch (error) {
+      logger.error(`AI move queue error for game ${gameId}:`, error);
+      activeAIMoves.delete(gameId);
       return;
     }
 
-    // Check if game is still in playing state
-    if (game.status !== "playing") {
-      return;
-    }
+    try {
+      const game = await gameService.getGame(gameId);
+      if (!game) {
+        logger.error(`Game ${gameId} not found for AI move`);
+        return;
+      }
 
-    // Check if it's the AI's turn (black player)
-    if (game.current_turn !== "black") {
-      return;
-    }
+      // Check if game is still in playing state
+      if (game.status !== "playing") {
+        return;
+      }
 
-    // Get AI difficulty
-    const aiDifficulty = game.ai_difficulty || "medium";
+      // Check if it's the AI's turn (black player)
+      if (game.current_turn !== "black") {
+        return;
+      }
 
-    // Dynamic delay calculation based on difficulty
-    const baseDelay = {
-      'easy': 300,
-      'medium': 600,
-      'hard': 900
-    }[aiDifficulty] || 600;
+      // Get AI difficulty
+      const aiDifficulty = (game.ai_difficulty || "medium") as AIDifficulty;
 
-    // Add random variation (±20%) for more natural feel
-    const variation = baseDelay * 0.2;
-    const randomDelay = baseDelay + (Math.random() * variation * 2 - variation);
+      // Dynamic delay calculation based on difficulty
+      const delays: Record<string, number> = {
+        'easy': 300,
+        'medium': 600,
+        'hard': 900
+      };
+      const baseDelay = delays[aiDifficulty as string] || 600;
 
-    // Add complexity factor (more pieces = longer thinking)
-    const pieceCount = countPieces(game);
-    const complexityMultiplier = pieceCount > 20 ? 1.2 : 1.0;
+      // Add random variation (±20%) for more natural feel
+      const variation = baseDelay * 0.2;
+      const randomDelay = baseDelay + (Math.random() * variation * 2 - variation);
 
-    const finalDelay = Math.floor(randomDelay * complexityMultiplier);
+      // Add complexity factor (more pieces = longer thinking)
+      const pieceCount = countPieces(game);
+      const complexityMultiplier = pieceCount > 20 ? 1.2 : 1.0;
 
-    // Wait before making the AI move
-    await new Promise((resolve) => setTimeout(resolve, finalDelay));
+      const finalDelay = Math.floor(randomDelay * complexityMultiplier);
 
-    // Re-fetch game to ensure it's still in valid state after delay
-    const currentGame = await gameService.getGame(gameId);
-    if (!currentGame || currentGame.status !== "playing" || currentGame.current_turn !== "black") {
-      return;
-    }
+      // Wait before making the AI move
+      await new Promise((resolve) => setTimeout(resolve, finalDelay));
 
-    const engine = gameService.getGameEngine(gameId, game.rule_type as RuleType);
-    const isChess = getGameTypeFromRule(game.rule_type as RuleType) === GameType.CHESS;
+      // Re-fetch game to ensure it's still in valid state after delay
+      const currentGame = await gameService.getGame(gameId);
+      if (!currentGame || currentGame.status !== "playing" || currentGame.current_turn !== "black") {
+        return;
+      }
 
-    // Get AI move based on game type
-    let aiMove: Move | ChessMove | null;
+      const engine = gameService.getGameEngine(gameId, game.rule_type as RuleType, game.game_mode as GameMode);
+      const isChess = getGameTypeFromRule(game.rule_type as RuleType) === GameType.CHESS;
 
-    if (isChess) {
-      aiMove = chessAIService.getAIMove(
-        engine as ChessEngine,
-        game.board_state as ChessBoardState,
-        "black" as PlayerColor,
-        aiDifficulty as AIDifficulty
+      // Get AI move based on game type
+      let aiMove: Move | ChessMove | null;
+
+      if (isChess) {
+        aiMove = chessAIService.getAIMove(
+          engine as ChessEngine,
+          game.board_state as ChessBoardState,
+          "black" as PlayerColor,
+          aiDifficulty as AIDifficulty
+        );
+      } else {
+        aiMove = aiService.getAIMove(
+          engine as GameEngine,
+          game.board_state as BoardState,
+          "black" as PlayerColor,
+          aiDifficulty as AIDifficulty
+        );
+      }
+
+      if (!aiMove) {
+        logger.warn(`AI has no legal moves in game ${gameId}`);
+        // End game - player wins
+        const endedGame = await gameService.endGame(gameId, game.player1_id);
+        io.to(`game:${gameId}`).emit("game_ended", endedGame);
+        return;
+      }
+
+      // Make the AI move using the special AI move method
+      const result = await gameService.makeAIMove(
+        gameId,
+        aiMove,
+        "black" as PlayerColor
       );
-    } else {
-      aiMove = aiService.getAIMove(
-        engine as GameEngine,
-        game.board_state as BoardState,
-        "black" as PlayerColor,
-        aiDifficulty as AIDifficulty
-      );
+
+      if (!result.isValid) {
+        logger.error(`AI move was invalid in game ${gameId}: ${result.reason}`);
+        return;
+      }
+
+      // Emit the move
+      io.to(`game:${gameId}`).emit("move_made", result.moveData!);
+      logger.info(`✅ AI move completed for game ${gameId}`);
+
+      // Check if game ended
+      if (result.gameEnded) {
+        const endedGame = await gameService.endGame(gameId, result.winner!);
+        io.to(`game:${gameId}`).emit("game_ended", endedGame);
+        logger.info(`🏁 Free play game ${gameId} ended. Winner: ${result.winner}`);
+      }
+    } catch (error) {
+      logger.error(`❌ Error making AI move for game ${gameId}:`, error);
+    } finally {
+      // Clean up active move tracking and queue
+      aiMoveQueue.complete(gameId);
+      activeAIMoves.delete(gameId);
+      logger.info(`🧹 Cleaned up AI move tracking for game ${gameId}`);
     }
-
-    if (!aiMove) {
-      logger.warn(`AI has no legal moves in game ${gameId}`);
-      // End game - player wins
-      const endedGame = await gameService.endGame(gameId, game.player1_id);
-      io.to(`game:${gameId}`).emit("game_ended", endedGame);
-      return;
-    }
-
-    // Make the AI move using the special AI move method
-    const result = await gameService.makeAIMove(
-      gameId,
-      aiMove,
-      "black" as PlayerColor
-    );
-
-    if (!result.isValid) {
-      logger.error(`AI move was invalid in game ${gameId}: ${result.reason}`);
-      return;
-    }
-
-    // Emit the move
-    io.to(`game:${gameId}`).emit("move_made", result.moveData!);
-    logger.info(`✅ AI move completed for game ${gameId}`);
-
-    // Check if game ended
-    if (result.gameEnded) {
-      const endedGame = await gameService.endGame(gameId, result.winner!);
-      io.to(`game:${gameId}`).emit("game_ended", endedGame);
-      logger.info(`🏁 Free play game ${gameId} ended. Winner: ${result.winner}`);
-    }
-  } catch (error) {
-    logger.error(`❌ Error making AI move for game ${gameId}:`, error);
-  } finally {
-    // Clean up active move tracking and queue
-    aiMoveQueue.complete(gameId);
-    activeAIMoves.delete(gameId);
-    logger.info(`🧹 Cleaned up AI move tracking for game ${gameId}`);
-  }
   })();
 
   activeAIMoves.set(gameId, movePromise);
@@ -339,7 +341,7 @@ export function setupSocketHandlers(io: Server) {
 
           // Trigger AI move if it's AI's turn in free play mode
           if (startedGame.game_mode === "free_play" &&
-              startedGame.current_turn === "black") {
+            startedGame.current_turn === "black") {
             logger.info(`Triggering initial AI move for free play game ${startedGame.id}`);
             makeAIMove(io, startedGame.id);
           }
@@ -418,7 +420,7 @@ export function setupSocketHandlers(io: Server) {
           // Trigger AI move if it's AI's turn and game is free play
           // This handles reconnection cases where AI was mid-turn
           if (existingGame.game_mode === "free_play" &&
-              existingGame.current_turn === "black") {
+            existingGame.current_turn === "black") {
             logger.info(`🎯 Reconnection: Triggering AI move for game ${existingGame.id} (AI's turn)`);
             makeAIMove(io, existingGame.id);
           }
@@ -939,7 +941,7 @@ export function setupSocketHandlers(io: Server) {
 
             // Only notify for competitive games that are still active
             if (game && game.game_mode === "competitive" &&
-                (game.status === "playing" || game.status === "matched")) {
+              (game.status === "playing" || game.status === "matched")) {
               // Broadcast to all OTHER players in the room
               socket.to(room).emit("player_disconnected", userId);
             }
@@ -950,7 +952,7 @@ export function setupSocketHandlers(io: Server) {
 
         // Cleanup socket resources
         socket.removeAllListeners();
-        
+
         // Leave all rooms (manually since leaveAll is private)
         const roomsArray = Array.from(socket.rooms);
         for (const room of roomsArray) {
