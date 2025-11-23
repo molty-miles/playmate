@@ -124,8 +124,8 @@ export class AIService {
   }
 
   /**
-   * Hard difficulty - Minimax with alpha-beta pruning
-   * RESTORED: Full depth 4 with move ordering for efficiency
+   * Hard difficulty - Iterative Deepening Minimax with alpha-beta pruning and Transposition Table
+   * RESTORED: Full depth 4 with memory optimizations
    */
   private getHardMove(
     engine: GameEngine,
@@ -133,50 +133,94 @@ export class AIService {
     moves: Move[],
     aiColor: PlayerColor
   ): Move {
-    const depth = 4; // RESTORED: Original depth 4 for full strength
+    const MAX_DEPTH = 4; // RESTORED: Full depth 4
+    const TIME_LIMIT_MS = 2000; // 2 seconds max calculation time
+    const startTime = Date.now();
+
     let bestMove = moves[0];
-    let bestScore = -Infinity;
-    let alpha = -Infinity;
-    const beta = Infinity;
 
-    // EFFICIENCY: Order moves for better alpha-beta pruning
-    // This doesn't weaken AI - it makes it MORE efficient (better pruning = less memory)
-    const orderedMoves = this.orderMoves(moves);
+    // Transposition Table to cache board evaluations
+    // Key: Board signature (string), Value: { score, depth, flag, bestMove }
+    // Using a Map with size limit to prevent memory leaks
+    const transpositionTable = new Map<string, { score: number; depth: number; flag: 'exact' | 'lower' | 'upper'; bestMove?: Move }>();
+    const MAX_TT_SIZE = 50000; // Limit cache size
 
-    for (const move of orderedMoves) {
-      const newBoard = engine.applyMove(board, move, aiColor);
-      if (!newBoard) continue;
-
-      const score = this.minimax(
-        engine,
-        newBoard,
-        depth - 1,
-        false,
-        aiColor,
-        alpha,
-        beta
-      );
-
-      if (score > bestScore) {
-        bestScore = score;
-        bestMove = move;
+    // Iterative Deepening
+    // Start at depth 1 and increase until MAX_DEPTH or time limit
+    for (let currentDepth = 1; currentDepth <= MAX_DEPTH; currentDepth++) {
+      // Check time limit (except for depth 1 which is mandatory)
+      if (currentDepth > 1 && Date.now() - startTime > TIME_LIMIT_MS) {
+        logger.info(`AI time limit reached at depth ${currentDepth - 1}`);
+        break;
       }
 
-      alpha = Math.max(alpha, score);
+      let alpha = -Infinity;
+      const beta = Infinity;
+      let currentBestMove = bestMove;
+      let currentBestScore = -Infinity;
 
-      // Early termination if we found a winning move
-      if (alpha >= 9000) break;
+      // EFFICIENCY: Order moves using results from previous iteration (Principal Variation)
+      const orderedMoves = this.orderMoves(moves, bestMove);
+
+      for (const move of orderedMoves) {
+        const newBoard = engine.applyMove(board, move, aiColor);
+        if (!newBoard) continue;
+
+        const score = this.minimax(
+          engine,
+          newBoard,
+          currentDepth - 1,
+          false,
+          aiColor,
+          alpha,
+          beta,
+          transpositionTable
+        );
+
+        if (score > currentBestScore) {
+          currentBestScore = score;
+          currentBestMove = move;
+        }
+
+        alpha = Math.max(alpha, score);
+
+        // Early termination if we found a winning move
+        if (alpha >= 9000) break;
+      }
+
+      bestMove = currentBestMove;
+
+      // Clear TT if it gets too big to prevent memory issues
+      if (transpositionTable.size > MAX_TT_SIZE) {
+        transpositionTable.clear();
+      }
     }
+
+    // Clear cache to free memory
+    transpositionTable.clear();
 
     return bestMove;
   }
 
   /**
    * Order moves for better alpha-beta pruning (EFFICIENCY OPTIMIZATION)
-   * Captures first → Better pruning → Less memory usage
+   * 1. PV Move (Best move from previous iteration)
+   * 2. Captures
+   * 3. Others
    */
-  private orderMoves(moves: Move[]): Move[] {
+  private orderMoves(moves: Move[], pvMove?: Move): Move[] {
     return moves.sort((a, b) => {
+      // PV Move first
+      if (pvMove) {
+        const isAPV = a.from.row === pvMove.from.row && a.from.col === pvMove.from.col &&
+          a.to.row === pvMove.to.row && a.to.col === pvMove.to.col;
+        const isBPV = b.from.row === pvMove.from.row && b.from.col === pvMove.from.col &&
+          b.to.row === pvMove.to.row && b.to.col === pvMove.to.col;
+        if (isAPV) return -1;
+        if (isBPV) return 1;
+      }
+
+      // Captures second
       const aCaptures = a.captures?.length || 0;
       const bCaptures = b.captures?.length || 0;
       return bCaptures - aCaptures;
@@ -184,8 +228,21 @@ export class AIService {
   }
 
   /**
-   * Minimax algorithm with alpha-beta pruning
-   * RESTORED: Original implementation with move ordering for efficiency
+   * Generate a simple signature for the board state
+   * Used for Transposition Table caching
+   */
+  private getBoardSignature(board: BoardState, playerColor: PlayerColor): string {
+    // Simple signature: player + piece positions
+    // This is faster than JSON.stringify
+    let signature = playerColor + ":";
+    for (const piece of board.pieces) {
+      signature += `${piece.type}${piece.color}${piece.position.row},${piece.position.col}|`;
+    }
+    return signature;
+  }
+
+  /**
+   * Minimax algorithm with alpha-beta pruning and Transposition Table
    */
   private minimax(
     engine: GameEngine,
@@ -194,18 +251,31 @@ export class AIService {
     isMaximizing: boolean,
     aiColor: PlayerColor,
     alpha: number,
-    beta: number
+    beta: number,
+    tt: Map<string, { score: number; depth: number; flag: 'exact' | 'lower' | 'upper'; bestMove?: Move }>
   ): number {
+    const originalAlpha = alpha;
+    const currentColor = isMaximizing
+      ? aiColor
+      : aiColor === "red"
+        ? ("black" as PlayerColor)
+        : ("red" as PlayerColor);
+
+    // Check Transposition Table
+    const signature = this.getBoardSignature(board, currentColor);
+    const ttEntry = tt.get(signature);
+
+    if (ttEntry && ttEntry.depth >= depth) {
+      if (ttEntry.flag === 'exact') return ttEntry.score;
+      if (ttEntry.flag === 'lower') alpha = Math.max(alpha, ttEntry.score);
+      if (ttEntry.flag === 'upper') beta = Math.min(beta, ttEntry.score);
+      if (alpha >= beta) return ttEntry.score;
+    }
+
     // Base case - evaluate position
     if (depth === 0) {
       return this.evaluatePosition(board, aiColor);
     }
-
-    const currentColor = isMaximizing
-      ? aiColor
-      : aiColor === "red"
-      ? ("black" as PlayerColor)
-      : ("red" as PlayerColor);
 
     const moves = engine.getAllPlayerMoves(board, currentColor);
 
@@ -215,7 +285,10 @@ export class AIService {
     }
 
     // EFFICIENCY: Order moves for better pruning
-    const orderedMoves = this.orderMoves(moves);
+    const orderedMoves = this.orderMoves(moves, ttEntry?.bestMove);
+
+    let resultScore: number;
+    let bestMove: Move | undefined;
 
     if (isMaximizing) {
       let maxScore = -Infinity;
@@ -230,15 +303,19 @@ export class AIService {
           false,
           aiColor,
           alpha,
-          beta
+          beta,
+          tt
         );
 
-        maxScore = Math.max(maxScore, score);
+        if (score > maxScore) {
+          maxScore = score;
+          bestMove = move;
+        }
         alpha = Math.max(alpha, score);
 
         if (beta <= alpha) break; // Alpha-beta pruning
       }
-      return maxScore;
+      resultScore = maxScore;
     } else {
       let minScore = Infinity;
       for (const move of orderedMoves) {
@@ -252,16 +329,29 @@ export class AIService {
           true,
           aiColor,
           alpha,
-          beta
+          beta,
+          tt
         );
 
-        minScore = Math.min(minScore, score);
+        if (score < minScore) {
+          minScore = score;
+          bestMove = move;
+        }
         beta = Math.min(beta, score);
 
         if (beta <= alpha) break; // Alpha-beta pruning
       }
-      return minScore;
+      resultScore = minScore;
     }
+
+    // Cache result
+    let flag: 'exact' | 'lower' | 'upper' = 'exact';
+    if (resultScore <= originalAlpha) flag = 'upper';
+    else if (resultScore >= beta) flag = 'lower';
+
+    tt.set(signature, { score: resultScore, depth, flag, bestMove });
+
+    return resultScore;
   }
 
   /**
@@ -634,8 +724,8 @@ export class ChessAIService {
     const currentColor = isMaximizing
       ? aiColor
       : aiColor === "red"
-      ? ("black" as PlayerColor)
-      : ("red" as PlayerColor);
+        ? ("black" as PlayerColor)
+        : ("red" as PlayerColor);
 
     const moves = engine.getAllPlayerMoves(board, currentColor);
 

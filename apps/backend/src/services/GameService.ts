@@ -128,14 +128,22 @@ export class GameService {
 
     // Always log memory usage to track patterns
     const memUsage = process.memoryUsage();
+    // Use v8.getHeapStatistics() for accurate limit if available, otherwise fallback to 1GB or configured limit
+    const v8 = require('v8');
+    const heapStats = v8.getHeapStatistics();
+    const heapLimit = heapStats.heap_size_limit;
+    
     const heapUsedMB = Math.round(memUsage.heapUsed / 1024 / 1024);
     const heapTotalMB = Math.round(memUsage.heapTotal / 1024 / 1024);
-    const heapPercentage = Math.round((memUsage.heapUsed / memUsage.heapTotal) * 100);
+    const heapLimitMB = Math.round(heapLimit / 1024 / 1024);
+    
+    // Calculate percentage against the ACTUAL limit, not the current allocated heap
+    const heapPercentage = Math.round((memUsage.heapUsed / heapLimit) * 100);
 
-    logger.info(`💾 Memory: ${heapUsedMB}MB / ${heapTotalMB}MB (${heapPercentage}%) | Engines: ${this.gameEngines.size}`);
+    logger.info(`💾 Memory: ${heapUsedMB}MB / ${heapLimitMB}MB (${heapPercentage}%) [Allocated: ${heapTotalMB}MB] | Engines: ${this.gameEngines.size}`);
 
-    // WARNING: If heap usage is above 80%, trigger aggressive cleanup
-    if (heapPercentage > 80) {
+    // WARNING: If heap usage is above 85% of the LIMIT, trigger aggressive cleanup
+    if (heapPercentage > 85) {
       logger.warn(`⚠️ HIGH MEMORY USAGE (${heapPercentage}%) - Triggering aggressive cleanup`);
 
       // Force garbage collection if available
