@@ -209,6 +209,11 @@ export function useCreateCompetitiveGame() {
             tx_hash: createGameHash,
         });
 
+        console.log('📤 Emitted game_created_on_chain to backend:', {
+            game_id: backendGameId,
+            tx_hash: createGameHash,
+        });
+
         // Mark as complete
         setStep('complete');
     }, [isGameCreatedOnChain, step, socket, backendGameId, createGameHash]);

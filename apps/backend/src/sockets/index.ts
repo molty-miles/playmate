@@ -22,7 +22,7 @@ import type {
   RuleType,
   GameMode,
 } from "@onchain-checkers/shared-types";
-import { getGameTypeFromRule, GameType } from "@onchain-checkers/shared-types";
+import { getGameTypeFromRule, GameType, MatchmakingType } from "@onchain-checkers/shared-types";
 
 const gameService = new GameService();
 const aiService = new AIService();
@@ -298,6 +298,128 @@ export function setupSocketHandlers(io: Server) {
         socket.emit("error", {
           code: "CREATE_GAME_ERROR",
           message: error.message || "Failed to create game",
+        });
+      }
+    });
+
+    // Game created on-chain notification
+    socket.on("game_created_on_chain", async (data: { game_id: string; tx_hash: string }) => {
+      try {
+        const sessionUserId = socket.userId;
+        if (!sessionUserId) {
+          logger.warn("game_created_on_chain attempt without authentication");
+          socket.emit("error", {
+            code: "UNAUTHORIZED",
+            message: "User not authenticated",
+          });
+          return;
+        }
+
+        logger.info(`🔗 Game ${data.game_id} created on-chain by user ${sessionUserId}`, {
+          tx_hash: data.tx_hash,
+        });
+
+        // Get the game to check if it exists and belongs to the user
+        const game = await gameService.getGame(data.game_id);
+        if (!game) {
+          logger.error(`Game ${data.game_id} not found for on-chain notification`);
+          socket.emit("error", {
+            code: "GAME_NOT_FOUND",
+            message: "Game not found",
+          });
+          return;
+        }
+
+        // Verify the user is the creator (player1)
+        if (game.player1_id !== sessionUserId) {
+          logger.error(`User ${sessionUserId} attempted to notify on-chain creation for game ${data.game_id} they don't own`);
+          socket.emit("error", {
+            code: "UNAUTHORIZED",
+            message: "You are not the creator of this game",
+          });
+          return;
+        }
+
+        // TODO: Optionally update game with transaction hash for audit purposes
+        // await gameService.updateGameTransactionHash(data.game_id, data.tx_hash);
+
+        // For auto-match games, add to matchmaking queue
+        if (game.matchmaking_type === MatchmakingType.AUTO) {
+          logger.info(`➕ Adding game ${data.game_id} to matchmaking queue after on-chain creation`);
+          await matchmakingService.addToQueue(
+            game.id,
+            game.rule_type as RuleType,
+            game.stake,
+            socket.id,
+            sessionUserId
+          );
+          scheduleActiveGamesBroadcast();
+        } else {
+          // For invite games, the game is now ready for opponents to join
+          logger.info(`✅ Invite game ${data.game_id} is ready for opponents (invite code: ${game.invite_code})`);
+          scheduleActiveGamesBroadcast();
+        }
+
+      } catch (error: any) {
+        logger.error("Error handling game_created_on_chain:", {
+          error: error.message,
+          stack: error.stack,
+          userId: socket.userId,
+          data,
+        });
+        socket.emit("error", {
+          code: "ON_CHAIN_NOTIFICATION_ERROR",
+          message: error.message || "Failed to process on-chain creation notification",
+        });
+      }
+    });
+
+    // Game joined on-chain notification
+    socket.on("game_joined_on_chain", async (data: { game_id: string; tx_hash: string }) => {
+      try {
+        const sessionUserId = socket.userId;
+        if (!sessionUserId) {
+          logger.warn("game_joined_on_chain attempt without authentication");
+          socket.emit("error", {
+            code: "UNAUTHORIZED",
+            message: "User not authenticated",
+          });
+          return;
+        }
+
+        logger.info(`🔗 Game ${data.game_id} joined on-chain by user ${sessionUserId}`, {
+          tx_hash: data.tx_hash,
+        });
+
+        // Get the game to verify it exists
+        const game = await gameService.getGame(data.game_id);
+        if (!game) {
+          logger.error(`Game ${data.game_id} not found for on-chain join notification`);
+          socket.emit("error", {
+            code: "GAME_NOT_FOUND",
+            message: "Game not found",
+          });
+          return;
+        }
+
+        // TODO: Optionally update game with transaction hash for audit purposes
+        // await gameService.updateGameJoinTransactionHash(data.game_id, data.tx_hash);
+
+        logger.info(`✅ Player ${sessionUserId} successfully joined game ${data.game_id} on-chain`);
+
+        // The join_game event handler will handle starting the game
+        // This is just an audit notification that on-chain join succeeded
+
+      } catch (error: any) {
+        logger.error("Error handling game_joined_on_chain:", {
+          error: error.message,
+          stack: error.stack,
+          userId: socket.userId,
+          data,
+        });
+        socket.emit("error", {
+          code: "ON_CHAIN_NOTIFICATION_ERROR",
+          message: error.message || "Failed to process on-chain join notification",
         });
       }
     });
