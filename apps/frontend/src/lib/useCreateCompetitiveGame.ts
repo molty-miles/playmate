@@ -133,22 +133,13 @@ export function useCreateCompetitiveGame() {
         }
     }, [isApprovalConfirmed, step, proceedToCreateGame]);
 
-    // Effect: After game created on-chain, notify backend
+    // Effect: After game created on-chain, mark as complete
     useEffect(() => {
-        if (isGameCreatedOnChain && step === 'creating' && contractGameId && socket && createGameHash) {
+        if (isGameCreatedOnChain && step === 'creating') {
             setStep('complete');
-
-            // Notify backend that game was created on-chain
-            socket.emit('game_created_on_chain', {
-                game_id: contractGameId.toString(),
-                tx_hash: createGameHash,
-            });
-
-            // Reset for next game
-            setContractGameId(null);
-            setGameParams(null);
+            // Note: Parent component should notify backend after this step completes
         }
-    }, [isGameCreatedOnChain, step, contractGameId, socket, createGameHash]);
+    }, [isGameCreatedOnChain, step]);
 
     const isProcessing =
         isApproving ||
@@ -163,6 +154,7 @@ export function useCreateCompetitiveGame() {
         step,
         isProcessing,
         needsApproval,
+        contractGameId: contractGameId ? contractGameId.toString() : null,
 
         // Individual step states
         isApproving: isApproving || isApprovingConfirming,
