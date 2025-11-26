@@ -117,7 +117,7 @@ export function useCreateCompetitiveGame() {
 
     // Effect: After game created on-chain, notify backend
     useCallback(() => {
-        if (isGameCreatedOnChain && step === 'creating' && currentGameId && socket) {
+        if (isGameCreatedOnChain && step === 'creating' && currentGameId && socket && createGameHash) {
             setStep('notifying');
 
             // Notify backend that game was created
