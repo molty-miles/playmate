@@ -169,6 +169,8 @@ export interface JoinGameRequest {
   invite_code?: string;
   rule_type?: RuleType;
   stake?: string;
+  contract_game_id?: string;
+  transaction_hash?: string;
 }
 
 // Board Types
