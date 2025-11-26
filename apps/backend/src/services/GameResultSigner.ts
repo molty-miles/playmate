@@ -118,13 +118,13 @@ export class GameResultSigner {
                 maxRetriesPerRequest: 3,
                 enableReadyCheck: true,
                 lazyConnect: true,
-                retryStrategy(times) {
+                retryStrategy(times: number) {
                     const delay = Math.min(times * 50, 2000);
                     return delay;
                 },
             });
 
-            this.redis.on('error', (err) => {
+            this.redis.on('error', (err: Error) => {
                 logger.error('Redis connection error', { error: err.message });
             });
 

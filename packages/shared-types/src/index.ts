@@ -1,3 +1,6 @@
+// Export contract ABI
+export * from './contractABI';
+
 // Enums
 export enum GameStatus {
   WAITING = 'waiting',
