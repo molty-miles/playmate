@@ -469,6 +469,17 @@ export class GameService {
         ai_difficulty: isFreePlay ? data.ai_difficulty : null,
       });
 
+      // Generate contract game ID if not provided (for competitive games)
+      let contractGameId: string | null = null;
+      if (!isFreePlay && !data.contract_game_id) {
+        // Generate unique contract game ID: timestamp (ms) + random component
+        const timestampMs = Date.now();
+        const randomComponent = Math.floor(Math.random() * 1_000_000);
+        contractGameId = (BigInt(timestampMs) * 1_000_000n + BigInt(randomComponent)).toString();
+      } else if (data.contract_game_id) {
+        contractGameId = data.contract_game_id;
+      }
+
       const [game] = await db
         .insert(games)
         .values({
@@ -483,7 +494,7 @@ export class GameService {
           current_turn: "red",
           game_mode: gameMode,
           ai_difficulty: isFreePlay ? data.ai_difficulty : null,
-          contract_game_id: data.contract_game_id || null, // Store on-chain game ID
+          contract_game_id: contractGameId,
           started_at: startedAt,
         })
         .returning();
