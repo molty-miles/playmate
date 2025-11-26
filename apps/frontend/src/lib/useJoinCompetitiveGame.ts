@@ -99,7 +99,7 @@ export function useJoinCompetitiveGame() {
 
     // Effect: After joined on-chain, notify backend
     useCallback(() => {
-        if (isGameJoinedOnChain && step === 'joining' && currentGameId && socket) {
+        if (isGameJoinedOnChain && step === 'joining' && currentGameId && socket && joinGameHash) {
             setStep('notifying');
 
             // Notify backend that player joined the game

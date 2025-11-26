@@ -919,6 +919,96 @@ export function setupSocketHandlers(io: Server) {
       }
     });
 
+    // Handle game created on-chain notification from frontend
+    socket.on("game_created_on_chain", async (data: { game_id: string; tx_hash: string }) => {
+      try {
+        const sessionUserId = socket.userId;
+        if (!sessionUserId) {
+          logger.warn("game_created_on_chain without authentication");
+          return;
+        }
+
+        logger.info(`Game created on-chain: ${data.game_id} | tx_hash: ${data.tx_hash}`);
+
+        // Fetch the game to validate it exists and user is a player
+        const game = await gameService.getGame(data.game_id);
+        if (!game) {
+          logger.warn(`Game not found for on-chain creation: ${data.game_id}`);
+          socket.emit("error", {
+            code: "GAME_NOT_FOUND",
+            message: "Game not found",
+          });
+          return;
+        }
+
+        // Validate user is a player in this game
+        if (game.player1_id !== sessionUserId && game.player2_id !== sessionUserId) {
+          logger.warn(`User ${sessionUserId} not authorized for game ${data.game_id}`);
+          socket.emit("error", {
+            code: "UNAUTHORIZED",
+            message: "User not authorized for this game",
+          });
+          return;
+        }
+
+        // Update game with contract game ID and transaction hash
+        game.contract_game_id = data.game_id;
+        // Note: Storing tx_hash may require a database schema update
+        logger.info(`Game ${data.game_id} registered on-chain with tx_hash: ${data.tx_hash}`);
+
+      } catch (error: any) {
+        logger.error("Error handling game_created_on_chain:", error);
+        socket.emit("error", {
+          code: "ON_CHAIN_CREATION_ERROR",
+          message: error.message || "Failed to register on-chain game creation",
+        });
+      }
+    });
+
+    // Handle game joined on-chain notification from frontend
+    socket.on("game_joined_on_chain", async (data: { game_id: string; tx_hash: string }) => {
+      try {
+        const sessionUserId = socket.userId;
+        if (!sessionUserId) {
+          logger.warn("game_joined_on_chain without authentication");
+          return;
+        }
+
+        logger.info(`Game joined on-chain: ${data.game_id} | tx_hash: ${data.tx_hash}`);
+
+        // Fetch the game to validate it exists and user is a player
+        const game = await gameService.getGame(data.game_id);
+        if (!game) {
+          logger.warn(`Game not found for on-chain join: ${data.game_id}`);
+          socket.emit("error", {
+            code: "GAME_NOT_FOUND",
+            message: "Game not found",
+          });
+          return;
+        }
+
+        // Validate user is a player in this game
+        if (game.player1_id !== sessionUserId && game.player2_id !== sessionUserId) {
+          logger.warn(`User ${sessionUserId} not authorized for game ${data.game_id}`);
+          socket.emit("error", {
+            code: "UNAUTHORIZED",
+            message: "User not authorized for this game",
+          });
+          return;
+        }
+
+        // Note: Storing tx_hash may require a database schema update
+        logger.info(`Game ${data.game_id} join registered on-chain with tx_hash: ${data.tx_hash}`);
+
+      } catch (error: any) {
+        logger.error("Error handling game_joined_on_chain:", error);
+        socket.emit("error", {
+          code: "ON_CHAIN_JOIN_ERROR",
+          message: error.message || "Failed to register on-chain game join",
+        });
+      }
+    });
+
     // Disconnect with proper cleanup
     socket.on("disconnect", async (reason) => {
       try {

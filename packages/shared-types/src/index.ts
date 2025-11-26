@@ -335,6 +335,8 @@ export interface ClientToServerEvents {
   leave_game: (data: { game_id: string }) => void;
   forfeit_game: (data: { game_id: string }) => void;
   chat_message: (data: { game_id: string; message: string }) => void;
+  game_created_on_chain: (data: { game_id: string; tx_hash: string }) => void;
+  game_joined_on_chain: (data: { game_id: string; tx_hash: string }) => void;
 }
 
 // API Response Types
