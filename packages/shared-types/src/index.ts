@@ -158,6 +158,7 @@ export interface CreateGameRequest {
   matchmaking_type: MatchmakingType;
   game_mode?: GameMode;
   ai_difficulty?: AIDifficulty;
+  contract_game_id?: string; // On-chain game ID from CheckersEscrowV4
 }
 
 export interface JoinGameRequest {

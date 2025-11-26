@@ -2,7 +2,8 @@
 
 import { useEffect, useState, useCallback, useRef } from "react";
 import { MatchmakingType, RuleType } from "@onchain-checkers/shared-types";
-
+import { useCreateGame, useJoinGame, useTransactionConfirmation, ZERO_ADDRESS, parseUSDC } from "@/lib/contracts/useEscrowV4";
+import { useUSDCApproval } from "@/lib/useUSDCApproval";
 import { useExistingSocket } from "@/lib/useSocket";
 import { InviteCodeDisplay } from "./InviteCodeDisplay";
 import { Button } from "@/components/ui/button";
@@ -17,6 +18,7 @@ import {
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 import { Users, UserPlus, Loader2 } from "lucide-react";
+import { useAccount } from "wagmi";
 
 interface LobbyProps {
   onGameCreated: (gameId: string) => void;
@@ -40,6 +42,8 @@ const SOLID_SELECTED_BUTTON_CLASSES =
 export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
   const { socket, isConnected } = useExistingSocket();
   const socketRef = useRef(socket);
+  const { address } = useAccount();
+
   const [ruleType, setRuleType] = useState<RuleType>(RuleType.INTERNATIONAL);
   const [stake, setStake] = useState("10");
   const [isCustomStake, setIsCustomStake] = useState(false);
@@ -49,6 +53,33 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
   const [isJoining, setIsJoining] = useState(false);
   const [error, setError] = useState<string>("");
   const [createdGame, setCreatedGame] = useState<{ id: string; invite_code?: string } | null>(null);
+
+  // Join game state
+  const [gameToJoin, setGameToJoin] = useState<any | null>(null);
+  const [joinContractStep, setJoinContractStep] = useState<'idle' | 'fetching' | 'approving' | 'joining' | 'notifying'>('idle');
+  const [joinStakeAmount, setJoinStakeAmount] = useState<number>(0);
+
+  // USDC Approval hook for joining games
+  const {
+    needsApproval: needsJoinApproval,
+    approve: approveJoin,
+    isApproving: isApprovingJoin,
+    isConfirming: isApprovingJoinConfirming,
+    isApprovalConfirmed: isJoinApprovalConfirmed,
+    refetchAllowance: refetchJoinAllowance,
+  } = useUSDCApproval(joinStakeAmount);
+
+  // Contract game joining hook
+  const {
+    joinGame: joinGameOnChain,
+    hash: joinGameHash,
+    isPending: isJoiningOnChain,
+  } = useJoinGame();
+
+  const {
+    isLoading: isWaitingForJoin,
+    isSuccess: isGameJoinedOnChain
+  } = useTransactionConfirmation(joinGameHash);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -109,6 +140,66 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
     };
   }, [isConnected, onGameCreated, onGameJoined]);
 
+  // Effect: After join approval confirmed, join game on contract
+  useEffect(() => {
+    if (isJoinApprovalConfirmed && joinContractStep === 'approving' && gameToJoin && address) {
+      setJoinContractStep('joining');
+      joinGameOnChain(BigInt(gameToJoin.contract_game_id));
+    }
+  }, [isJoinApprovalConfirmed, joinContractStep, gameToJoin, address, joinGameOnChain]);
+
+  // Effect: After joined on-chain, notify backend
+  useEffect(() => {
+    if (isGameJoinedOnChain && joinContractStep === 'joining' && gameToJoin && socket) {
+      setJoinContractStep('notifying');
+
+      // SECURITY FIX: Store transaction hash in local storage for recovery
+      if (joinGameHash) {
+        try {
+          localStorage.setItem(`join_tx_${gameToJoin.id}`, joinGameHash);
+          localStorage.setItem(`join_tx_time_${gameToJoin.id}`, Date.now().toString());
+        } catch (e) {
+          console.warn('Failed to store transaction hash', e);
+        }
+      }
+
+      // Notify backend that player joined (with tx hash for audit trail)
+      socket.emit("join_game", {
+        invite_code: inviteCode,
+        contract_game_id: gameToJoin.contract_game_id,
+        transaction_hash: joinGameHash, // Added for audit trail
+      });
+
+      // Timeout handler
+      const timeoutId = setTimeout(() => {
+        setIsJoining(false);
+        setJoinContractStep('idle');
+        setGameToJoin(null);
+        setError("Server took too long to respond. Your on-chain join succeeded. Please refresh and try again.");
+      }, 10000);
+
+      socket.once("game_matched", () => {
+        clearTimeout(timeoutId);
+        setJoinContractStep('idle');
+        setGameToJoin(null);
+        // Clear stored transaction hash on success
+        if (gameToJoin?.id) {
+          try {
+            localStorage.removeItem(`join_tx_${gameToJoin.id}`);
+            localStorage.removeItem(`join_tx_time_${gameToJoin.id}`);
+          } catch (e) {
+            console.warn('Failed to clear transaction hash', e);
+          }
+        }
+      });
+      socket.once("error", () => {
+        clearTimeout(timeoutId);
+        setJoinContractStep('idle');
+        setGameToJoin(null);
+      });
+    }
+  }, [isGameJoinedOnChain, joinContractStep, gameToJoin, socket, inviteCode, joinGameHash]);
+
   const handleCreateGame = useCallback(() => {
     if (!socket) {
       setError("Connection not initialized. Please refresh the page.");
@@ -155,7 +246,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
     }
   }, [socket, isConnected, stake, ruleType, matchmakingType]);
 
-  const handleJoinWithCode = useCallback(() => {
+  const handleJoinWithCode = useCallback(async () => {
     if (!socket) {
       setError("Connection not initialized. Please refresh the page.");
       return;
@@ -163,6 +254,11 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
 
     if (!isConnected) {
       setError("Connecting to server... Please wait a moment and try again.");
+      return;
+    }
+
+    if (!address) {
+      setError("Please connect your wallet first.");
       return;
     }
 
@@ -174,28 +270,50 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
     try {
       setError("");
       setIsJoining(true);
+      setJoinContractStep('fetching');
 
-      console.log("🎮 Joining game with invite code:", inviteCode);
+      console.log("🎮 Fetching game details for invite code:", inviteCode);
 
-      socket.emit("join_game", {
-        invite_code: inviteCode,
-      });
+      // Step 1: Fetch game details from backend
+      const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+      const response = await fetch(`${apiUrl}/api/games/by-invite/${inviteCode}`);
 
-      // Timeout handler - reset state if no response in 10 seconds
-      const timeoutId = setTimeout(() => {
-        setIsJoining(false);
-        setError("Server took too long to respond. Please try again.");
-      }, 10000);
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.error?.message || 'Game not found');
+      }
 
-      // Clear timeout when we get a response
-      socket.once("game_matched", () => clearTimeout(timeoutId));
-      socket.once("error", () => clearTimeout(timeoutId));
+      const data = await response.json();
+      const gameDetails = data.data;
+
+      console.log("📋 Game details:", gameDetails);
+
+      // Store game details and stake amount
+      setGameToJoin(gameDetails);
+      setJoinStakeAmount(gameDetails.stakeUSDC);
+
+      // Refetch allowance for the join stake amount
+      await refetchJoinAllowance();
+
+      // Step 2: Check if USDC approval is needed
+      if (needsJoinApproval) {
+        setJoinContractStep('approving');
+        approveJoin();
+        return;
+      }
+
+      // Step 3: If already approved, join game on contract
+      setJoinContractStep('joining');
+      joinGameOnChain(BigInt(gameDetails.contract_game_id));
+
     } catch (err) {
       console.error("Error joining game", err);
-      setError("Failed to join game. Please try again.");
+      setError(err instanceof Error ? err.message : "Failed to join game. Please try again.");
       setIsJoining(false);
+      setJoinContractStep('idle');
+      setGameToJoin(null);
     }
-  }, [socket, isConnected, inviteCode]);
+  }, [socket, isConnected, address, inviteCode, needsJoinApproval, approveJoin, joinGameOnChain, refetchJoinAllowance]);
 
   return (
     <div className="space-y-4">
@@ -372,7 +490,20 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
               size="sm"
               className="shrink-0"
             >
-              {isJoining ? <Loader2 className="h-4 w-4 animate-spin" /> : "Join"}
+              {isJoining ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin mr-1" />
+                  {joinContractStep === 'fetching' && 'Loading...'}
+                  {joinContractStep === 'approving' && 'Approve'}
+                  {joinContractStep === 'joining' && 'Joining'}
+                  {joinContractStep === 'notifying' && 'Done'}
+                  {joinContractStep === 'idle' && 'Join'}
+                </>
+              ) : needsJoinApproval && gameToJoin ? (
+                "Approve & Join"
+              ) : (
+                "Join"
+              )}
             </Button>
           </div>
         </CardContent>

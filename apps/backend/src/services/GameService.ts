@@ -483,6 +483,7 @@ export class GameService {
           current_turn: "red",
           game_mode: gameMode,
           ai_difficulty: isFreePlay ? data.ai_difficulty : null,
+          contract_game_id: data.contract_game_id || null, // Store on-chain game ID
           started_at: startedAt,
         })
         .returning();

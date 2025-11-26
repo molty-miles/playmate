@@ -21,6 +21,7 @@ import {
 import { CheckersBoard } from "./CheckersBoard";
 import { ChessBoard } from "./ChessBoard";
 import { ChatPanel } from "./ChatPanel";
+import { SettlementButton } from "./SettlementButton";
 import { useExistingSocket } from "@/lib/useSocket";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -89,14 +90,14 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
 
   // PERFORMANCE: Track move latency for monitoring
   const moveStartTimeRef = useRef<number>(0);
-  
+
   // Store socket in ref to avoid dependency issues during reconnection
   const socketRef = useRef(socket);
   const hasJoinedGameRef = useRef(false);
 
   // Use ref for applyGameSnapshot to prevent effect re-runs
   const applyGameSnapshotRef = useRef<(snapshot: GameWithPlayers) => void>();
-  
+
   const applyGameSnapshot = useCallback((snapshot: GameWithPlayers) => {
     setGame((prev) => {
       const merged: GameWithPlayers = {
@@ -148,7 +149,7 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
       });
     }
   }, [moveSequence]);
-  
+
   // Update ref when callback changes
   useEffect(() => {
     applyGameSnapshotRef.current = applyGameSnapshot;
@@ -330,7 +331,7 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
 
     const handleMoveMade = (moveData: MoveData) => {
       console.log(`🎯 Move made by ${moveData.player_color}:`, moveData.move);
-      
+
       // PERFORMANCE: Track move latency
       if (moveStartTimeRef.current > 0) {
         const latency = Date.now() - moveStartTimeRef.current;
@@ -343,11 +344,11 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
         setGame((prev) =>
           prev
             ? {
-                ...prev,
-                board_state: moveData.board_state_after as BoardState,
-                current_turn:
-                  moveData.player_color === PlayerColor.RED ? PlayerColor.BLACK : PlayerColor.RED,
-              }
+              ...prev,
+              board_state: moveData.board_state_after as BoardState,
+              current_turn:
+                moveData.player_color === PlayerColor.RED ? PlayerColor.BLACK : PlayerColor.RED,
+            }
             : prev
         );
         if (gameRef.current) {
@@ -753,13 +754,13 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
       ? winner === null
         ? "Match complete — Draw"
         : didIWin
-        ? "Match complete — You won!"
-        : "Match complete — Opponent takes it"
+          ? "Match complete — You won!"
+          : "Match complete — Opponent takes it"
       : isMyTurn
-      ? `Your move (${myColorLabel})`
-      : isAIOpponent && gameStatus === GameStatus.PLAYING
-      ? "AI is planning its move"
-      : "Opponent's move";
+        ? `Your move (${myColorLabel})`
+        : isAIOpponent && gameStatus === GameStatus.PLAYING
+          ? "AI is planning its move"
+          : "Opponent's move";
 
     return {
       isMyTurn,
@@ -832,10 +833,10 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
               gameStatus === GameStatus.PAUSED
                 ? "border-[color:var(--warning)]/50 bg-[color:var(--warning)]/20 text-[color:var(--warning)]"
                 : isMyTurn && gameStatus === GameStatus.PLAYING
-                ? "border-[color:var(--primary)]/50 bg-[color:var(--primary)]/20 text-[color:var(--primary)] animate-pulse shadow-[color:var(--primary)]/30"
-                : isAIOpponent && !isMyTurn && gameStatus === GameStatus.PLAYING
-                ? "border-[color:var(--secondary)]/50 bg-[color:var(--secondary)]/20 text-[color:var(--secondary)] animate-pulse shadow-[color:var(--secondary)]/30"
-                : "border-[color:var(--border)] bg-[color:var(--muted)]/30 text-[color:var(--muted-foreground)]"
+                  ? "border-[color:var(--primary)]/50 bg-[color:var(--primary)]/20 text-[color:var(--primary)] animate-pulse shadow-[color:var(--primary)]/30"
+                  : isAIOpponent && !isMyTurn && gameStatus === GameStatus.PLAYING
+                    ? "border-[color:var(--secondary)]/50 bg-[color:var(--secondary)]/20 text-[color:var(--secondary)] animate-pulse shadow-[color:var(--secondary)]/30"
+                    : "border-[color:var(--border)] bg-[color:var(--muted)]/30 text-[color:var(--muted-foreground)]"
             )}
             disabled
             title={turnIndicatorText}
@@ -843,16 +844,16 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
             {gameStatus === GameStatus.PAUSED
               ? "Game Paused"
               : gameStatus === GameStatus.COMPLETED
-              ? winner === null
-                ? "Draw"
-                : didIWin
-                ? "Victory"
-                : "Defeated"
-              : isMyTurn
-              ? `Your Turn (${myColorLabel})`
-              : isAIOpponent && gameStatus === GameStatus.PLAYING
-              ? "AI Thinking"
-              : `Opponent's Turn`}
+                ? winner === null
+                  ? "Draw"
+                  : didIWin
+                    ? "Victory"
+                    : "Defeated"
+                : isMyTurn
+                  ? `Your Turn (${myColorLabel})`
+                  : isAIOpponent && gameStatus === GameStatus.PLAYING
+                    ? "AI Thinking"
+                    : `Opponent's Turn`}
           </button>
 
           {/* Replay button - only show for practice mode or completed competitive games */}
@@ -971,10 +972,10 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
               gameStatus === GameStatus.PAUSED
                 ? "border-[color:var(--warning)]/50 bg-[color:var(--warning)]/20 text-[color:var(--warning)]"
                 : isMyTurn && gameStatus === GameStatus.PLAYING
-                ? "border-[color:var(--primary)]/50 bg-[color:var(--primary)]/20 text-[color:var(--primary)] animate-pulse shadow-[color:var(--primary)]/30"
-                : isAIOpponent && !isMyTurn && gameStatus === GameStatus.PLAYING
-                ? "border-[color:var(--secondary)]/50 bg-[color:var(--secondary)]/20 text-[color:var(--secondary)] animate-pulse shadow-[color:var(--secondary)]/30"
-                : "border-[color:var(--border)] bg-[color:var(--muted)]/30 text-[color:var(--muted-foreground)]"
+                  ? "border-[color:var(--primary)]/50 bg-[color:var(--primary)]/20 text-[color:var(--primary)] animate-pulse shadow-[color:var(--primary)]/30"
+                  : isAIOpponent && !isMyTurn && gameStatus === GameStatus.PLAYING
+                    ? "border-[color:var(--secondary)]/50 bg-[color:var(--secondary)]/20 text-[color:var(--secondary)] animate-pulse shadow-[color:var(--secondary)]/30"
+                    : "border-[color:var(--border)] bg-[color:var(--muted)]/30 text-[color:var(--muted-foreground)]"
             )}
             disabled
             title={turnIndicatorText}
@@ -982,16 +983,16 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
             {gameStatus === GameStatus.PAUSED
               ? "Game Paused"
               : gameStatus === GameStatus.COMPLETED
-              ? winner === null
-                ? "Draw"
-                : didIWin
-                ? "Victory"
-                : "Defeated"
-              : isMyTurn
-              ? `Your Turn (${myColorLabel})`
-              : isAIOpponent && gameStatus === GameStatus.PLAYING
-              ? "AI Thinking"
-              : `Opponent's Turn`}
+                ? winner === null
+                  ? "Draw"
+                  : didIWin
+                    ? "Victory"
+                    : "Defeated"
+                : isMyTurn
+                  ? `Your Turn (${myColorLabel})`
+                  : isAIOpponent && gameStatus === GameStatus.PLAYING
+                    ? "AI Thinking"
+                    : `Opponent's Turn`}
           </button>
 
           {/* Replay button - only show for practice mode or completed competitive games */}
@@ -1218,13 +1219,38 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
                     ? "The game ended in a draw."
                     : "Game ended in a draw. Stakes returned to both players."
                   : didIWin
-                  ? isFreePlay
-                    ? "You outplayed your opponent."
-                    : `You won ${prizeAmount.toFixed(2)} USDC!`
-                  : isFreePlay
-                  ? "Practice makes perfect—try another match."
-                  : "Your opponent takes the prize this time."}
+                    ? isFreePlay
+                      ? "You outplayed your opponent."
+                      : `You won ${prizeAmount.toFixed(2)} USDC!`
+                    : isFreePlay
+                      ? "Practice makes perfect—try another match."
+                      : "Your opponent takes the prize this time."}
               </p>
+
+              {/* Settlement Button for Competitive Games */}
+              {!isFreePlay && game?.contract_game_id && (
+                <div className="py-2">
+                  <SettlementButton
+                    gameId={game.contract_game_id}
+                    winner={
+                      winner === null
+                        ? 'draw'
+                        : didIWin
+                          ? playerColor === PlayerColor.RED
+                            ? 'host'
+                            : 'opponent'
+                          : playerColor === PlayerColor.RED
+                            ? 'opponent'
+                            : 'host'
+                    }
+                    isWinner={didIWin}
+                    onSuccess={() => {
+                      console.log('Game settled successfully!');
+                    }}
+                  />
+                </div>
+              )}
+
               <div className="flex gap-3">
                 <Button
                   variant="outline"

@@ -87,6 +87,9 @@ export const games = pgTable("games", {
   paused_at: timestamp("paused_at"),
   draw_offered_by: uuid("draw_offered_by").references(() => users.id),
   draw_offered_at: timestamp("draw_offered_at"),
+  // Private game support for CheckersEscrowV4
+  allowed_opponent: varchar("allowed_opponent", { length: 42 }), // null for public games, wallet address for private
+  is_private: integer("is_private").default(0).notNull(), // 0 = public, 1 = private
   created_at: timestamp("created_at").defaultNow().notNull(),
   started_at: timestamp("started_at"),
   ended_at: timestamp("ended_at"),
@@ -99,6 +102,8 @@ export const games = pgTable("games", {
   statusCreatedAtIdx: index("games_status_created_at_idx").on(table.status, table.created_at),
   // Composite index for active games queries (game_mode, status, created_at)
   gameModeStatusCreatedAtIdx: index("games_mode_status_created_idx").on(table.game_mode, table.status, table.created_at),
+  // Index for private game filtering
+  isPrivateIdx: index("games_is_private_idx").on(table.is_private),
 }));
 
 export const moves = pgTable("moves", {

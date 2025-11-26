@@ -343,6 +343,202 @@ apiRouter.post("/games/:gameId/sign-winner", async (req, res, next) => {
 });
 
 /**
+ * Get game details by invite code (for join flow)
+ * GET /api/games/by-invite/:code
+ */
+apiRouter.get("/games/by-invite/:code", async (req, res, next) => {
+  try {
+    const { code } = req.params;
+
+    if (!code || code.length !== 8) {
+      throw new AppError(400, "Invalid invite code");
+    }
+
+    // Find game by invite code
+    const [game] = await db
+      .select()
+      .from(games)
+      .where(eq(games.invite_code, code.toUpperCase()));
+
+    if (!game) {
+      throw new AppError(404, "Game not found");
+    }
+
+    // Check if game is joinable
+    if (game.status !== "waiting") {
+      throw new AppError(400, `Game is not available to join (status: ${game.status})`);
+    }
+
+    // Convert stake to USDC format (divide by 1,000,000)
+    const stakeUSDC = Number(game.stake) / 1_000_000;
+
+    // Return simplified game details needed for joining
+    const gameDetails = {
+      id: game.id,
+      contract_game_id: game.contract_game_id,
+      rule_type: game.rule_type,
+      stake: game.stake, // Original stake in smallest units
+      stakeUSDC, // Formatted USDC amount
+      status: game.status,
+      matchmaking_type: game.matchmaking_type,
+      host_id: game.player1_id,
+      created_at: game.created_at,
+    };
+
+    res.json({
+      success: true,
+      data: serializeBigInts(gameDetails),
+      timestamp: Date.now()
+    });
+  } catch (error) {
+    logger.error("Error fetching game by invite code:", error);
+    next(error);
+  }
+});
+
+/**
+ * Request EIP-712 signature for game result (CheckersEscrowV4)
+ * 
+ * POST /api/games/:gameId/sign-result
+ * Body: { outcome: "host" | "opponent" | "draw" }
+ * Headers: x-api-key (optional but recommended)
+ */
+apiRouter.post("/games/:gameId/sign-result", async (req, res, next) => {
+  try {
+    const { gameId } = req.params;
+    const { outcome } = req.body;
+
+    if (!outcome || !["host", "opponent", "draw"].includes(outcome)) {
+      throw new AppError(400, "outcome must be 'host', 'opponent', or 'draw'");
+    }
+
+    // Verify game exists and is completed
+    const [game] = await db.select().from(games).where(eq(games.id, gameId));
+
+    if (!game) {
+      throw new AppError(404, "Game not found");
+    }
+
+    if (game.status !== "completed") {
+      throw new AppError(400, "Game is not completed");
+    }
+
+    if (!game.contract_game_id) {
+      throw new AppError(400, "Game does not have a contract ID");
+    }
+
+    // SECURITY: Validate contract_game_id matches on-chain game state
+    // This prevents malicious users from modifying database to steal funds
+    try {
+      const { createPublicClient, http } = await import('viem');
+      const { baseSepolia } = await import('viem/chains');
+      const { CHECKERS_ESCROW_V4_ABI } = await import('../../../frontend/src/lib/contracts/escrowV4');
+
+      const client = createPublicClient({
+        chain: baseSepolia,
+        transport: http(),
+      });
+
+      const onChainGame = await client.readContract({
+        address: process.env.CONTRACT_ADDRESS as `0x${string}`,
+        abi: CHECKERS_ESCROW_V4_ABI,
+        functionName: 'games',
+        args: [BigInt(game.contract_game_id)],
+      }) as any;
+
+      // Verify host address matches
+      const [player1] = await db.select().from(users).where(eq(users.id, game.player1_id));
+      if (!player1) {
+        throw new AppError(404, "Player 1 not found");
+      }
+
+      if (onChainGame.host.toLowerCase() !== player1.wallet_address.toLowerCase()) {
+        logger.error('Contract game ID mismatch', {
+          gameId: game.id,
+          contractGameId: game.contract_game_id,
+          expectedHost: player1.wallet_address,
+          actualHost: onChainGame.host,
+        });
+        throw new AppError(400, "Contract game ID validation failed - host mismatch");
+      }
+
+      // Verify game is in PLAYING state on-chain
+      if (onChainGame.state !== 2) { // 2 = PLAYING
+        throw new AppError(400, `Game is not in PLAYING state on-chain (state: ${onChainGame.state})`);
+      }
+
+      logger.info('Contract game ID validated successfully', {
+        gameId: game.id,
+        contractGameId: game.contract_game_id,
+        host: onChainGame.host,
+      });
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      logger.error('Failed to validate contract game ID', { error });
+      throw new AppError(500, 'Failed to validate on-chain game state');
+    }
+
+    // Import GameResultSigner dynamically to avoid circular dependencies
+    const { GameResultSigner, GameOutcome } = await import('../services/GameResultSigner');
+
+    // Create signer instance
+    const config = {
+      chainId: parseInt(process.env.CHAIN_ID || '84532'),
+      contractAddress: process.env.CONTRACT_ADDRESS || '',
+      signerPrivateKey: process.env.SIGNER_PRIVATE_KEY || '',
+      signatureValidityMinutes: parseInt(process.env.SIGNATURE_VALIDITY_MINUTES || '30'),
+      redisUrl: process.env.REDIS_URL,
+    };
+
+    const gameResultSigner = new GameResultSigner(config);
+    await gameResultSigner.connect();
+
+    try {
+      // Map outcome string to enum
+      let outcomeEnum: typeof GameOutcome[keyof typeof GameOutcome];
+      switch (outcome) {
+        case 'host':
+          outcomeEnum = GameOutcome.HOST_WINS;
+          break;
+        case 'opponent':
+          outcomeEnum = GameOutcome.OPPONENT_WINS;
+          break;
+        case 'draw':
+          outcomeEnum = GameOutcome.DRAW;
+          break;
+        default:
+          throw new AppError(400, "Invalid outcome");
+      }
+
+      // Sign the game result with EIP-712
+      const signedResult = await gameResultSigner.signGameResult(
+        game.contract_game_id,
+        outcomeEnum
+      );
+
+      res.json({
+        success: true,
+        data: {
+          gameId: signedResult.gameId,
+          outcome: outcome,
+          deadline: signedResult.deadline,
+          deadlineDate: new Date(parseInt(signedResult.deadline) * 1000).toISOString(),
+          signature: signedResult.signature,
+          signer: signedResult.signer,
+        },
+        timestamp: Date.now(),
+      });
+    } finally {
+      await gameResultSigner.disconnect();
+    }
+  } catch (error) {
+    logger.error("Error signing game result:", error);
+    next(error);
+  }
+});
+
+
+/**
  * Health check
  */
 apiRouter.get("/health", (req, res) => {
