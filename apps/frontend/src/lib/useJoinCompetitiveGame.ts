@@ -106,22 +106,13 @@ export function useJoinCompetitiveGame() {
         }
     }, [isApprovalConfirmed, step, proceedToJoinGame]);
 
-    // Effect: After joined on-chain, notify backend
+    // Effect: After joined on-chain, mark as complete
     useEffect(() => {
-        if (isGameJoinedOnChain && step === 'joining' && contractGameId && socket && joinGameHash) {
+        if (isGameJoinedOnChain && step === 'joining') {
             setStep('complete');
-
-            // Notify backend that player joined the game on-chain
-            socket.emit('game_joined_on_chain', {
-                game_id: contractGameId,
-                tx_hash: joinGameHash,
-            });
-
-            // Reset for next game
-            setContractGameId(null);
-            setGameParams(null);
+            // Note: Parent component should notify backend after this step completes
         }
-    }, [isGameJoinedOnChain, step, contractGameId, socket, joinGameHash]);
+    }, [isGameJoinedOnChain, step]);
 
     const isProcessing =
         isApproving ||
