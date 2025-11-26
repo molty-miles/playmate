@@ -22,7 +22,7 @@ interface CreateCompetitiveGameParams {
 
 export function useCreateCompetitiveGame() {
     const { address } = useAccount();
-    const socket = useExistingSocket();
+    const { socket } = useExistingSocket();
 
     const [currentGameId, setCurrentGameId] = useState<string | null>(null);
     const [stakeAmount, setStakeAmount] = useState<number>(0);
