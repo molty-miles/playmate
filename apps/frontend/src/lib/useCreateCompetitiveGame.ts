@@ -1,12 +1,12 @@
 /**
  * High-level hook for creating competitive games with USDC approval flow
- * Handles: USDC approval → Contract game creation → Backend notification
  * 
- * FLOW:
- * 1. User calls createCompetitiveGame with parameters
- * 2. Check USDC approval - if needed, trigger approval transaction
- * 3. Once approved, create game on contract
- * 4. Notify backend of successful on-chain creation
+ * CORRECT FLOW:
+ * 1. Backend creates DB record and generates contract_game_id
+ * 2. Frontend receives game_created event with contract_game_id
+ * 3. Frontend checks USDC approval - if needed, trigger approval transaction
+ * 4. Once approved, create game on-chain using backend's contract_game_id
+ * 5. Notify backend via game_created_on_chain socket event
  */
 
 import { useCallback, useState, useEffect } from 'react';
@@ -14,6 +14,7 @@ import { useAccount } from 'wagmi';
 import { useCreateGame, useTransactionConfirmation, parseUSDC, ZERO_ADDRESS } from './contracts/useEscrowV4';
 import { useUSDCApproval } from './useUSDCApproval';
 import { useExistingSocket } from './useSocket';
+import { MatchmakingType, RuleType, GameMode, type Game } from '@onchain-checkers/shared-types';
 
 const USDC_ADDRESS = process.env.NEXT_PUBLIC_USDC_ADDRESS as `0x${string}`;
 
@@ -21,15 +22,18 @@ interface CreateCompetitiveGameParams {
     stakeUSDC: number; // USDC amount (e.g., 5 for 5 USDC)
     isPrivate: boolean;
     allowedOpponentAddress?: string;
-    ruleType: string;
-    matchmakingType: string;
+    ruleType: RuleType;
+    matchmakingType: MatchmakingType;
 }
+
+type BackendGameCreatedData = Game;
 
 export function useCreateCompetitiveGame() {
     const { address } = useAccount();
     const { socket } = useExistingSocket();
 
     const [contractGameId, setContractGameId] = useState<bigint | null>(null);
+    const [backendGameId, setBackendGameId] = useState<string | null>(null);
     const [stakeAmount, setStakeAmount] = useState<number>(0);
     const [gameParams, setGameParams] = useState<CreateCompetitiveGameParams | null>(null);
 
@@ -55,12 +59,15 @@ export function useCreateCompetitiveGame() {
         useTransactionConfirmation(createGameHash);
 
     const [error, setError] = useState<string | null>(null);
-    const [step, setStep] = useState<'idle' | 'approving' | 'creating' | 'complete'>('idle');
+    const [step, setStep] = useState<
+        'idle' | 'requesting_backend' | 'approving' | 'creating' | 'notifying' | 'complete'
+    >('idle');
 
     // Define proceedToCreateGame first so it can be used in useEffect dependencies
     const proceedToCreateGame = useCallback(() => {
         if (!gameParams || !contractGameId) return;
 
+        console.log('🎮 Creating game on-chain with contract_game_id:', contractGameId.toString());
         setStep('creating');
         const stakeWei = parseUSDC(gameParams.stakeUSDC);
         const allowedOpponent = gameParams.isPrivate && gameParams.allowedOpponentAddress
@@ -77,7 +84,7 @@ export function useCreateCompetitiveGame() {
 
     /**
      * Main function to create a competitive game
-     * User provides game parameters, flow handles approval → contract → notification
+     * User provides game parameters, flow handles backend → approval → contract → notification
      */
     const createCompetitiveGame = useCallback(
         async (params: CreateCompetitiveGameParams) => {
@@ -90,32 +97,86 @@ export function useCreateCompetitiveGame() {
                     throw new Error('Not connected to server');
                 }
 
+                // Reset all state for new game creation
                 setError(null);
+                setContractGameId(null);
+                setBackendGameId(null);
                 setStakeAmount(params.stakeUSDC);
                 setGameParams(params);
+                setStep('requesting_backend');
 
-                // Generate contract game ID (unique per game)
-                const timestamp = BigInt(Date.now());
-                const random = BigInt(Math.floor(Math.random() * 1_000_000));
-                const newContractGameId = timestamp * 1_000_000n + random;
-                setContractGameId(newContractGameId);
+                console.log('📤 Requesting backend to create game...');
 
-                // Refetch allowance to ensure we have the latest value
-                await refetchAllowance();
-                setStep('idle'); // Reset step to allow effect to trigger
+                // Emit create_game to backend - backend will generate contract_game_id
+                const stakeInSmallestUnit = (params.stakeUSDC * 1_000_000).toString();
+                socket.emit('create_game', {
+                    rule_type: params.ruleType,
+                    stake: stakeInSmallestUnit,
+                    matchmaking_type: params.matchmakingType,
+                    game_mode: GameMode.COMPETITIVE,
+                });
+
+                // Backend will respond with game_created event containing contract_game_id
+                // The useEffect below will handle the response
             } catch (err) {
                 console.error('Error creating competitive game:', err);
                 setError(err instanceof Error ? err.message : 'Failed to create game');
                 setStep('idle');
             }
         },
-        [address, socket, refetchAllowance]
+        [address, socket]
     );
 
-    // Effect: Check approval and decide next step after initial setup
+    // Effect: Listen for game_created from backend
     useEffect(() => {
-        if (!gameParams || !contractGameId) return;
-        if (step !== 'idle') return;
+        if (!socket || !gameParams || step !== 'requesting_backend') return;
+
+        const handleGameCreated = async (game: BackendGameCreatedData) => {
+            console.log('📨 Received game_created from backend:', game);
+
+            if (!game.contract_game_id) {
+                setError('Backend did not provide contract_game_id');
+                setStep('idle');
+                return;
+            }
+
+            setBackendGameId(game.id);
+            setContractGameId(BigInt(game.contract_game_id));
+
+            // Refetch allowance to ensure we have the latest value
+            try {
+                await refetchAllowance();
+            } catch (refetchError) {
+                console.error('Failed to refetch allowance', refetchError);
+            }
+
+            // Move to next step - the approval check effect will trigger
+            setStep('idle'); // Will trigger approval check
+        };
+
+        const handleError = (errorData: any) => {
+            console.error('❌ Backend error:', errorData);
+            setError(errorData.message || 'Failed to create game on backend');
+            setContractGameId(null);
+            setBackendGameId(null);
+            setStep('idle');
+        };
+
+        socket.on('game_created', handleGameCreated);
+        socket.on('error', handleError);
+
+        return () => {
+            socket.off('game_created', handleGameCreated);
+            socket.off('error', handleError);
+        };
+    }, [socket, gameParams, step, refetchAllowance]);
+
+    // Effect: Check approval and decide next step after backend responds
+    useEffect(() => {
+        if (!gameParams || !contractGameId || step !== 'idle') return;
+        if (!backendGameId) return; // Must have backend game ID
+
+        console.log('🔍 Checking USDC approval...', { needsApproval });
 
         if (needsApproval) {
             setStep('approving');
@@ -124,28 +185,41 @@ export function useCreateCompetitiveGame() {
             // No approval needed, proceed directly to creating
             proceedToCreateGame();
         }
-    }, [gameParams, contractGameId, needsApproval, step, approve, proceedToCreateGame]);
+    }, [gameParams, contractGameId, backendGameId, needsApproval, step, approve, proceedToCreateGame]);
 
     // Effect: After approval confirmed, continue to contract creation
     useEffect(() => {
         if (isApprovalConfirmed && step === 'approving') {
+            console.log('✅ USDC approval confirmed');
             proceedToCreateGame();
         }
     }, [isApprovalConfirmed, step, proceedToCreateGame]);
 
-    // Effect: After game created on-chain, mark as complete
+    // Effect: After game created on-chain, notify backend
     useEffect(() => {
-        if (isGameCreatedOnChain && step === 'creating') {
-            setStep('complete');
-            // Note: Parent component should notify backend after this step completes
-        }
-    }, [isGameCreatedOnChain, step]);
+        if (!isGameCreatedOnChain || step !== 'creating') return;
+        if (!socket || !backendGameId || !createGameHash) return;
+
+        console.log('✅ Game created on-chain, notifying backend...');
+        setStep('notifying');
+
+        // Notify backend that game was created on-chain
+        socket.emit('game_created_on_chain', {
+            game_id: backendGameId,
+            tx_hash: createGameHash,
+        });
+
+        // Mark as complete
+        setStep('complete');
+    }, [isGameCreatedOnChain, step, socket, backendGameId, createGameHash]);
 
     const isProcessing =
         isApproving ||
         isApprovingConfirming ||
         isCreatingGame ||
-        isWaitingForGameCreation;
+        isWaitingForGameCreation ||
+        step === 'requesting_backend' ||
+        step === 'notifying';
 
     return {
         createCompetitiveGame,
@@ -155,17 +229,19 @@ export function useCreateCompetitiveGame() {
         isProcessing,
         needsApproval,
         contractGameId: contractGameId ? contractGameId.toString() : null,
+        backendGameId,
 
         // Individual step states
+        isRequestingBackend: step === 'requesting_backend',
         isApproving: isApproving || isApprovingConfirming,
         isCreating: isCreatingGame || isWaitingForGameCreation,
+        isNotifying: step === 'notifying',
         isComplete: step === 'complete',
 
         // Errors
         error: error || (approvalError ? approvalError.message : null),
 
         // Transaction hashes
-        approvalHash: undefined, // TODO: Get from approval hook
         createGameHash,
     };
 }

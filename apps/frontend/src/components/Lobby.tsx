@@ -51,6 +51,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
   const [inviteCode, setInviteCode] = useState("");
   const [error, setError] = useState<string>("");
   const [createdGame, setCreatedGame] = useState<{ id: string; invite_code?: string; contract_game_id?: string } | null>(null);
+  const [isWaitingForJoinBackend, setIsWaitingForJoinBackend] = useState(false);
 
   // High-level hooks for create and join flows
   const {
@@ -66,9 +67,6 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
     isProcessing: isJoiningOnChain,
     error: joinError,
   } = useJoinCompetitiveGame();
-
-  // Track if we're waiting for backend after on-chain operations
-  const [waitingForBackend, setWaitingForBackend] = useState(false);
 
   // Game to join details
   const [gameToJoin, setGameToJoin] = useState<any | null>(null);
@@ -95,16 +93,15 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
     socketRef.current = socket;
   }, [socket]);
 
-  // Socket event handlers
+  // Socket event handlers for game matching
   useEffect(() => {
     const currentSocket = socketRef.current;
     if (!currentSocket || !isConnected) return;
 
     const handleGameCreated = (game: any) => {
       console.log("📨 Received game_created from backend:", game);
-      setWaitingForBackend(false);
 
-      // Only show invite code for invite games
+      // Only show invite code for invite games (for display purposes)
       if (game.matchmaking_type === "invite" && game.invite_code) {
         setCreatedGame({ 
           id: game.id, 
@@ -113,18 +110,18 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
         });
       }
       // For automatch games, keep waiting for game_matched
+      // The on-chain creation is handled inside useCreateCompetitiveGame hook
     };
 
     const handleGameMatched = (game: any) => {
       console.log("📨 Received game_matched from backend:", game);
-      setWaitingForBackend(false);
       onGameJoined(game.id);
     };
 
     const handleSocketError = (socketError: any) => {
       console.error("❌ Socket error:", socketError);
       setError(socketError.message || "An error occurred");
-      setWaitingForBackend(false);
+      setIsWaitingForJoinBackend(false);
     };
 
     currentSocket.on("game_created", handleGameCreated);
@@ -138,40 +135,11 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
     };
   }, [isConnected, onGameCreated, onGameJoined]);
 
-  // After contract game created, notify backend to create DB record
-  useEffect(() => {
-    if (createStep === 'complete' && socket && !waitingForBackend) {
-      console.log("✅ Contract game created, notifying backend...");
-      setWaitingForBackend(true);
-
-      const normalizedStake = Math.max(parseFloat(stake) || 0, 1);
-      const stakeInSmallestUnit = (normalizedStake * 1_000_000).toString();
-
-      // Emit create_game to backend - backend will create DB record
-      socket.emit("create_game", {
-        rule_type: ruleType,
-        stake: stakeInSmallestUnit,
-        matchmaking_type: matchmakingType,
-        // Note: Backend will generate contract_game_id if not provided
-        // But we don't send it here - backend generates its own
-      });
-
-      // Set timeout in case backend doesn't respond
-      const timeoutId = setTimeout(() => {
-        setWaitingForBackend(false);
-        setError("Server took too long to respond. Please try again.");
-      }, 10000);
-
-      socket.once("game_created", () => clearTimeout(timeoutId));
-      socket.once("error", () => clearTimeout(timeoutId));
-    }
-  }, [createStep, socket, ruleType, stake, matchmakingType, waitingForBackend]);
-
   // After contract game joined, notify backend to match and start game
   useEffect(() => {
-    if (joinStep === 'complete' && socket && gameToJoin && !waitingForBackend) {
+    if (joinStep === 'complete' && socket && gameToJoin && !isWaitingForJoinBackend) {
       console.log("✅ Contract game joined, notifying backend...");
-      setWaitingForBackend(true);
+      setIsWaitingForJoinBackend(true);
 
       // Emit join_game to backend - backend will match players and start game
       socket.emit("join_game", {
@@ -180,20 +148,22 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
 
       // Set timeout in case backend doesn't respond
       const timeoutId = setTimeout(() => {
-        setWaitingForBackend(false);
+        setIsWaitingForJoinBackend(false);
         setError("Server took too long to respond. Your on-chain join succeeded. Please refresh and try again.");
       }, 10000);
 
       socket.once("game_matched", () => {
         clearTimeout(timeoutId);
+        setIsWaitingForJoinBackend(false);
         setGameToJoin(null);
       });
       socket.once("error", () => {
         clearTimeout(timeoutId);
+        setIsWaitingForJoinBackend(false);
         setGameToJoin(null);
       });
     }
-  }, [joinStep, socket, gameToJoin, inviteCode, waitingForBackend]);
+  }, [joinStep, socket, gameToJoin, inviteCode, isWaitingForJoinBackend]);
 
   // Display errors from hooks
   useEffect(() => {
@@ -309,8 +279,8 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
     }
   }, [address, socket, isConnected, inviteCode, joinCompetitiveGame]);
 
-  const isCreating = isCreatingOnChain || waitingForBackend;
-  const isJoining = isJoiningOnChain || waitingForBackend;
+  const isCreating = isCreatingOnChain;
+  const isJoining = isJoiningOnChain || isWaitingForJoinBackend;
 
   return (
     <div className="space-y-4">
@@ -434,10 +404,12 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
               {isCreating ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  {createStep === 'approving' && 'Approving...'}
-                  {createStep === 'creating' && 'Creating...'}
-                  {createStep === 'complete' && 'Waiting for server...'}
-                  {createStep === 'idle' && 'Searching...'}
+                  {createStep === 'requesting_backend' && 'Creating game...'}
+                  {createStep === 'approving' && 'Approving USDC...'}
+                  {createStep === 'creating' && 'Creating on-chain...'}
+                  {createStep === 'notifying' && 'Finalizing...'}
+                  {createStep === 'complete' && 'Searching...'}
+                  {createStep === 'idle' && 'Preparing...'}
                 </>
               ) : (
                 "Find Match"
@@ -455,10 +427,12 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
               {isCreating ? (
                 <>
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  {createStep === 'approving' && 'Approving...'}
-                  {createStep === 'creating' && 'Creating...'}
-                  {createStep === 'complete' && 'Waiting for server...'}
-                  {createStep === 'idle' && 'Creating...'}
+                  {createStep === 'requesting_backend' && 'Creating game...'}
+                  {createStep === 'approving' && 'Approving USDC...'}
+                  {createStep === 'creating' && 'Creating on-chain...'}
+                  {createStep === 'notifying' && 'Finalizing...'}
+                  {createStep === 'complete' && 'Waiting...'}
+                  {createStep === 'idle' && 'Preparing...'}
                 </>
               ) : (
                 "Create Invite"
