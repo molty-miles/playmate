@@ -216,6 +216,19 @@ async function startServer() {
   startConnectionMonitoring();
   logger.info("🔄 Database connection monitoring started");
 
+  // Initialize contract configuration (tokens, etc.)
+  try {
+    const { initializeContract } = await import("./utils/contractInitializer");
+    await initializeContract();
+  } catch (error: any) {
+    logger.error("❌ Contract initialization failed (non-fatal):", {
+      error: error.message,
+      stack: error.stack,
+    });
+    // Don't crash on contract init failure - backend can still run
+    // (though games won't work until contract is initialized)
+  }
+
   httpServer.listen(PORT, () => {
     logger.info(`🚀 Server running on port ${PORT}`);
     logger.info(`📡 Socket.IO server ready`);

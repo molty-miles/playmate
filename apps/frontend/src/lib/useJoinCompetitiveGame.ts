@@ -3,14 +3,14 @@
  * Handles: USDC approval → Contract joinGame → Backend notification
  */
 
-import { useCallback, useState } from 'react';
+import { useCallback, useState, useEffect } from 'react';
 import { useAccount } from 'wagmi';
 import { useJoinGame, useTransactionConfirmation, parseUSDC } from './contracts/useEscrowV4';
 import { useUSDCApproval } from './useUSDCApproval';
 import { useExistingSocket } from './useSocket';
 
 interface JoinCompetitiveGameParams {
-    gameId: string;
+    contractGameId: string; // Contract game ID (from backend)
     stakeUSDC: number; // USDC amount required to join
 }
 
@@ -18,8 +18,9 @@ export function useJoinCompetitiveGame() {
     const { address } = useAccount();
     const { socket } = useExistingSocket();
 
-    const [currentGameId, setCurrentGameId] = useState<string | null>(null);
+    const [contractGameId, setContractGameId] = useState<string | null>(null);
     const [stakeAmount, setStakeAmount] = useState<number>(0);
+    const [gameParams, setGameParams] = useState<JoinCompetitiveGameParams | null>(null);
 
     // Hooks for USDC approval
     const {
@@ -45,6 +46,13 @@ export function useJoinCompetitiveGame() {
     const [error, setError] = useState<string | null>(null);
     const [step, setStep] = useState<'idle' | 'approving' | 'joining' | 'notifying' | 'complete'>('idle');
 
+    // Define proceedToJoinGame first so it can be used in useEffect dependencies
+    const proceedToJoinGame = useCallback(() => {
+        if (!gameParams || !contractGameId) return;
+        setStep('joining');
+        joinGameOnChain(BigInt(contractGameId));
+    }, [gameParams, contractGameId, joinGameOnChain]);
+
     /**
      * Main function to join a competitive game  
      * This orchestrates the entire flow: approval → contract → backend
@@ -61,57 +69,59 @@ export function useJoinCompetitiveGame() {
                 }
 
                 setError(null);
-                setCurrentGameId(params.gameId);
+                setContractGameId(params.contractGameId);
                 setStakeAmount(params.stakeUSDC);
+                setGameParams(params);
 
                 // Refetch allowance to ensure we have the latest value
                 await refetchAllowance();
-
-                // Step 1: USDC Approval (if needed)
-                if (needsApproval) {
-                    setStep('approving');
-                    approve();
-                    // Wait for approval confirmation
-                    return;
-                }
-
-                // Step 2: Join game on contract
-                setStep('joining');
-                joinGameOnChain(BigInt(params.gameId));
-
-                // Wait for transaction confirmation is handled by the hook
+                setStep('idle'); // Reset step to allow effect to trigger
             } catch (err) {
                 console.error('Error joining competitive game:', err);
                 setError(err instanceof Error ? err.message : 'Failed to join game');
                 setStep('idle');
             }
         },
-        [address, socket, needsApproval, approve, joinGameOnChain, refetchAllowance]
+        [address, socket, refetchAllowance]
     );
 
-    // Effect: After approval confirmed, continue to joining
-    useCallback(() => {
-        if (isApprovalConfirmed && step === 'approving' && currentGameId) {
-            setStep('joining');
-            joinGameOnChain(BigInt(currentGameId));
+    // Effect: Check approval and decide next step after initial setup
+    useEffect(() => {
+        if (!gameParams || !contractGameId) return;
+        if (step !== 'idle') return;
+
+        if (needsApproval) {
+            setStep('approving');
+            approve();
+        } else {
+            // No approval needed, proceed directly to joining
+            proceedToJoinGame();
         }
-    }, [isApprovalConfirmed, step, currentGameId, joinGameOnChain]);
+    }, [gameParams, contractGameId, needsApproval, step, approve, proceedToJoinGame]);
+
+    // Effect: After approval confirmed, continue to joining
+    useEffect(() => {
+        if (isApprovalConfirmed && step === 'approving') {
+            proceedToJoinGame();
+        }
+    }, [isApprovalConfirmed, step, proceedToJoinGame]);
 
     // Effect: After joined on-chain, notify backend
-    useCallback(() => {
-        if (isGameJoinedOnChain && step === 'joining' && currentGameId && socket && joinGameHash) {
-            setStep('notifying');
+    useEffect(() => {
+        if (isGameJoinedOnChain && step === 'joining' && contractGameId && socket && joinGameHash) {
+            setStep('complete');
 
-            // Notify backend that player joined the game
+            // Notify backend that player joined the game on-chain
             socket.emit('game_joined_on_chain', {
-                game_id: currentGameId,
+                game_id: contractGameId,
                 tx_hash: joinGameHash,
             });
 
-            setStep('complete');
-            setCurrentGameId(null);
+            // Reset for next game
+            setContractGameId(null);
+            setGameParams(null);
         }
-    }, [isGameJoinedOnChain, step, currentGameId, socket, joinGameHash]);
+    }, [isGameJoinedOnChain, step, contractGameId, socket, joinGameHash]);
 
     const isProcessing =
         isApproving ||
