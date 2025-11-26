@@ -135,16 +135,11 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
     };
   }, [isConnected, onGameCreated, onGameJoined]);
 
-  // After contract game joined, notify backend to match and start game
+  // Listen for game_matched event after join completes
   useEffect(() => {
     if (joinStep === 'complete' && socket && gameToJoin && !isWaitingForJoinBackend) {
-      console.log("✅ Contract game joined, notifying backend...");
+      console.log("✅ Contract game joined, waiting for backend match...");
       setIsWaitingForJoinBackend(true);
-
-      // Emit join_game to backend - backend will match players and start game
-      socket.emit("join_game", {
-        invite_code: inviteCode,
-      });
 
       // Set timeout in case backend doesn't respond
       const timeoutId = setTimeout(() => {
@@ -152,18 +147,28 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
         setError("Server took too long to respond. Your on-chain join succeeded. Please refresh and try again.");
       }, 10000);
 
-      socket.once("game_matched", () => {
+      const handleGameMatched = () => {
         clearTimeout(timeoutId);
         setIsWaitingForJoinBackend(false);
         setGameToJoin(null);
-      });
-      socket.once("error", () => {
+      };
+
+      const handleError = () => {
         clearTimeout(timeoutId);
         setIsWaitingForJoinBackend(false);
         setGameToJoin(null);
-      });
+      };
+
+      socket.once("game_matched", handleGameMatched);
+      socket.once("error", handleError);
+
+      return () => {
+        clearTimeout(timeoutId);
+        socket.off("game_matched", handleGameMatched);
+        socket.off("error", handleError);
+      };
     }
-  }, [joinStep, socket, gameToJoin, inviteCode, isWaitingForJoinBackend]);
+  }, [joinStep, socket, gameToJoin, isWaitingForJoinBackend]);
 
   // Display errors from hooks
   useEffect(() => {
@@ -265,10 +270,17 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
       // Store game details for later use
       setGameToJoin(gameDetails);
 
+      // Parse stake amount correctly - backend returns stakeUSDC as formatted USDC amount
+      const stakeUSDC = typeof gameDetails.stakeUSDC === "number"
+        ? gameDetails.stakeUSDC
+        : Number(gameDetails.stakeUSDC ?? Number(gameDetails.stake) / 1_000_000);
+
       // Step 2: Use high-level hook to handle approval → contract join
       await joinCompetitiveGame({
+        backendGameId: gameDetails.id,
         contractGameId: gameDetails.contract_game_id,
-        stakeUSDC: gameDetails.stakeUSDC,
+        stakeUSDC,
+        inviteCode,
       });
 
       // After this completes, the useEffect above will notify backend

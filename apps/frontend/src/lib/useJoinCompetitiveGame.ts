@@ -10,8 +10,10 @@ import { useUSDCApproval } from './useUSDCApproval';
 import { useExistingSocket } from './useSocket';
 
 interface JoinCompetitiveGameParams {
+    backendGameId: string; // Backend game ID for server notifications
     contractGameId: string; // Contract game ID (from backend)
     stakeUSDC: number; // USDC amount required to join
+    inviteCode?: string; // Invite code used to join (if applicable)
 }
 
 export function useJoinCompetitiveGame() {
@@ -19,8 +21,10 @@ export function useJoinCompetitiveGame() {
     const { socket } = useExistingSocket();
 
     const [contractGameId, setContractGameId] = useState<string | null>(null);
+    const [backendGameId, setBackendGameId] = useState<string | null>(null);
     const [stakeAmount, setStakeAmount] = useState<number>(0);
     const [gameParams, setGameParams] = useState<JoinCompetitiveGameParams | null>(null);
+    const [hasNotifiedBackend, setHasNotifiedBackend] = useState(false);
 
     // Hooks for USDC approval
     const {
@@ -69,9 +73,11 @@ export function useJoinCompetitiveGame() {
                 }
 
                 setError(null);
+                setBackendGameId(params.backendGameId);
                 setContractGameId(params.contractGameId);
                 setStakeAmount(params.stakeUSDC);
                 setGameParams(params);
+                setHasNotifiedBackend(false);
 
                 // Refetch allowance to ensure we have the latest value
                 await refetchAllowance();
@@ -106,13 +112,30 @@ export function useJoinCompetitiveGame() {
         }
     }, [isApprovalConfirmed, step, proceedToJoinGame]);
 
-    // Effect: After joined on-chain, mark as complete
+    // Effect: After joined on-chain, notify backend
     useEffect(() => {
-        if (isGameJoinedOnChain && step === 'joining') {
-            setStep('complete');
-            // Note: Parent component should notify backend after this step completes
+        if (!isGameJoinedOnChain || step !== 'joining') return;
+        if (!socket || !backendGameId || !joinGameHash || hasNotifiedBackend) return;
+
+        console.log('✅ Game joined on-chain, notifying backend...');
+        setStep('notifying');
+
+        // Notify backend that game was joined on-chain
+        socket.emit('game_joined_on_chain', {
+            game_id: backendGameId,
+            tx_hash: joinGameHash,
+        });
+
+        const normalizedInvite = gameParams?.inviteCode?.toUpperCase();
+        if (normalizedInvite) {
+            socket.emit('join_game', {
+                invite_code: normalizedInvite,
+            });
         }
-    }, [isGameJoinedOnChain, step]);
+
+        setHasNotifiedBackend(true);
+        setStep('complete');
+    }, [isGameJoinedOnChain, step, socket, backendGameId, joinGameHash, hasNotifiedBackend, gameParams]);
 
     const isProcessing =
         isApproving ||
