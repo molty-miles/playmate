@@ -282,16 +282,10 @@ export function setupSocketHandlers(io: Server) {
         if (game.game_mode === "free_play") {
           socket.emit("game_started", game);
           logger.info(`Free play game created and started: ${game.id}`);
-        } else if (data.matchmaking_type === "auto") {
-          // For competitive games, add to matchmaking queue
-          await matchmakingService.addToQueue(
-            game.id,
-            data.rule_type,
-            data.stake,
-            socket.id,
-            sessionUserId
-          );
         }
+        // For competitive games, DO NOT add to matchmaking queue yet
+        // Wait for frontend to complete on-chain creation first
+        // Frontend will notify via game_created_on_chain event
 
         logger.info(`Game created: ${game.id} by user ${sessionUserId}`);
       } catch (error: any) {
@@ -951,10 +945,22 @@ export function setupSocketHandlers(io: Server) {
           return;
         }
 
-        // Update game with contract game ID and transaction hash
-        game.contract_game_id = data.game_id;
-        // Note: Storing tx_hash may require a database schema update
+        // Mark game as on-chain created
         logger.info(`Game ${data.game_id} registered on-chain with tx_hash: ${data.tx_hash}`);
+
+        // Now that game is created on-chain, add to matchmaking queue if auto-match
+        if (game.game_mode === "competitive" && game.matchmaking_type === "auto") {
+          logger.info(`Adding game ${game.id} to matchmaking queue after on-chain creation`);
+          await matchmakingService.addToQueue(
+            game.id,
+            game.rule_type as RuleType,
+            game.stake,
+            socket.id,
+            sessionUserId
+          );
+          // Broadcast updated active games
+          scheduleActiveGamesBroadcast();
+        }
 
       } catch (error: any) {
         logger.error("Error handling game_created_on_chain:", error);
