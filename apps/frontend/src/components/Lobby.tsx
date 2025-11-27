@@ -6,6 +6,7 @@ import { useCreateCompetitiveGame } from "@/lib/useCreateCompetitiveGame";
 import { useJoinCompetitiveGame } from "@/lib/useJoinCompetitiveGame";
 import { useExistingSocket } from "@/lib/useSocket";
 import { InviteCodeDisplay } from "./InviteCodeDisplay";
+import { LoadingWave } from "./LoadingWave";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -294,8 +295,11 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
   const isCreating = isCreatingOnChain;
   const isJoining = isJoiningOnChain || isWaitingForJoinBackend;
 
+  const showLoadingWave = matchmakingType === MatchmakingType.AUTO && createStep === 'complete';
+
   return (
     <div className="space-y-4">
+      {showLoadingWave && <LoadingWave />}
       {error && (
         <Card className="border border-[var(--error)]/60">
           <CardContent className="flex items-center gap-3 py-3 text-sm font-medium text-white">
