@@ -36,6 +36,7 @@ export function useCreateCompetitiveGame() {
     const [backendGameId, setBackendGameId] = useState<string | null>(null);
     const [stakeAmount, setStakeAmount] = useState<number>(0);
     const [gameParams, setGameParams] = useState<CreateCompetitiveGameParams | null>(null);
+    const [txHash, setTxHash] = useState<`0x${string}` | undefined>(undefined);
 
     // Hooks for USDC approval
     const {
@@ -51,12 +52,11 @@ export function useCreateCompetitiveGame() {
     // Hooks for contract interaction
     const {
         createGame: createGameOnChain,
-        hash: createGameHash,
         isPending: isCreatingGame,
     } = useCreateGame();
 
     const { isLoading: isWaitingForGameCreation, isSuccess: isGameCreatedOnChain } =
-        useTransactionConfirmation(createGameHash);
+        useTransactionConfirmation(txHash);
 
     const [error, setError] = useState<string | null>(null);
     const [step, setStep] = useState<
@@ -64,7 +64,7 @@ export function useCreateCompetitiveGame() {
     >('idle');
 
     // Define proceedToCreateGame first so it can be used in useEffect dependencies
-    const proceedToCreateGame = useCallback(() => {
+    const proceedToCreateGame = useCallback(async () => {
         if (!gameParams || !contractGameId) return;
 
         console.log('🎮 Creating game on-chain with contract_game_id:', contractGameId.toString());
@@ -74,12 +74,35 @@ export function useCreateCompetitiveGame() {
             ? (gameParams.allowedOpponentAddress as `0x${string}`)
             : (ZERO_ADDRESS as `0x${string}`);
 
-        createGameOnChain({
-            gameId: contractGameId,
-            tokenAddress: USDC_ADDRESS,
-            amount: stakeWei,
-            allowedOpponent,
-        });
+        try {
+            const hash = await createGameOnChain({
+                gameId: contractGameId,
+                tokenAddress: USDC_ADDRESS,
+                amount: stakeWei,
+                allowedOpponent,
+            });
+            console.log('✅ Game creation transaction sent:', hash);
+            setTxHash(hash);
+        } catch (err: any) {
+            console.error('Error creating game on-chain:', err);
+            // If user rejected, we should go back to a state where they can try again
+            // But we need to keep the contract_game_id as it was already generated
+            // Reset step to 'idle' will trigger approval check -> proceedToCreateGame loop if we are not careful
+            // But since approval is already done, it would loop.
+            // So we should stay in 'creating' state but maybe show error and allow retry?
+            // Or reset to a state where user clicks "Create" again.
+            // But 'idle' logic is auto-advancing.
+            
+            // Fix: If error, set error and stop. User can click "Find Match" again which calls createCompetitiveGame
+            // createCompetitiveGame resets everything.
+            setError(err.message || 'Failed to create game on-chain');
+            setStep('idle'); // This might trigger the loop if not careful.
+            
+            // Actually, if we setStep('idle'), the useEffect will see needsApproval=false and call proceedToCreateGame again immediately!
+            // We need to avoid that.
+            // Maybe we should just set error and maybe clear gameParams so the effect doesn't run?
+            setGameParams(null); // Stop the auto-retry loop
+        }
     }, [gameParams, contractGameId, createGameOnChain]);
 
     /**
@@ -198,7 +221,7 @@ export function useCreateCompetitiveGame() {
     // Effect: After game created on-chain, notify backend
     useEffect(() => {
         if (!isGameCreatedOnChain || step !== 'creating') return;
-        if (!socket || !backendGameId || !createGameHash) return;
+        if (!socket || !backendGameId || !txHash) return;
 
         console.log('✅ Game created on-chain, notifying backend...');
         setStep('notifying');
@@ -206,17 +229,17 @@ export function useCreateCompetitiveGame() {
         // Notify backend that game was created on-chain
         socket.emit('game_created_on_chain', {
             game_id: backendGameId,
-            tx_hash: createGameHash,
+            tx_hash: txHash,
         });
 
         console.log('📤 Emitted game_created_on_chain to backend:', {
             game_id: backendGameId,
-            tx_hash: createGameHash,
+            tx_hash: txHash,
         });
 
         // Mark as complete
         setStep('complete');
-    }, [isGameCreatedOnChain, step, socket, backendGameId, createGameHash]);
+    }, [isGameCreatedOnChain, step, socket, backendGameId, txHash]);
 
     const isProcessing =
         isApproving ||
@@ -247,6 +270,6 @@ export function useCreateCompetitiveGame() {
         error: error || (approvalError ? approvalError.message : null),
 
         // Transaction hashes
-        createGameHash,
+        createGameHash: txHash,
     };
 }

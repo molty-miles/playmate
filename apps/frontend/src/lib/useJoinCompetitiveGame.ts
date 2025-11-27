@@ -25,6 +25,7 @@ export function useJoinCompetitiveGame() {
     const [stakeAmount, setStakeAmount] = useState<number>(0);
     const [gameParams, setGameParams] = useState<JoinCompetitiveGameParams | null>(null);
     const [hasNotifiedBackend, setHasNotifiedBackend] = useState(false);
+    const [txHash, setTxHash] = useState<`0x${string}` | undefined>(undefined);
 
     // Hooks for USDC approval
     const {
@@ -40,21 +41,28 @@ export function useJoinCompetitiveGame() {
     // Hooks for contract interaction
     const {
         joinGame: joinGameOnChain,
-        hash: joinGameHash,
         isPending: isJoiningGame,
     } = useJoinGame();
 
     const { isLoading: isWaitingForJoin, isSuccess: isGameJoinedOnChain } =
-        useTransactionConfirmation(joinGameHash);
+        useTransactionConfirmation(txHash);
 
     const [error, setError] = useState<string | null>(null);
     const [step, setStep] = useState<'idle' | 'approving' | 'joining' | 'notifying' | 'complete'>('idle');
 
     // Define proceedToJoinGame first so it can be used in useEffect dependencies
-    const proceedToJoinGame = useCallback(() => {
+    const proceedToJoinGame = useCallback(async () => {
         if (!gameParams || !contractGameId) return;
         setStep('joining');
-        joinGameOnChain(BigInt(contractGameId));
+        try {
+            const hash = await joinGameOnChain(BigInt(contractGameId));
+            console.log('✅ Game join transaction sent:', hash);
+            setTxHash(hash);
+        } catch (err: any) {
+            console.error('Error joining game on-chain:', err);
+            setError(err.message || 'Failed to join game on-chain');
+            setGameParams(null); // Stop the loop
+        }
     }, [gameParams, contractGameId, joinGameOnChain]);
 
     /**
@@ -115,7 +123,7 @@ export function useJoinCompetitiveGame() {
     // Effect: After joined on-chain, notify backend
     useEffect(() => {
         if (!isGameJoinedOnChain || step !== 'joining') return;
-        if (!socket || !backendGameId || !joinGameHash || hasNotifiedBackend) return;
+        if (!socket || !backendGameId || !txHash || hasNotifiedBackend) return;
 
         console.log('✅ Game joined on-chain, notifying backend...');
         setStep('notifying');
@@ -123,7 +131,7 @@ export function useJoinCompetitiveGame() {
         // Notify backend that game was joined on-chain
         socket.emit('game_joined_on_chain', {
             game_id: backendGameId,
-            tx_hash: joinGameHash,
+            tx_hash: txHash,
         });
 
         const normalizedInvite = gameParams?.inviteCode?.toUpperCase();
@@ -135,7 +143,7 @@ export function useJoinCompetitiveGame() {
 
         setHasNotifiedBackend(true);
         setStep('complete');
-    }, [isGameJoinedOnChain, step, socket, backendGameId, joinGameHash, hasNotifiedBackend, gameParams]);
+    }, [isGameJoinedOnChain, step, socket, backendGameId, txHash, hasNotifiedBackend, gameParams]);
 
     const isProcessing =
         isApproving ||
@@ -161,6 +169,6 @@ export function useJoinCompetitiveGame() {
         error: error || (approvalError ? approvalError.message : null),
 
         // Transaction hashes
-        joinGameHash,
+        joinGameHash: txHash,
     };
 }
