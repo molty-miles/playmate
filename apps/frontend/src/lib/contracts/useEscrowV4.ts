@@ -132,9 +132,9 @@ export function useTimeUntilTimeout(gameId: bigint | undefined) {
  */
 export function useCreateGame() {
     const address = useEscrowAddress();
-    const { writeContract, data: hash, ...rest } = useWriteContract();
+    const { writeContractAsync, data: hash, ...rest } = useWriteContract();
 
-    const createGame = ({
+    const createGame = async ({
         gameId,
         tokenAddress,
         amount,
@@ -145,7 +145,7 @@ export function useCreateGame() {
         amount: bigint;
         allowedOpponent: `0x${string}`;
     }) => {
-        writeContract({
+        return await writeContractAsync({
             address: address as `0x${string}`,
             abi: CHECKERS_ESCROW_V4_ABI,
             functionName: 'createGame',
@@ -155,7 +155,7 @@ export function useCreateGame() {
 
     return {
         createGame,
-        writeContract,
+        writeContractAsync,
         hash,
         ...rest,
     };
@@ -166,10 +166,10 @@ export function useCreateGame() {
  */
 export function useJoinGame() {
     const address = useEscrowAddress();
-    const { writeContract, data: hash, ...rest } = useWriteContract();
+    const { writeContractAsync, data: hash, ...rest } = useWriteContract();
 
-    const joinGame = (gameId: bigint) => {
-        writeContract({
+    const joinGame = async (gameId: bigint) => {
+        return await writeContractAsync({
             address: address as `0x${string}`,
             abi: CHECKERS_ESCROW_V4_ABI,
             functionName: 'joinGame',
@@ -179,7 +179,7 @@ export function useJoinGame() {
 
     return {
         joinGame,
-        writeContract,
+        writeContractAsync,
         hash,
         ...rest,
     };
