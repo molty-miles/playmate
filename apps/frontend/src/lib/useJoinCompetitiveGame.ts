@@ -64,8 +64,26 @@ export function useJoinCompetitiveGame() {
             setTxHash(hash);
         } catch (err: any) {
             console.error('❌ Error joining game on-chain:', err);
-            setError(err.message || 'Failed to join game on-chain');
-            setGameParams(null); // Stop the loop
+            
+            // Check if user rejected the transaction
+            const errorMessage = err.message || '';
+            const isUserRejection = errorMessage.toLowerCase().includes('user rejected') ||
+                                   errorMessage.toLowerCase().includes('user denied');
+            
+            if (isUserRejection) {
+                setError('Transaction cancelled by user');
+            } else {
+                setError(err.message || 'Failed to join game on-chain');
+            }
+            
+            // Reset all state to stop auto-retry loop
+            setStep('idle');
+            setContractGameId(null);
+            setBackendGameId(null);
+            setGameParams(null);
+            setTxHash(undefined);
+            hasNotifiedBackendRef.current = false;
+            notificationAttemptCountRef.current = 0;
         }
     }, [gameParams, contractGameId, joinGameOnChain]);
 
@@ -133,9 +151,27 @@ export function useJoinCompetitiveGame() {
     useEffect(() => {
         if (isGameJoinError && gameJoinError && step === 'joining') {
             console.error('❌ Game join transaction failed:', gameJoinError);
-            setError(`Transaction failed: ${gameJoinError.message || 'Unknown error'}`);
+            
+            // Check if it's an execution revert error
+            const errorMessage = gameJoinError.message || 'Unknown error';
+            const isExecutionRevert = errorMessage.toLowerCase().includes('execution reverted');
+            
+            if (isExecutionRevert) {
+                setError(
+                    'Transaction failed - the game may not be available. Please try joining another game.'
+                );
+            } else {
+                setError(`Transaction failed: ${errorMessage}`);
+            }
+            
+            // CRITICAL: Reset ALL state to prevent retry loop
             setStep('idle');
             setTxHash(undefined);
+            setContractGameId(null);
+            setBackendGameId(null);
+            setGameParams(null);
+            hasNotifiedBackendRef.current = false;
+            notificationAttemptCountRef.current = 0;
         }
     }, [isGameJoinError, gameJoinError, step]);
 
@@ -286,8 +322,23 @@ export function useJoinCompetitiveGame() {
         isWaitingForJoin ||
         step === 'notifying';
 
+    // Function to reset state and allow user to try again
+    const resetGameJoin = useCallback(() => {
+        console.log('🔄 Resetting game join state');
+        setError(null);
+        setContractGameId(null);
+        setBackendGameId(null);
+        setStakeAmount(0);
+        setGameParams(null);
+        setStep('idle');
+        setTxHash(undefined);
+        hasNotifiedBackendRef.current = false;
+        notificationAttemptCountRef.current = 0;
+    }, []);
+
     return {
         joinCompetitiveGame,
+        resetGameJoin,
 
         // State
         step,

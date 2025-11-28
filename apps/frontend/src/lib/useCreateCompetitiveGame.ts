@@ -90,8 +90,26 @@ export function useCreateCompetitiveGame() {
             setTxHash(hash);
         } catch (err: any) {
             console.error('❌ Error creating game on-chain:', err);
-            setError(err.message || 'Failed to create game on-chain');
-            setGameParams(null); // Stop the auto-retry loop
+            
+            // Check if user rejected the transaction
+            const errorMessage = err.message || '';
+            const isUserRejection = errorMessage.toLowerCase().includes('user rejected') ||
+                                   errorMessage.toLowerCase().includes('user denied');
+            
+            if (isUserRejection) {
+                setError('Transaction cancelled by user');
+            } else {
+                setError(err.message || 'Failed to create game on-chain');
+            }
+            
+            // Reset all state to stop auto-retry loop
+            setStep('idle');
+            setContractGameId(null);
+            setBackendGameId(null);
+            setGameParams(null);
+            setTxHash(undefined);
+            hasNotifiedBackendRef.current = false;
+            notificationAttemptCountRef.current = 0;
         }
     }, [gameParams, contractGameId, createGameOnChain]);
 
@@ -215,9 +233,27 @@ export function useCreateCompetitiveGame() {
     useEffect(() => {
         if (isGameCreationError && gameCreationError && step === 'creating') {
             console.error('❌ Game creation transaction failed:', gameCreationError);
-            setError(`Transaction failed: ${gameCreationError.message || 'Unknown error'}`);
+            
+            // Check if it's an execution revert error (likely game ID collision)
+            const errorMessage = gameCreationError.message || 'Unknown error';
+            const isExecutionRevert = errorMessage.toLowerCase().includes('execution reverted');
+            
+            if (isExecutionRevert) {
+                setError(
+                    'Transaction failed - the game may already exist on-chain. Please try creating a new game.'
+                );
+            } else {
+                setError(`Transaction failed: ${errorMessage}`);
+            }
+            
+            // CRITICAL: Reset ALL state to prevent retry loop with same contract_game_id
             setStep('idle');
             setTxHash(undefined);
+            setContractGameId(null);
+            setBackendGameId(null);
+            setGameParams(null);
+            hasNotifiedBackendRef.current = false;
+            notificationAttemptCountRef.current = 0;
         }
     }, [isGameCreationError, gameCreationError, step]);
 
@@ -353,8 +389,23 @@ export function useCreateCompetitiveGame() {
         step === 'requesting_backend' ||
         step === 'notifying';
 
+    // Function to reset state and allow user to try again
+    const resetGameCreation = useCallback(() => {
+        console.log('🔄 Resetting game creation state');
+        setError(null);
+        setContractGameId(null);
+        setBackendGameId(null);
+        setStakeAmount(0);
+        setGameParams(null);
+        setStep('idle');
+        setTxHash(undefined);
+        hasNotifiedBackendRef.current = false;
+        notificationAttemptCountRef.current = 0;
+    }, []);
+
     return {
         createCompetitiveGame,
+        resetGameCreation,
 
         // State
         step,
