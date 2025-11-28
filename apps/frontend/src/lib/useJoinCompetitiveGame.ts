@@ -3,7 +3,7 @@
  * Handles: USDC approval → Contract joinGame → Backend notification
  */
 
-import { useCallback, useState, useEffect } from 'react';
+import { useCallback, useState, useEffect, useRef } from 'react';
 import { useAccount } from 'wagmi';
 import { useJoinGame, useTransactionConfirmation, parseUSDC } from './contracts/useEscrowV4';
 import { useUSDCApproval } from './useUSDCApproval';
@@ -24,8 +24,12 @@ export function useJoinCompetitiveGame() {
     const [backendGameId, setBackendGameId] = useState<string | null>(null);
     const [stakeAmount, setStakeAmount] = useState<number>(0);
     const [gameParams, setGameParams] = useState<JoinCompetitiveGameParams | null>(null);
-    const [hasNotifiedBackend, setHasNotifiedBackend] = useState(false);
     const [txHash, setTxHash] = useState<`0x${string}` | undefined>(undefined);
+
+    // Use ref to track if we've already notified backend to prevent duplicate emissions
+    const hasNotifiedBackendRef = useRef<boolean>(false);
+    const notificationAttemptCountRef = useRef<number>(0);
+    const MAX_NOTIFICATION_ATTEMPTS = 3;
 
     // Hooks for USDC approval
     const {
@@ -59,7 +63,7 @@ export function useJoinCompetitiveGame() {
             console.log('✅ Game join transaction sent:', hash);
             setTxHash(hash);
         } catch (err: any) {
-            console.error('Error joining game on-chain:', err);
+            console.error('❌ Error joining game on-chain:', err);
             setError(err.message || 'Failed to join game on-chain');
             setGameParams(null); // Stop the loop
         }
@@ -85,13 +89,15 @@ export function useJoinCompetitiveGame() {
                 setContractGameId(params.contractGameId);
                 setStakeAmount(params.stakeUSDC);
                 setGameParams(params);
-                setHasNotifiedBackend(false);
+                setTxHash(undefined);
+                hasNotifiedBackendRef.current = false;
+                notificationAttemptCountRef.current = 0;
 
                 // Refetch allowance to ensure we have the latest value
                 await refetchAllowance();
                 setStep('idle'); // Reset step to allow effect to trigger
             } catch (err) {
-                console.error('Error joining competitive game:', err);
+                console.error('❌ Error joining competitive game:', err);
                 setError(err instanceof Error ? err.message : 'Failed to join game');
                 setStep('idle');
             }
@@ -103,6 +109,8 @@ export function useJoinCompetitiveGame() {
     useEffect(() => {
         if (!gameParams || !contractGameId) return;
         if (step !== 'idle') return;
+
+        console.log('🔍 Checking USDC approval for join...', { needsApproval });
 
         if (needsApproval) {
             setStep('approving');
@@ -116,34 +124,104 @@ export function useJoinCompetitiveGame() {
     // Effect: After approval confirmed, continue to joining
     useEffect(() => {
         if (isApprovalConfirmed && step === 'approving') {
+            console.log('✅ USDC approval confirmed for join');
             proceedToJoinGame();
         }
     }, [isApprovalConfirmed, step, proceedToJoinGame]);
 
-    // Effect: After joined on-chain, notify backend
+    // Effect: After joined on-chain, notify backend with retry logic
     useEffect(() => {
+        // Guard: Only proceed if transaction is confirmed and we're in the joining step
         if (!isGameJoinedOnChain || step !== 'joining') return;
-        if (!socket || !backendGameId || !txHash || hasNotifiedBackend) return;
-
-        console.log('✅ Game joined on-chain, notifying backend...');
-        setStep('notifying');
-
-        // Notify backend that game was joined on-chain
-        socket.emit('game_joined_on_chain', {
-            game_id: backendGameId,
-            tx_hash: txHash,
-        });
-
-        const normalizedInvite = gameParams?.inviteCode?.toUpperCase();
-        if (normalizedInvite) {
-            socket.emit('join_game', {
-                invite_code: normalizedInvite,
+        
+        // Guard: Ensure we have all required data
+        if (!socket || !backendGameId || !txHash) {
+            console.error('❌ Missing required data for backend notification:', {
+                hasSocket: !!socket,
+                backendGameId,
+                txHash,
             });
+            return;
         }
 
-        setHasNotifiedBackend(true);
-        setStep('complete');
-    }, [isGameJoinedOnChain, step, socket, backendGameId, txHash, hasNotifiedBackend, gameParams]);
+        // Guard: Prevent duplicate notifications
+        if (hasNotifiedBackendRef.current) {
+            console.log('⏭️ Backend already notified, skipping duplicate emission');
+            return;
+        }
+
+        // Notify backend with retry logic
+        const notifyBackend = async () => {
+            try {
+                console.log('✅ Game joined on-chain, notifying backend...', {
+                    game_id: backendGameId,
+                    tx_hash: txHash,
+                    attempt: notificationAttemptCountRef.current + 1,
+                });
+
+                setStep('notifying');
+
+                // Notify backend that game was joined on-chain
+                socket.emit('game_joined_on_chain', {
+                    game_id: backendGameId,
+                    tx_hash: txHash,
+                });
+
+                // If there's an invite code, also emit join_game
+                const normalizedInvite = gameParams?.inviteCode?.toUpperCase();
+                if (normalizedInvite) {
+                    console.log('📤 Emitting join_game with invite code:', normalizedInvite);
+                    socket.emit('join_game', {
+                        invite_code: normalizedInvite,
+                    });
+                }
+
+                // Mark as notified
+                hasNotifiedBackendRef.current = true;
+                notificationAttemptCountRef.current++;
+
+                console.log('📤 Successfully emitted game_joined_on_chain to backend:', {
+                    game_id: backendGameId,
+                    tx_hash: txHash,
+                });
+
+                setStep('complete');
+            } catch (err: any) {
+                console.error('❌ Error notifying backend:', err);
+                
+                // Retry logic
+                if (notificationAttemptCountRef.current < MAX_NOTIFICATION_ATTEMPTS) {
+                    notificationAttemptCountRef.current++;
+                    console.log(`🔄 Retrying backend notification (attempt ${notificationAttemptCountRef.current}/${MAX_NOTIFICATION_ATTEMPTS})...`);
+                    
+                    // Retry after a short delay with exponential backoff
+                    setTimeout(() => {
+                        if (!hasNotifiedBackendRef.current && socket) {
+                            socket.emit('game_joined_on_chain', {
+                                game_id: backendGameId,
+                                tx_hash: txHash,
+                            });
+
+                            const normalizedInvite = gameParams?.inviteCode?.toUpperCase();
+                            if (normalizedInvite) {
+                                socket.emit('join_game', {
+                                    invite_code: normalizedInvite,
+                                });
+                            }
+
+                            hasNotifiedBackendRef.current = true;
+                            setStep('complete');
+                        }
+                    }, 1000 * notificationAttemptCountRef.current); // Exponential backoff
+                } else {
+                    setError('Failed to notify backend after multiple attempts. Please refresh and try again.');
+                    setStep('idle');
+                }
+            }
+        };
+
+        notifyBackend();
+    }, [isGameJoinedOnChain, step, socket, backendGameId, txHash, gameParams]);
 
     const isProcessing =
         isApproving ||

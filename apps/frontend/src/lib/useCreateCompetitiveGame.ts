@@ -9,7 +9,7 @@
  * 5. Notify backend via game_created_on_chain socket event
  */
 
-import { useCallback, useState, useEffect } from 'react';
+import { useCallback, useState, useEffect, useRef } from 'react';
 import { useAccount } from 'wagmi';
 import { useCreateGame, useTransactionConfirmation, parseUSDC, ZERO_ADDRESS } from './contracts/useEscrowV4';
 import { useUSDCApproval } from './useUSDCApproval';
@@ -37,6 +37,11 @@ export function useCreateCompetitiveGame() {
     const [stakeAmount, setStakeAmount] = useState<number>(0);
     const [gameParams, setGameParams] = useState<CreateCompetitiveGameParams | null>(null);
     const [txHash, setTxHash] = useState<`0x${string}` | undefined>(undefined);
+
+    // Use ref to track if we've already notified backend to prevent duplicate emissions
+    const hasNotifiedBackendRef = useRef<boolean>(false);
+    const notificationAttemptCountRef = useRef<number>(0);
+    const MAX_NOTIFICATION_ATTEMPTS = 3;
 
     // Hooks for USDC approval
     const {
@@ -84,23 +89,8 @@ export function useCreateCompetitiveGame() {
             console.log('✅ Game creation transaction sent:', hash);
             setTxHash(hash);
         } catch (err: any) {
-            console.error('Error creating game on-chain:', err);
-            // If user rejected, we should go back to a state where they can try again
-            // But we need to keep the contract_game_id as it was already generated
-            // Reset step to 'idle' will trigger approval check -> proceedToCreateGame loop if we are not careful
-            // But since approval is already done, it would loop.
-            // So we should stay in 'creating' state but maybe show error and allow retry?
-            // Or reset to a state where user clicks "Create" again.
-            // But 'idle' logic is auto-advancing.
-            
-            // Fix: If error, set error and stop. User can click "Find Match" again which calls createCompetitiveGame
-            // createCompetitiveGame resets everything.
+            console.error('❌ Error creating game on-chain:', err);
             setError(err.message || 'Failed to create game on-chain');
-            setStep('idle'); // This might trigger the loop if not careful.
-            
-            // Actually, if we setStep('idle'), the useEffect will see needsApproval=false and call proceedToCreateGame again immediately!
-            // We need to avoid that.
-            // Maybe we should just set error and maybe clear gameParams so the effect doesn't run?
             setGameParams(null); // Stop the auto-retry loop
         }
     }, [gameParams, contractGameId, createGameOnChain]);
@@ -127,6 +117,9 @@ export function useCreateCompetitiveGame() {
                 setStakeAmount(params.stakeUSDC);
                 setGameParams(params);
                 setStep('requesting_backend');
+                setTxHash(undefined);
+                hasNotifiedBackendRef.current = false;
+                notificationAttemptCountRef.current = 0;
 
                 console.log('📤 Requesting backend to create game...');
 
@@ -142,7 +135,7 @@ export function useCreateCompetitiveGame() {
                 // Backend will respond with game_created event containing contract_game_id
                 // The useEffect below will handle the response
             } catch (err) {
-                console.error('Error creating competitive game:', err);
+                console.error('❌ Error creating competitive game:', err);
                 setError(err instanceof Error ? err.message : 'Failed to create game');
                 setStep('idle');
             }
@@ -170,7 +163,7 @@ export function useCreateCompetitiveGame() {
             try {
                 await refetchAllowance();
             } catch (refetchError) {
-                console.error('Failed to refetch allowance', refetchError);
+                console.error('⚠️ Failed to refetch allowance', refetchError);
             }
 
             // Move to next step - the approval check effect will trigger
@@ -218,27 +211,82 @@ export function useCreateCompetitiveGame() {
         }
     }, [isApprovalConfirmed, step, proceedToCreateGame]);
 
-    // Effect: After game created on-chain, notify backend
+    // Effect: After game created on-chain, notify backend with retry logic
     useEffect(() => {
+        // Guard: Only proceed if transaction is confirmed and we're in the creating step
         if (!isGameCreatedOnChain || step !== 'creating') return;
-        if (!socket || !backendGameId || !txHash) return;
+        
+        // Guard: Ensure we have all required data
+        if (!socket || !backendGameId || !txHash) {
+            console.error('❌ Missing required data for backend notification:', {
+                hasSocket: !!socket,
+                backendGameId,
+                txHash,
+            });
+            return;
+        }
 
-        console.log('✅ Game created on-chain, notifying backend...');
-        setStep('notifying');
+        // Guard: Prevent duplicate notifications
+        if (hasNotifiedBackendRef.current) {
+            console.log('⏭️ Backend already notified, skipping duplicate emission');
+            return;
+        }
 
-        // Notify backend that game was created on-chain
-        socket.emit('game_created_on_chain', {
-            game_id: backendGameId,
-            tx_hash: txHash,
-        });
+        // Notify backend with retry logic
+        const notifyBackend = async () => {
+            try {
+                console.log('✅ Game created on-chain, notifying backend...', {
+                    game_id: backendGameId,
+                    tx_hash: txHash,
+                    attempt: notificationAttemptCountRef.current + 1,
+                });
 
-        console.log('📤 Emitted game_created_on_chain to backend:', {
-            game_id: backendGameId,
-            tx_hash: txHash,
-        });
+                setStep('notifying');
 
-        // Mark as complete
-        setStep('complete');
+                // Emit the event to backend
+                socket.emit('game_created_on_chain', {
+                    game_id: backendGameId,
+                    tx_hash: txHash,
+                });
+
+                // Mark as notified
+                hasNotifiedBackendRef.current = true;
+                notificationAttemptCountRef.current++;
+
+                console.log('📤 Successfully emitted game_created_on_chain to backend:', {
+                    game_id: backendGameId,
+                    tx_hash: txHash,
+                });
+
+                // Mark as complete
+                setStep('complete');
+            } catch (err: any) {
+                console.error('❌ Error notifying backend:', err);
+                
+                // Retry logic
+                if (notificationAttemptCountRef.current < MAX_NOTIFICATION_ATTEMPTS) {
+                    notificationAttemptCountRef.current++;
+                    console.log(`🔄 Retrying backend notification (attempt ${notificationAttemptCountRef.current}/${MAX_NOTIFICATION_ATTEMPTS})...`);
+                    
+                    // Retry after a short delay
+                    setTimeout(() => {
+                        if (!hasNotifiedBackendRef.current && socket) {
+                            socket.emit('game_created_on_chain', {
+                                game_id: backendGameId,
+                                tx_hash: txHash,
+                            });
+                            hasNotifiedBackendRef.current = true;
+                            setStep('complete');
+                        }
+                    }, 1000 * notificationAttemptCountRef.current); // Exponential backoff
+                } else {
+                    setError('Failed to notify backend after multiple attempts. Please refresh and try again.');
+                    setStep('idle');
+                }
+            }
+        };
+
+        notifyBackend();
     }, [isGameCreatedOnChain, step, socket, backendGameId, txHash]);
 
     const isProcessing =
