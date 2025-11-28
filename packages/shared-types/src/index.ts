@@ -162,6 +162,7 @@ export interface CreateGameRequest {
   game_mode?: GameMode;
   ai_difficulty?: AIDifficulty;
   contract_game_id?: string; // On-chain game ID from CheckersEscrowV4
+  allowed_opponent?: string | null; // Wallet address for private games
 }
 
 export interface JoinGameRequest {
@@ -321,7 +322,7 @@ export interface ServerToClientEvents {
 }
 
 export interface ClientToServerEvents {
-  create_game: (data: CreateGameRequest) => void;
+  create_game: (data: CreateGameRequest, callback?: (response: { success: boolean; data?: Game; error?: string }) => void) => void;
   join_game: (data: JoinGameRequest) => void;
   make_move: (data: { game_id: string; move: Move }) => void;
   pause_game: (data: { game_id: string }) => void;
