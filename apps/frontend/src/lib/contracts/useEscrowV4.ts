@@ -1,5 +1,6 @@
 /**
  * Wagmi hooks for CheckersEscrowV4 contract interaction
+ * Updated for V4 with nonce-based game IDs
  */
 
 import { useReadContract, useWriteContract, useWaitForTransactionReceipt, useChainId } from 'wagmi';
@@ -104,27 +105,44 @@ export function useTimeUntilTimeout(gameId: bigint | undefined) {
     });
 }
 
+/**
+ * Get the current game nonce (next game ID that will be assigned)
+ */
+export function useGameNonce() {
+    const address = useEscrowAddress();
+
+    return useReadContract({
+        address: address as `0x${string}`,
+        abi: CHECKERS_ESCROW_V4_ABI,
+        functionName: 'gameNonce',
+    });
+}
+
 // ═══════════════════════════════════════════════════════════════════════════
 // WRITE HOOKS
 // ═══════════════════════════════════════════════════════════════════════════
 
 /**
- * Hook for creating a game
+ * Hook for creating a game (V4 with nonce-based game IDs)
+ * 
+ * NOTE: The contract now auto-generates game IDs using a global nonce.
+ * You no longer need to provide a game ID - the contract returns it.
+ * 
+ * To get the generated game ID, listen to the GameCreated event or
+ * read the transaction receipt logs.
  * 
  * @example
- * const { writeContract, isPending } = useCreateGame();
+ * const { createGame, isPending } = useCreateGame();
  * 
  * // Create public game
- * writeContract({
- *   gameId: 12345n,
+ * const hash = await createGame({
  *   tokenAddress: '0x...',
  *   amount: parseUnits('10', 6), // 10 USDC
  *   allowedOpponent: '0x0000000000000000000000000000000000000000', // Public
  * });
  * 
  * // Create private game
- * writeContract({
- *   gameId: 12345n,
+ * const hash = await createGame({
  *   tokenAddress: '0x...',
  *   amount: parseUnits('10', 6),
  *   allowedOpponent: '0x123...', // Specific opponent
@@ -135,22 +153,22 @@ export function useCreateGame() {
     const { writeContractAsync, data: hash, ...rest } = useWriteContract();
 
     const createGame = async ({
-        gameId,
         tokenAddress,
         amount,
         allowedOpponent,
     }: {
-        gameId: bigint;
         tokenAddress: `0x${string}`;
         amount: bigint;
         allowedOpponent: `0x${string}`;
     }) => {
-        return await writeContractAsync({
+        const txHash = await writeContractAsync({
             address: address as `0x${string}`,
             abi: CHECKERS_ESCROW_V4_ABI,
             functionName: 'createGame',
-            args: [gameId, tokenAddress, amount, allowedOpponent],
+            args: [tokenAddress, amount, allowedOpponent],
         });
+        
+        return txHash;
     };
 
     return {
@@ -186,14 +204,14 @@ export function useJoinGame() {
 }
 
 /**
- * Hook for canceling a game
+ * Hook for cancelling a game
  */
 export function useCancelGame() {
     const address = useEscrowAddress();
-    const { writeContract, data: hash, ...rest } = useWriteContract();
+    const { writeContractAsync, data: hash, ...rest } = useWriteContract();
 
-    const cancelGame = (gameId: bigint) => {
-        writeContract({
+    const cancelGame = async (gameId: bigint) => {
+        return await writeContractAsync({
             address: address as `0x${string}`,
             abi: CHECKERS_ESCROW_V4_ABI,
             functionName: 'cancelGame',
@@ -203,49 +221,31 @@ export function useCancelGame() {
 
     return {
         cancelGame,
-        writeContract,
+        writeContractAsync,
         hash,
         ...rest,
     };
 }
 
 /**
- * Hook for settling a game with EIP-712 signature
- * 
- * @example
- * const { settleGame, isPending } = useSettleGame();
- * 
- * // Get signature from backend first
- * const response = await fetch(`/api/games/${gameId}/sign-result`, {
- *   method: 'POST',
- *   body: JSON.stringify({ outcome: 'host' }),
- * });
- * const { deadline, signature } = await response.json();
- * 
- * // Then settle on-chain
- * settleGame({
- *   gameId: 12345n,
- *   outcome: 1, // HOST_WINS
- *   deadline: BigInt(deadline),
- *   signature: signature as `0x${string}`,
- * });
+ * Hook for settling a game with backend signature
  */
 export function useSettleGame() {
     const address = useEscrowAddress();
-    const { writeContract, data: hash, ...rest } = useWriteContract();
+    const { writeContractAsync, data: hash, ...rest } = useWriteContract();
 
-    const settleGame = ({
+    const settleGame = async ({
         gameId,
         outcome,
         deadline,
         signature,
     }: {
         gameId: bigint;
-        outcome: number; // 1=Host, 2=Opponent, 3=Draw
+        outcome: number;
         deadline: bigint;
         signature: `0x${string}`;
     }) => {
-        writeContract({
+        return await writeContractAsync({
             address: address as `0x${string}`,
             abi: CHECKERS_ESCROW_V4_ABI,
             functionName: 'settleGame',
@@ -255,21 +255,21 @@ export function useSettleGame() {
 
     return {
         settleGame,
-        writeContract,
+        writeContractAsync,
         hash,
         ...rest,
     };
 }
 
 /**
- * Hook for claiming timeout
+ * Hook for claiming timeout refund
  */
 export function useClaimTimeout() {
     const address = useEscrowAddress();
-    const { writeContract, data: hash, ...rest } = useWriteContract();
+    const { writeContractAsync, data: hash, ...rest } = useWriteContract();
 
-    const claimTimeout = (gameId: bigint) => {
-        writeContract({
+    const claimTimeout = async (gameId: bigint) => {
+        return await writeContractAsync({
             address: address as `0x${string}`,
             abi: CHECKERS_ESCROW_V4_ABI,
             functionName: 'claimTimeout',
@@ -279,36 +279,27 @@ export function useClaimTimeout() {
 
     return {
         claimTimeout,
-        writeContract,
+        writeContractAsync,
         hash,
         ...rest,
     };
 }
 
+// ═══════════════════════════════════════════════════════════════════════════
+// TRANSACTION CONFIRMATION HOOK
+// ═══════════════════════════════════════════════════════════════════════════
+
 /**
  * Hook to wait for transaction confirmation
- * Use this after write operations to wait for confirmation
- * 
- * @example
- * const { settleGame, hash } = useSettleGame();
- * const { isLoading, isSuccess } = useTransactionConfirmation(hash);
  */
-export function useTransactionConfirmation(hash: `0x${string}` | undefined) {
-    const result = useWaitForTransactionReceipt({
-        hash,
+export function useTransactionConfirmation(txHash: `0x${string}` | undefined) {
+    return useWaitForTransactionReceipt({
+        hash: txHash,
+        confirmations: 1,
         query: {
-            enabled: !!hash,
-            // Increase polling interval for better reliability on slower networks
-            refetchInterval: (data) => {
-                // If we have data (confirmed), stop polling
-                if (data) return false;
-                // Otherwise poll every 1 second
-                return 1000;
-            },
+            enabled: !!txHash,
         },
     });
-
-    return result;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -318,18 +309,18 @@ export function useTransactionConfirmation(hash: `0x${string}` | undefined) {
 /**
  * Parse USDC amount to wei (6 decimals)
  */
-export function parseUSDC(amount: string | number): bigint {
+export function parseUSDC(amount: number): bigint {
     return parseUnits(amount.toString(), 6);
 }
 
 /**
- * Format USDC wei to human-readable amount
+ * Format USDC amount from wei to human-readable
  */
-export function formatUSDC(wei: bigint): string {
-    return (Number(wei) / 1_000_000).toFixed(2);
+export function formatUSDC(amount: bigint): string {
+    return (Number(amount) / 1_000_000).toFixed(2);
 }
 
 /**
- * Zero address constant for public games
+ * Zero address constant
  */
-export const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000' as const;
+export const ZERO_ADDRESS = '0x0000000000000000000000000000000000000000';
