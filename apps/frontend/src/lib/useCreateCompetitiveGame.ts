@@ -60,7 +60,7 @@ export function useCreateCompetitiveGame() {
         isPending: isCreatingGame,
     } = useCreateGame();
 
-    const { isLoading: isWaitingForGameCreation, isSuccess: isGameCreatedOnChain } =
+    const { isLoading: isWaitingForGameCreation, isSuccess: isGameCreatedOnChain, isError: isGameCreationError, error: gameCreationError } =
         useTransactionConfirmation(txHash);
 
     const [error, setError] = useState<string | null>(null);
@@ -210,6 +210,62 @@ export function useCreateCompetitiveGame() {
             proceedToCreateGame();
         }
     }, [isApprovalConfirmed, step, proceedToCreateGame]);
+
+    // Effect: Handle transaction errors
+    useEffect(() => {
+        if (isGameCreationError && gameCreationError && step === 'creating') {
+            console.error('❌ Game creation transaction failed:', gameCreationError);
+            setError(`Transaction failed: ${gameCreationError.message || 'Unknown error'}`);
+            setStep('idle');
+            setTxHash(undefined);
+        }
+    }, [isGameCreationError, gameCreationError, step]);
+
+    // Effect: Debug logging for transaction status changes
+    useEffect(() => {
+        if (!txHash) return;
+        
+        console.log('🔍 Transaction status update:', {
+            txHash,
+            step,
+            isWaitingForGameCreation,
+            isGameCreatedOnChain,
+            isGameCreationError,
+            hasNotifiedBackend: hasNotifiedBackendRef.current,
+            backendGameId,
+            hasSocket: !!socket,
+        });
+
+        // Log specific state transitions
+        if (isWaitingForGameCreation && !isGameCreatedOnChain) {
+            console.log('⏳ Waiting for transaction confirmation...');
+        }
+        if (isGameCreatedOnChain && !hasNotifiedBackendRef.current) {
+            console.log('✅ Transaction confirmed! Ready to notify backend...');
+        }
+    }, [txHash, step, isWaitingForGameCreation, isGameCreatedOnChain, isGameCreationError, backendGameId, socket]);
+
+    // Effect: Timeout handler for transaction confirmation
+    useEffect(() => {
+        if (!txHash || !isWaitingForGameCreation || isGameCreatedOnChain) return;
+
+        console.log('⏰ Setting transaction timeout timer (90 seconds)');
+        
+        // Set a timeout for transaction confirmation (90 seconds)
+        const timeoutId = setTimeout(() => {
+            if (!isGameCreatedOnChain && step === 'creating') {
+                console.warn('⚠️ Transaction confirmation timeout - transaction may still be pending');
+                setError(
+                    'Transaction is taking longer than expected. Please check your wallet or block explorer for status.'
+                );
+                // Don't reset step to allow retry
+            }
+        }, 90_000); // 90 seconds
+
+        return () => {
+            clearTimeout(timeoutId);
+        };
+    }, [txHash, isWaitingForGameCreation, isGameCreatedOnChain, step]);
 
     // Effect: After game created on-chain, notify backend with retry logic
     useEffect(() => {
