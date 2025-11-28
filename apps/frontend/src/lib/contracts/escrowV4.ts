@@ -1,6 +1,11 @@
 /**
- * CheckersEscrowV4 Contract ABI
- * Deployed on Base Sepolia: 0xA58C61370e0f7c419379ac7C27554E1e4de3e940
+ * CheckersEscrowV4 Contract ABI (Nonce-Based Game IDs)
+ * Deployed on Base Sepolia: 0x43a7feb2cfa522000228374cad606b5673C4dAF1
+ * 
+ * KEY CHANGES IN V4 (Nonce-Based):
+ * - createGame() now auto-generates game IDs using global nonce
+ * - createGame() returns the generated game ID
+ * - No more GameAlreadyExists errors due to collision-free IDs
  */
 
 export const CHECKERS_ESCROW_V4_ABI = [
@@ -13,12 +18,11 @@ export const CHECKERS_ESCROW_V4_ABI = [
         name: 'createGame',
         stateMutability: 'nonpayable',
         inputs: [
-            { name: '_gameId', type: 'uint256' },
             { name: '_token', type: 'address' },
             { name: '_amount', type: 'uint256' },
             { name: '_allowedOpponent', type: 'address' },
         ],
-        outputs: [],
+        outputs: [{ name: 'gameId', type: 'uint256' }],
     },
     {
         type: 'function',
@@ -58,6 +62,13 @@ export const CHECKERS_ESCROW_V4_ABI = [
     // VIEW FUNCTIONS
     // ═══════════════════════════════════════════════════════════════════════════
 
+    {
+        type: 'function',
+        name: 'gameNonce',
+        stateMutability: 'view',
+        inputs: [],
+        outputs: [{ name: '', type: 'uint256' }],
+    },
     {
         type: 'function',
         name: 'games',
@@ -196,8 +207,8 @@ export const CHECKERS_ESCROW_V4_ABI = [
 
 // Contract address by chain
 export const ESCROW_CONTRACT_ADDRESSES = {
-    // Base Sepolia (testnet)
-    84532: '0xA58C61370e0f7c419379ac7C27554E1e4de3e940',
+    // Base Sepolia (testnet) - V4 with nonce-based game IDs
+    84532: '0x43a7feb2cfa522000228374cad606b5673C4dAF1',
     // Base Mainnet (to be deployed)
     8453: '0x0000000000000000000000000000000000000000', // TODO: Update after mainnet deployment
 } as const;

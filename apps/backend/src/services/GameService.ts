@@ -170,10 +170,11 @@ export class GameService {
   }
 
   /**
+   * DEPRECATED: No longer needed with V4 nonce-based contract
    * Check if a game exists on-chain by querying the contract
    * Returns true if the game exists (state != NON_EXISTENT), false otherwise
    */
-  private async checkGameExistsOnChain(gameId: string): Promise<boolean> {
+  /* private async checkGameExistsOnChain(gameId: string): Promise<boolean> {
     try {
       const contractAddress = process.env.CONTRACT_ADDRESS;
       const rpcUrl = process.env.RPC_URL;
@@ -243,7 +244,7 @@ export class GameService {
     const errorMsg = `Failed to generate unique game ID after ${maxAttempts} attempts`;
     logger.error(`❌ ${errorMsg}`);
     throw new AppError(500, errorMsg, 'GAME_ID_GENERATION_FAILED');
-  }
+  } */
 
   /**
    * Get or create a game engine with proper caching and memory management
@@ -547,14 +548,16 @@ export class GameService {
         ai_difficulty: isFreePlay ? data.ai_difficulty : null,
       });
 
-      // Generate contract game ID if not provided (for competitive games)
+      // Contract game ID handling for V4 (nonce-based)
+      // For competitive games, contract_game_id will be set after on-chain creation
+      // The contract auto-generates IDs, so we don't pre-generate them
       let contractGameId: string | null = null;
-      if (!isFreePlay && !data.contract_game_id) {
-        // Generate unique contract game ID with on-chain collision check
-        contractGameId = await this.generateUniqueContractGameId();
-      } else if (data.contract_game_id) {
+      if (data.contract_game_id) {
+        // If provided (e.g., from game_created_on_chain event), use it
         contractGameId = data.contract_game_id;
       }
+      // For new games without contract_game_id, it will be null initially
+      // Frontend will update it via game_created_on_chain socket event
 
       const [game] = await db
         .insert(games)
