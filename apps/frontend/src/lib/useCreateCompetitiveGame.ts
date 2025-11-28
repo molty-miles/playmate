@@ -127,6 +127,7 @@ export function useCreateCompetitiveGame() {
             isGameCreatedOnChain &&
             contractGameId &&
             backendGameId &&
+            txHash &&
             !hasNotifiedBackendRef.current &&
             socket?.connected
         ) {
@@ -134,11 +135,11 @@ export function useCreateCompetitiveGame() {
             setStep('notifying');
 
             const notifyBackend = async () => {
-                if (!socket || !backendGameId || !contractGameId) {
+                if (!socket || !backendGameId || !txHash) {
                     console.error('❌ Missing required data for backend notification', {
                         hasSocket: !!socket,
                         backendGameId,
-                        contractGameId: contractGameId?.toString(),
+                        txHash,
                     });
                     return;
                 }
@@ -148,15 +149,13 @@ export function useCreateCompetitiveGame() {
 
                 try {
                     console.log(`📤 Attempt ${attempt}/${MAX_NOTIFICATION_ATTEMPTS}: Emitting game_created_on_chain`, {
-                        backend_game_id: backendGameId,
-                        contract_game_id: contractGameId.toString(),
-                        user_address: address,
+                        game_id: backendGameId,
+                        tx_hash: txHash,
                     });
 
                     socket.emit('game_created_on_chain', {
-                        backend_game_id: backendGameId,
-                        contract_game_id: contractGameId.toString(),
-                        user_address: address,
+                        game_id: backendGameId,
+                        tx_hash: txHash,
                     });
 
                     hasNotifiedBackendRef.current = true;
@@ -178,7 +177,7 @@ export function useCreateCompetitiveGame() {
 
             notifyBackend();
         }
-    }, [isGameCreatedOnChain, contractGameId, backendGameId, socket, address]);
+    }, [isGameCreatedOnChain, contractGameId, backendGameId, txHash, socket]);
 
     // Define proceedToCreateGame
     const proceedToCreateGame = useCallback(async () => {
