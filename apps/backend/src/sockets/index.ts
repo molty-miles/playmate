@@ -305,6 +305,12 @@ export function setupSocketHandlers(io: Server) {
     // Game created on-chain notification
     socket.on("game_created_on_chain", async (data: { game_id: string; tx_hash: string }) => {
       try {
+        logger.info(`📥 Received game_created_on_chain event:`, {
+          game_id: data.game_id,
+          tx_hash: data.tx_hash,
+          socket_id: socket.id,
+        });
+
         const sessionUserId = socket.userId;
         if (!sessionUserId) {
           logger.warn("game_created_on_chain attempt without authentication");
@@ -377,6 +383,12 @@ export function setupSocketHandlers(io: Server) {
     // Game joined on-chain notification
     socket.on("game_joined_on_chain", async (data: { game_id: string; tx_hash: string }) => {
       try {
+        logger.info(`📥 Received game_joined_on_chain event:`, {
+          game_id: data.game_id,
+          tx_hash: data.tx_hash,
+          socket_id: socket.id,
+        });
+
         const sessionUserId = socket.userId;
         if (!sessionUserId) {
           logger.warn("game_joined_on_chain attempt without authentication");

@@ -294,9 +294,21 @@ export function useClaimTimeout() {
  * const { isLoading, isSuccess } = useTransactionConfirmation(hash);
  */
 export function useTransactionConfirmation(hash: `0x${string}` | undefined) {
-    return useWaitForTransactionReceipt({
+    const result = useWaitForTransactionReceipt({
         hash,
+        query: {
+            enabled: !!hash,
+            // Increase polling interval for better reliability on slower networks
+            refetchInterval: (data) => {
+                // If we have data (confirmed), stop polling
+                if (data) return false;
+                // Otherwise poll every 1 second
+                return 1000;
+            },
+        },
     });
+
+    return result;
 }
 
 // ═══════════════════════════════════════════════════════════════════════════

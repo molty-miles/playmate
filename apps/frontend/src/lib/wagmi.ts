@@ -19,8 +19,14 @@ export const config = createConfig({
     }),
   ],
   transports: {
-    [base.id]: http(process.env.NEXT_PUBLIC_RPC_URL),
-    [baseSepolia.id]: http(process.env.NEXT_PUBLIC_RPC_URL),
+    [base.id]: http(process.env.NEXT_PUBLIC_RPC_URL, {
+      // Increase timeout for transaction receipt polling
+      timeout: 60_000, // 60 seconds
+    }),
+    [baseSepolia.id]: http(process.env.NEXT_PUBLIC_RPC_URL, {
+      // Increase timeout for transaction receipt polling
+      timeout: 60_000, // 60 seconds
+    }),
   },
   ssr: true, // Enable SSR support to prevent hydration errors
 });

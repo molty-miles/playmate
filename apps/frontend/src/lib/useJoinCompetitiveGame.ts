@@ -48,7 +48,7 @@ export function useJoinCompetitiveGame() {
         isPending: isJoiningGame,
     } = useJoinGame();
 
-    const { isLoading: isWaitingForJoin, isSuccess: isGameJoinedOnChain } =
+    const { isLoading: isWaitingForJoin, isSuccess: isGameJoinedOnChain, isError: isGameJoinError, error: gameJoinError } =
         useTransactionConfirmation(txHash);
 
     const [error, setError] = useState<string | null>(null);
@@ -128,6 +128,62 @@ export function useJoinCompetitiveGame() {
             proceedToJoinGame();
         }
     }, [isApprovalConfirmed, step, proceedToJoinGame]);
+
+    // Effect: Handle transaction errors
+    useEffect(() => {
+        if (isGameJoinError && gameJoinError && step === 'joining') {
+            console.error('❌ Game join transaction failed:', gameJoinError);
+            setError(`Transaction failed: ${gameJoinError.message || 'Unknown error'}`);
+            setStep('idle');
+            setTxHash(undefined);
+        }
+    }, [isGameJoinError, gameJoinError, step]);
+
+    // Effect: Debug logging for transaction status changes
+    useEffect(() => {
+        if (!txHash) return;
+        
+        console.log('🔍 Join transaction status update:', {
+            txHash,
+            step,
+            isWaitingForJoin,
+            isGameJoinedOnChain,
+            isGameJoinError,
+            hasNotifiedBackend: hasNotifiedBackendRef.current,
+            backendGameId,
+            hasSocket: !!socket,
+        });
+
+        // Log specific state transitions
+        if (isWaitingForJoin && !isGameJoinedOnChain) {
+            console.log('⏳ Waiting for join transaction confirmation...');
+        }
+        if (isGameJoinedOnChain && !hasNotifiedBackendRef.current) {
+            console.log('✅ Join transaction confirmed! Ready to notify backend...');
+        }
+    }, [txHash, step, isWaitingForJoin, isGameJoinedOnChain, isGameJoinError, backendGameId, socket]);
+
+    // Effect: Timeout handler for transaction confirmation
+    useEffect(() => {
+        if (!txHash || !isWaitingForJoin || isGameJoinedOnChain) return;
+
+        console.log('⏰ Setting join transaction timeout timer (90 seconds)');
+        
+        // Set a timeout for transaction confirmation (90 seconds)
+        const timeoutId = setTimeout(() => {
+            if (!isGameJoinedOnChain && step === 'joining') {
+                console.warn('⚠️ Join transaction confirmation timeout - transaction may still be pending');
+                setError(
+                    'Transaction is taking longer than expected. Please check your wallet or block explorer for status.'
+                );
+                // Don't reset step to allow retry
+            }
+        }, 90_000); // 90 seconds
+
+        return () => {
+            clearTimeout(timeoutId);
+        };
+    }, [txHash, isWaitingForJoin, isGameJoinedOnChain, step]);
 
     // Effect: After joined on-chain, notify backend with retry logic
     useEffect(() => {
