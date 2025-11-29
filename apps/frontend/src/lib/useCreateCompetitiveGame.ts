@@ -151,11 +151,13 @@ export function useCreateCompetitiveGame() {
                     console.log(`📤 Attempt ${attempt}/${MAX_NOTIFICATION_ATTEMPTS}: Emitting game_created_on_chain`, {
                         game_id: backendGameId,
                         tx_hash: txHash,
+                        contract_game_id: contractGameId.toString(),
                     });
 
                     socket.emit('game_created_on_chain', {
                         game_id: backendGameId,
                         tx_hash: txHash,
+                        contract_game_id: contractGameId.toString(),
                     });
 
                     hasNotifiedBackendRef.current = true;
@@ -234,10 +236,14 @@ export function useCreateCompetitiveGame() {
     // Auto-proceed after approval
     useEffect(() => {
         if (isApprovalConfirmed && gameParams && step === 'approving') {
-            console.log('✅ Approval confirmed, proceeding to create game');
-            proceedToCreateGame();
+            console.log('✅ Approval confirmed, refetching allowance and proceeding to create game');
+            // Refetch allowance to ensure it's updated before proceeding
+            refetchAllowance().then(() => {
+                console.log('✅ Allowance refetched, now proceeding to create game');
+                proceedToCreateGame();
+            });
         }
-    }, [isApprovalConfirmed, gameParams, step, proceedToCreateGame]);
+    }, [isApprovalConfirmed, gameParams, step, refetchAllowance, proceedToCreateGame]);
 
     // Main function to create competitive game
     const createCompetitiveGame = useCallback(

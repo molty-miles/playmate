@@ -1048,6 +1048,29 @@ export class GameService {
   }
 
   /**
+   * Update contract game ID after on-chain creation
+   */
+  async updateContractGameId(gameId: string, contractGameId: string): Promise<Game> {
+    logger.info(`Updating contract_game_id for game ${gameId}`, { contractGameId });
+
+    await db
+      .update(games)
+      .set({ contract_game_id: contractGameId })
+      .where(eq(games.id, gameId));
+
+    // Invalidate cache
+    await redisService.invalidateGame(gameId);
+
+    // Fetch and return updated game
+    const updatedGame = await this.getGame(gameId);
+    if (!updatedGame) {
+      throw new AppError(404, "Game not found after update");
+    }
+
+    return updatedGame;
+  }
+
+  /**
    * Update user statistics
    */
   private async updateUserStats(userId: string, isWinner: boolean): Promise<void> {
