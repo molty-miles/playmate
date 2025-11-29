@@ -250,7 +250,7 @@ export function setupSocketHandlers(io: Server) {
     emitActiveGamesSnapshot(socket);
 
     // Create game
-    socket.on("create_game", async (data: CreateGameRequest) => {
+    socket.on("create_game", async (data: CreateGameRequest, callback?: (response: any) => void) => {
       try {
         const sessionUserId = socket.userId;
         if (!sessionUserId) {
@@ -273,6 +273,11 @@ export function setupSocketHandlers(io: Server) {
 
         await socket.join(`game:${game.id}`);
         socket.emit("game_created", game);
+
+        // Call the callback with success response (for frontend hook)
+        if (callback && typeof callback === 'function') {
+          callback({ success: true, data: game });
+        }
 
         if (game.game_mode !== "free_play") {
           scheduleActiveGamesBroadcast();
@@ -299,6 +304,11 @@ export function setupSocketHandlers(io: Server) {
           code: "CREATE_GAME_ERROR",
           message: error.message || "Failed to create game",
         });
+        
+        // Call the callback with error response (for frontend hook)
+        if (callback && typeof callback === 'function') {
+          callback({ success: false, error: error.message || "Failed to create game" });
+        }
       }
     });
 
