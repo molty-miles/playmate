@@ -103,16 +103,23 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
     const handleGameCreated = (game: any) => {
       console.log("📨 Received game_created from backend:", game);
 
-      // Only show invite code for invite games (for display purposes)
-      if (game.matchmaking_type === "invite" && game.invite_code) {
+      // Don't show invite code yet - wait for game_updated with contract_game_id
+      // For automatch games, keep waiting for game_matched
+      // The on-chain creation is handled inside useCreateCompetitiveGame hook
+    };
+
+    const handleGameUpdated = (game: any) => {
+      console.log("📨 Received game_updated from backend:", game);
+
+      // Now show invite code for invite games (after on-chain creation is complete)
+      if (game.matchmaking_type === "invite" && game.invite_code && game.contract_game_id) {
         setCreatedGame({ 
           id: game.id, 
           invite_code: game.invite_code,
           contract_game_id: game.contract_game_id 
         });
+        console.log("✅ Invite game ready with contract_game_id:", game.contract_game_id);
       }
-      // For automatch games, keep waiting for game_matched
-      // The on-chain creation is handled inside useCreateCompetitiveGame hook
     };
 
     const handleGameMatched = (game: any) => {
@@ -127,11 +134,13 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
     };
 
     currentSocket.on("game_created", handleGameCreated);
+    currentSocket.on("game_updated", handleGameUpdated);
     currentSocket.on("game_matched", handleGameMatched);
     currentSocket.on("error", handleSocketError);
 
     return () => {
       currentSocket.off("game_created", handleGameCreated);
+      currentSocket.off("game_updated", handleGameUpdated);
       currentSocket.off("game_matched", handleGameMatched);
       currentSocket.off("error", handleSocketError);
     };

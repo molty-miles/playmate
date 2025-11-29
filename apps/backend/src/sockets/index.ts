@@ -313,11 +313,12 @@ export function setupSocketHandlers(io: Server) {
     });
 
     // Game created on-chain notification
-    socket.on("game_created_on_chain", async (data: { game_id: string; tx_hash: string }) => {
+    socket.on("game_created_on_chain", async (data: { game_id: string; tx_hash: string; contract_game_id: string }) => {
       try {
         logger.info(`📥 Received game_created_on_chain event:`, {
           game_id: data.game_id,
           tx_hash: data.tx_hash,
+          contract_game_id: data.contract_game_id,
           socket_id: socket.id,
         });
 
@@ -356,8 +357,12 @@ export function setupSocketHandlers(io: Server) {
           return;
         }
 
-        // TODO: Optionally update game with transaction hash for audit purposes
-        // await gameService.updateGameTransactionHash(data.game_id, data.tx_hash);
+        // Update game with contract_game_id
+        const updatedGame = await gameService.updateContractGameId(data.game_id, data.contract_game_id);
+        
+        // Emit game_updated event to notify the creator that the game is ready
+        socket.emit("game_updated", updatedGame);
+        logger.info(`✅ Emitted game_updated event for game ${data.game_id}`, { contract_game_id: data.contract_game_id });
 
         // For auto-match games, add to matchmaking queue
         if (game.matchmaking_type === MatchmakingType.AUTO) {
@@ -1058,7 +1063,7 @@ export function setupSocketHandlers(io: Server) {
     });
 
     // Handle game created on-chain notification from frontend
-    socket.on("game_created_on_chain", async (data: { game_id: string; tx_hash: string }) => {
+    socket.on("game_created_on_chain", async (data: { game_id: string; tx_hash: string; contract_game_id: string }) => {
       try {
         const sessionUserId = socket.userId;
         if (!sessionUserId) {
@@ -1066,7 +1071,10 @@ export function setupSocketHandlers(io: Server) {
           return;
         }
 
-        logger.info(`Game created on-chain: ${data.game_id} | tx_hash: ${data.tx_hash}`);
+        logger.info(`Game created on-chain: ${data.game_id} | tx_hash: ${data.tx_hash} | contract_game_id: ${data.contract_game_id}`);
+
+        // Update game with contract_game_id
+        await gameService.updateContractGameId(data.game_id, data.contract_game_id);
 
         // Fetch the game to validate it exists and user is a player
         const game = await gameService.getGame(data.game_id);
