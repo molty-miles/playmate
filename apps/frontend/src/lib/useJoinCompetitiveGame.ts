@@ -227,11 +227,12 @@ export function useJoinCompetitiveGame() {
         if (!isGameJoinedOnChain || step !== 'joining') return;
         
         // Guard: Ensure we have all required data
-        if (!socket || !backendGameId || !txHash) {
+        if (!socket || !backendGameId || !txHash || !contractGameId) {
             console.error('❌ Missing required data for backend notification:', {
                 hasSocket: !!socket,
                 backendGameId,
                 txHash,
+                contractGameId,
             });
             return;
         }
@@ -257,6 +258,7 @@ export function useJoinCompetitiveGame() {
                 socket.emit('game_joined_on_chain', {
                     game_id: backendGameId,
                     tx_hash: txHash,
+                    contract_game_id: contractGameId,
                 });
 
                 // If there's an invite code, also emit join_game
@@ -288,10 +290,11 @@ export function useJoinCompetitiveGame() {
                     
                     // Retry after a short delay with exponential backoff
                     setTimeout(() => {
-                        if (!hasNotifiedBackendRef.current && socket) {
+                        if (!hasNotifiedBackendRef.current && socket && contractGameId) {
                             socket.emit('game_joined_on_chain', {
                                 game_id: backendGameId,
                                 tx_hash: txHash,
+                                contract_game_id: contractGameId,
                             });
 
                             const normalizedInvite = gameParams?.inviteCode?.toUpperCase();
