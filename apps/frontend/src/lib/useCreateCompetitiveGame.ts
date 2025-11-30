@@ -16,10 +16,12 @@ import { useCallback, useState, useEffect, useRef } from 'react';
 import { useAccount, usePublicClient } from 'wagmi';
 import { useCreateGame, useTransactionConfirmation, parseUSDC, ZERO_ADDRESS } from './contracts/useEscrowV4';
 import { useUSDCApproval } from './useUSDCApproval';
+import { useUSDCBalance } from './useUSDCBalance';
 import { useExistingSocket } from './useSocket';
 import { MatchmakingType, RuleType, GameMode, type Game } from '@onchain-checkers/shared-types';
 import { decodeEventLog } from 'viem';
 import { CHECKERS_ESCROW_V4_ABI } from './contracts/escrowV4';
+import { parseTransactionError, formatErrorMessage } from './parseTransactionError';
 
 const USDC_ADDRESS = process.env.NEXT_PUBLIC_USDC_ADDRESS as `0x${string}`;
 
@@ -48,6 +50,9 @@ export function useCreateCompetitiveGame() {
     const hasNotifiedBackendRef = useRef<boolean>(false);
     const notificationAttemptCountRef = useRef<number>(0);
     const MAX_NOTIFICATION_ATTEMPTS = 3;
+
+    // Hooks for USDC balance
+    const { balance: usdcBalance, balanceUSDC, refetch: refetchBalance } = useUSDCBalance();
 
     // Hooks for USDC approval
     const {
@@ -79,6 +84,20 @@ export function useCreateCompetitiveGame() {
     const [step, setStep] = useState<
         'idle' | 'requesting_backend' | 'approving' | 'creating' | 'extracting_id' | 'notifying' | 'complete'
     >('idle');
+
+    // Handle transaction confirmation errors
+    useEffect(() => {
+        if (isGameCreationError && gameCreationError) {
+            console.error('❌ Game creation transaction failed:', gameCreationError);
+            
+            const parsedError = parseTransactionError(gameCreationError);
+            const errorMessage = formatErrorMessage(parsedError);
+            
+            console.error('🚨 Parsed transaction error:', parsedError);
+            setError(errorMessage);
+            setStep('idle');
+        }
+    }, [isGameCreationError, gameCreationError]);
 
     // Extract game ID from transaction receipt
     useEffect(() => {
@@ -204,15 +223,11 @@ export function useCreateCompetitiveGame() {
         } catch (err: any) {
             console.error('❌ Error creating game on-chain:', err);
             
-            const errorMessage = err.message || '';
-            const isUserRejection = errorMessage.toLowerCase().includes('user rejected') ||
-                                   errorMessage.toLowerCase().includes('user denied');
+            const parsedError = parseTransactionError(err);
+            const errorMessage = formatErrorMessage(parsedError);
             
-            if (isUserRejection) {
-                setError('Transaction cancelled by user');
-            } else {
-                setError(err.message || 'Failed to create game on-chain');
-            }
+            console.error('🚨 Parsed error:', parsedError);
+            setError(errorMessage);
             setStep('idle');
         }
     }, [gameParams, createGameOnChain]);
@@ -227,18 +242,32 @@ export function useCreateCompetitiveGame() {
                 needsApproval,
             });
             
-            // Force refetch allowance to ensure we have the latest value
-            refetchAllowance().then((result) => {
-                const currentAllowance = result.data || 0n;
+            // Force refetch balance and allowance to ensure we have the latest values
+            Promise.all([refetchBalance(), refetchAllowance()]).then(([balanceResult, allowanceResult]) => {
+                const currentBalance = balanceResult.data || 0n;
+                const currentAllowance = allowanceResult.data || 0n;
                 const requiredAmount = BigInt(stakeAmount * 1_000_000); // Convert to USDC base units
                 const actuallyNeedsApproval = currentAllowance < requiredAmount;
                 
-                console.log('🔍 Allowance check result:', {
+                console.log('🔍 Balance and allowance check result:', {
+                    currentBalance: currentBalance.toString(),
+                    balanceUSDC: Number(currentBalance) / 1_000_000,
                     currentAllowance: currentAllowance.toString(),
                     requiredAmount: requiredAmount.toString(),
+                    requiredUSDC: stakeAmount,
                     needsApproval: actuallyNeedsApproval,
-                    hookNeedsApproval: needsApproval,
+                    hasEnoughBalance: currentBalance >= requiredAmount,
                 });
+                
+                // Check if user has enough USDC balance
+                if (currentBalance < requiredAmount) {
+                    const balanceUSDC = Number(currentBalance) / 1_000_000;
+                    const errorMessage = `Insufficient USDC Balance: You have ${balanceUSDC.toFixed(2)} USDC but need ${stakeAmount} USDC to create this game.\n\nPlease add USDC to your wallet and try again.`;
+                    console.error('❌', errorMessage);
+                    setError(errorMessage);
+                    setStep('idle');
+                    return;
+                }
                 
                 if (actuallyNeedsApproval) {
                     console.log('📝 Approval needed, requesting approval');
@@ -254,7 +283,12 @@ export function useCreateCompetitiveGame() {
                         })
                         .catch((error) => {
                             console.error('❌ Approval failed:', error);
-                            setError(error.message || 'Failed to approve USDC');
+                            
+                            const parsedError = parseTransactionError(error);
+                            const errorMessage = formatErrorMessage(parsedError);
+                            
+                            console.error('🚨 Parsed approval error:', parsedError);
+                            setError(errorMessage);
                             setStep('idle');
                         });
                 } else {
@@ -273,12 +307,17 @@ export function useCreateCompetitiveGame() {
                     })
                     .catch((approvalError) => {
                         console.error('❌ Approval failed:', approvalError);
-                        setError(approvalError.message || 'Failed to approve USDC');
+                        
+                        const parsedError = parseTransactionError(approvalError);
+                        const errorMessage = formatErrorMessage(parsedError);
+                        
+                        console.error('🚨 Parsed approval error:', parsedError);
+                        setError(errorMessage);
                         setStep('idle');
                     });
             });
         }
-    }, [backendGameId, stakeAmount, step, needsApproval, approveAsync, refetchAllowance, proceedToCreateGame]);
+    }, [backendGameId, stakeAmount, step, needsApproval, approveAsync, refetchBalance, refetchAllowance, proceedToCreateGame]);
 
     // Auto-proceed after approval
     useEffect(() => {
