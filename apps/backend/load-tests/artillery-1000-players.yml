@@ -1,0 +1,127 @@
+# Artillery Load Test Configuration
+# Target: 1000 concurrent players on 8GB RAM, 8 vCPU Railway backend
+#
+# Install Artillery: npm install -g artillery@latest
+# Run: artillery run artillery-1000-players.yml --output report.json
+# Generate HTML Report: artillery report report.json
+
+config:
+  target: "{{ $processEnvironment.BASE_URL }}"
+  phases:
+    # Warm-up phase: 0 → 100 users over 1 minute
+    - duration: 60
+      arrivalRate: 5
+      rampTo: 20
+      name: "Warm-up"
+    
+    # Ramp-up phase: 100 → 500 users over 2 minutes
+    - duration: 120
+      arrivalRate: 20
+      rampTo: 50
+      name: "Ramp-up to 500"
+    
+    # High load phase: 500 → 1000 users over 2 minutes
+    - duration: 120
+      arrivalRate: 50
+      rampTo: 100
+      name: "Ramp-up to 1000"
+    
+    # Sustained load: 1000 users for 5 minutes
+    - duration: 300
+      arrivalRate: 100
+      name: "Sustained 1000 concurrent"
+    
+    # Cool-down: 1000 → 0 over 1 minute
+    - duration: 60
+      arrivalRate: 100
+      rampTo: 0
+      name: "Cool-down"
+
+  # Socket.IO engine configuration
+  engines:
+    socketio:
+      transports: ["websocket"]
+
+  # Environment variables
+  variables:
+    baseUrl:
+      - "http://localhost:3001"
+    wsUrl:
+      - "ws://localhost:3001"
+
+  # Performance thresholds
+  ensure:
+    maxErrorRate: 5  # Max 5% error rate
+    p95: 500         # 95th percentile response time < 500ms
+    p99: 1000        # 99th percentile response time < 1s
+
+  # Plugins for detailed metrics
+  plugins:
+    expect: {}
+    metrics-by-endpoint: {}
+
+scenarios:
+  # Scenario 1: Free-play game (70% of users)
+  - name: "Free Play Game"
+    weight: 70
+    engine: socketio
+    flow:
+      # Connect to Socket.IO
+      - emit:
+          channel: "create_game"
+          data:
+            rule_type: "american"
+            game_mode: "free_play"
+            matchmaking_type: "auto"
+            ai_difficulty: "{{ $randomString() === 'hard' ? 'hard' : ($randomString() === 'medium' ? 'medium' : 'easy') }}"
+            stake: "0"
+      
+      # Wait for game creation
+      - think: 1
+      
+      # Make 3-5 moves
+      - loop:
+          count: "{{ $randomNumber(3, 5) }}"
+          flow:
+            - emit:
+                channel: "make_move"
+                data:
+                  game_id: "{{ gameId }}"
+                  move:
+                    from:
+                      row: "{{ $randomNumber(0, 7) }}"
+                      col: "{{ $randomNumber(0, 7) }}"
+                    to:
+                      row: "{{ $randomNumber(0, 7) }}"
+                      col: "{{ $randomNumber(0, 7) }}"
+            - think: 2
+
+  # Scenario 2: API health checks (20% of users)
+  - name: "Health Check Monitoring"
+    weight: 20
+    flow:
+      - get:
+          url: "/api/metrics/health"
+          expect:
+            - statusCode: 200
+            - contentType: json
+            - hasProperty: "status"
+      - think: 3
+      
+      - get:
+          url: "/api/metrics/memory"
+          expect:
+            - statusCode: 200
+            - hasProperty: "data.heap.percentage"
+      - think: 5
+
+  # Scenario 3: Leaderboard viewing (10% of users)
+  - name: "View Leaderboard"
+    weight: 10
+    flow:
+      - get:
+          url: "/api/leaderboard"
+          expect:
+            - statusCode: 200
+            - contentType: json
+      - think: 10

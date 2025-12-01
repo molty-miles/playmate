@@ -71,12 +71,12 @@ const io = new Server(httpServer, {
     credentials: true,
     methods: ["GET", "POST"],
   },
-  // Connection management settings - optimized for high concurrency
+  // Connection management settings - optimized for 1000+ concurrent connections
   allowEIO3: true,
-  pingTimeout: 60000,        // 60 seconds - wait this long for pong before disconnect
-  pingInterval: 25000,       // 25 seconds - send ping every 25s
-  connectTimeout: 20000,     // 20 seconds - fail faster for production
-  upgradeTimeout: 30000,     // 30 seconds - time to wait for transport upgrade
+  pingTimeout: 30000,        // 30 seconds - reduced for faster dead connection detection
+  pingInterval: 15000,       // 15 seconds - more frequent pings for connection health
+  connectTimeout: 10000,     // 10 seconds - fail faster in production
+  upgradeTimeout: 20000,     // 20 seconds - faster transport upgrade
   transports: ["websocket", "polling"], // Prefer WebSocket, fallback to polling
 
   // PERFORMANCE: Enable compression for reduced bandwidth (5-10x smaller payloads)

@@ -67,10 +67,10 @@ export class GameService {
   private cleanupInterval: NodeJS.Timeout | null = null;
 
   // Memory management configuration
-  // CRITICAL FIX: Reduced limits to prevent memory exhaustion
-  private readonly ENGINE_CLEANUP_INTERVAL_MS = 1 * 60 * 1000; // 1 minute (was 2)
-  private readonly ENGINE_IDLE_TIMEOUT_MS = 1 * 60 * 1000; // 1 minute (was 3)
-  private readonly MAX_ENGINES_IN_MEMORY = 10; // Reduced from 25 to 10
+  // OPTIMIZED FOR 8GB RAM: Balanced limits for 1000 concurrent players
+  private readonly ENGINE_CLEANUP_INTERVAL_MS = 2 * 60 * 1000; // 2 minutes
+  private readonly ENGINE_IDLE_TIMEOUT_MS = 3 * 60 * 1000; // 3 minutes
+  private readonly MAX_ENGINES_IN_MEMORY = 50; // 50 cached engines for free-play games (~100MB)
 
   constructor() {
     // Start periodic cleanup to prevent memory leaks

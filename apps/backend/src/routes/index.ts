@@ -557,9 +557,14 @@ apiRouter.get("/health", (req, res) => {
  */
 apiRouter.get("/metrics/memory", (req, res) => {
   const memUsage = process.memoryUsage();
+  const v8 = require('v8');
+  const heapStats = v8.getHeapStatistics();
+  const heapLimit = heapStats.heap_size_limit;
+  
   const heapUsedMB = Math.round(memUsage.heapUsed / 1024 / 1024);
   const heapTotalMB = Math.round(memUsage.heapTotal / 1024 / 1024);
-  const heapPercentage = Math.round((memUsage.heapUsed / memUsage.heapTotal) * 100);
+  const heapLimitMB = Math.round(heapLimit / 1024 / 1024);
+  const heapPercentage = Math.round((memUsage.heapUsed / heapLimit) * 100);
   const rssUsedMB = Math.round(memUsage.rss / 1024 / 1024);
   const externalMB = Math.round(memUsage.external / 1024 / 1024);
 
@@ -573,8 +578,8 @@ apiRouter.get("/metrics/memory", (req, res) => {
       heap: {
         used: heapUsedMB,
         total: heapTotalMB,
+        limit: heapLimitMB,
         percentage: heapPercentage,
-        limit: 1024, // Set via --max-old-space-size
       },
       process: {
         rss: rssUsedMB,
@@ -599,11 +604,14 @@ apiRouter.get("/metrics/health", async (req, res) => {
     const { databaseCircuitBreaker, redisCircuitBreaker } = await import("../utils/circuitBreaker");
 
     const memUsage = process.memoryUsage();
-    const heapPercentage = Math.round((memUsage.heapUsed / memUsage.heapTotal) * 100);
+    const v8 = require('v8');
+    const heapStats = v8.getHeapStatistics();
+    const heapLimit = heapStats.heap_size_limit;
+    const heapPercentage = Math.round((memUsage.heapUsed / heapLimit) * 100);
 
     const dbHealthy = isDatabaseHealthy();
     const redisHealthy = redisService.isReady();
-    const memoryHealthy = heapPercentage < 90; // Critical at 90%
+    const memoryHealthy = heapPercentage < 90; // Critical at 90% of limit
 
     const aiQueueStats = aiMoveQueue.getStats();
     const dbCircuitStats = databaseCircuitBreaker.getStats();
