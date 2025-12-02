@@ -1,0 +1,258 @@
+/**
+ * Auto Settlement Service
+ * 
+ * Automatically settles completed competitive games on-chain using the relayer wallet.
+ * This provides a gasless UX where players receive their winnings automatically.
+ * 
+ * Features:
+ * - Automatic settlement after game completion
+ * - Relayer pays gas fees (not the players)
+ * - Fallback to manual settlement if auto settlement fails
+ * - EIP-712 signature generation and verification
+ */
+
+import { ethers } from 'ethers';
+import { CheckersEscrowV4Helper, GameOutcome } from '../utils/contractHelpers';
+import { GameResultSigner } from './GameResultSigner';
+import { createLogger } from '../utils/logger';
+
+const logger = createLogger('AutoSettlement');
+
+export class AutoSettlementService {
+    private contractHelper: CheckersEscrowV4Helper | null = null;
+    private gameSigner: GameResultSigner | null = null;
+    private enabled: boolean;
+    private relayerAddress: string | null = null;
+
+    constructor() {
+        // Check if automatic payout is enabled via environment variable
+        this.enabled = process.env.AUTOMATIC_PAYOUT === 'true';
+        
+        if (this.enabled) {
+            this.initializeServices();
+        } else {
+            logger.info('Automatic payout is DISABLED. Set AUTOMATIC_PAYOUT=true to enable.');
+        }
+    }
+
+    /**
+     * Initialize the contract helper and game signer
+     */
+    private async initializeServices() {
+        try {
+            const contractAddress = process.env.CONTRACT_ADDRESS;
+            const rpcUrl = process.env.RPC_URL;
+            const relayerPrivateKey = process.env.RELAYER_PRIVATE_KEY;
+            const signerPrivateKey = process.env.SIGNER_PRIVATE_KEY;
+
+            // Validate required environment variables
+            if (!contractAddress) {
+                logger.error('CONTRACT_ADDRESS not set - auto settlement disabled');
+                this.enabled = false;
+                return;
+            }
+
+            if (!rpcUrl) {
+                logger.error('RPC_URL not set - auto settlement disabled');
+                this.enabled = false;
+                return;
+            }
+
+            if (!relayerPrivateKey) {
+                logger.error('RELAYER_PRIVATE_KEY not set - auto settlement disabled');
+                this.enabled = false;
+                return;
+            }
+
+            if (!signerPrivateKey) {
+                logger.error('SIGNER_PRIVATE_KEY not set - auto settlement disabled');
+                this.enabled = false;
+                return;
+            }
+
+            // Initialize provider and relayer wallet
+            const provider = new ethers.JsonRpcProvider(rpcUrl);
+            const relayerWallet = new ethers.Wallet(relayerPrivateKey, provider);
+            this.relayerAddress = relayerWallet.address;
+
+            // Check relayer balance
+            const balance = await provider.getBalance(relayerWallet.address);
+            const balanceInEth = ethers.formatEther(balance);
+            
+            if (parseFloat(balanceInEth) < 0.01) {
+                logger.warn('⚠️ Relayer wallet balance is low!', {
+                    address: relayerWallet.address,
+                    balance: balanceInEth + ' ETH',
+                });
+            } else {
+                logger.info('✅ Relayer wallet funded', {
+                    address: relayerWallet.address,
+                    balance: balanceInEth + ' ETH',
+                });
+            }
+
+            // Initialize contract helper with relayer signer
+            this.contractHelper = new CheckersEscrowV4Helper(
+                contractAddress,
+                provider,
+                relayerWallet
+            );
+
+            // Initialize game result signer
+            this.gameSigner = new GameResultSigner(signerPrivateKey);
+
+            logger.info('✅ Auto settlement service initialized successfully', {
+                relayerAddress: relayerWallet.address,
+                contractAddress,
+            });
+        } catch (error) {
+            logger.error('❌ Failed to initialize auto settlement service', {
+                error: error instanceof Error ? error.message : 'Unknown error',
+            });
+            this.enabled = false;
+        }
+    }
+
+    /**
+     * Automatically settle a game on-chain using the relayer wallet
+     * 
+     * @param contractGameId - The on-chain game ID
+     * @param outcome - The game outcome: 'host', 'opponent', or 'draw'
+     * @returns Settlement result with success status and transaction hash
+     */
+    async settleGameAutomatically(
+        contractGameId: string,
+        outcome: 'host' | 'opponent' | 'draw'
+    ): Promise<{ success: boolean; txHash?: string; error?: string }> {
+        // Check if auto settlement is enabled
+        if (!this.enabled) {
+            logger.debug('Auto settlement disabled, skipping', { contractGameId });
+            return { 
+                success: false, 
+                error: 'Automatic payout is disabled' 
+            };
+        }
+
+        // Check if services are initialized
+        if (!this.contractHelper || !this.gameSigner) {
+            logger.error('Auto settlement not initialized', { contractGameId });
+            return { 
+                success: false, 
+                error: 'Auto settlement service not initialized' 
+            };
+        }
+
+        try {
+            logger.info('🚀 Starting automatic settlement', { 
+                contractGameId, 
+                outcome,
+                relayerAddress: this.relayerAddress,
+            });
+
+            // Step 1: Generate EIP-712 signature
+            const validityMinutes = parseInt(process.env.SIGNATURE_VALIDITY_MINUTES || '30');
+            const deadline = Math.floor(Date.now() / 1000) + (validityMinutes * 60);
+            
+            const signature = await this.gameSigner.signGameResult(
+                BigInt(contractGameId),
+                outcome,
+                BigInt(deadline)
+            );
+
+            logger.debug('✅ Generated EIP-712 signature', {
+                contractGameId,
+                deadline: new Date(deadline * 1000).toISOString(),
+            });
+
+            // Step 2: Map outcome to contract enum
+            let outcomeEnum: GameOutcome;
+            switch (outcome) {
+                case 'host':
+                    outcomeEnum = GameOutcome.HOST_WINS;
+                    break;
+                case 'opponent':
+                    outcomeEnum = GameOutcome.OPPONENT_WINS;
+                    break;
+                case 'draw':
+                    outcomeEnum = GameOutcome.DRAW;
+                    break;
+                default:
+                    throw new Error(`Invalid outcome: ${outcome}`);
+            }
+
+            // Step 3: Call settleGame on contract (relayer pays gas)
+            logger.info('📡 Submitting settlement transaction to blockchain...', {
+                contractGameId,
+                outcome: outcomeEnum,
+            });
+
+            const receipt = await this.contractHelper.settleGame(
+                contractGameId,
+                outcomeEnum,
+                deadline,
+                signature
+            );
+
+            if (!receipt || !receipt.hash) {
+                throw new Error('Transaction receipt is missing hash');
+            }
+
+            logger.info('✅ Automatic settlement successful!', {
+                contractGameId,
+                txHash: receipt.hash,
+                blockNumber: receipt.blockNumber,
+                gasUsed: receipt.gasUsed?.toString(),
+            });
+
+            return {
+                success: true,
+                txHash: receipt.hash,
+            };
+
+        } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+            
+            logger.error('❌ Automatic settlement failed', {
+                contractGameId,
+                outcome,
+                error: errorMessage,
+                stack: error instanceof Error ? error.stack : undefined,
+            });
+
+            // Check for specific error types
+            let userFriendlyError = errorMessage;
+            
+            if (errorMessage.includes('insufficient funds')) {
+                userFriendlyError = 'Relayer wallet has insufficient funds for gas';
+            } else if (errorMessage.includes('game not found') || errorMessage.includes('GameNotPlaying')) {
+                userFriendlyError = 'Game is not in a valid state for settlement';
+            } else if (errorMessage.includes('signature')) {
+                userFriendlyError = 'Invalid signature - please try manual settlement';
+            } else if (errorMessage.includes('timeout') || errorMessage.includes('network')) {
+                userFriendlyError = 'Network timeout - please try manual settlement';
+            }
+
+            return {
+                success: false,
+                error: userFriendlyError,
+            };
+        }
+    }
+
+    /**
+     * Check if automatic settlement is enabled
+     */
+    isEnabled(): boolean {
+        return this.enabled && this.contractHelper !== null && this.gameSigner !== null;
+    }
+
+    /**
+     * Get relayer wallet address
+     */
+    getRelayerAddress(): string | null {
+        return this.relayerAddress;
+    }
+}
+
+// Singleton instance - initialized once when backend starts
+export const autoSettlementService = new AutoSettlementService();
