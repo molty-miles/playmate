@@ -99,11 +99,21 @@ export class AutoSettlementService {
             );
 
             // Initialize game result signer
-            this.gameSigner = new GameResultSigner(signerPrivateKey);
+            const chainId = parseInt(process.env.CHAIN_ID || '84532'); // Base Sepolia default
+            const signatureValidityMinutes = parseInt(process.env.SIGNATURE_VALIDITY_MINUTES || '30');
+            
+            this.gameSigner = new GameResultSigner({
+                chainId,
+                contractAddress,
+                signerPrivateKey,
+                signatureValidityMinutes,
+                redisUrl: process.env.UPSTASH_REDIS_REST_URL,
+            });
 
             logger.info('✅ Auto settlement service initialized successfully', {
                 relayerAddress: relayerWallet.address,
                 contractAddress,
+                chainId,
             });
         } catch (error) {
             logger.error('❌ Failed to initialize auto settlement service', {
@@ -150,18 +160,14 @@ export class AutoSettlementService {
             });
 
             // Step 1: Generate EIP-712 signature
-            const validityMinutes = parseInt(process.env.SIGNATURE_VALIDITY_MINUTES || '30');
-            const deadline = Math.floor(Date.now() / 1000) + (validityMinutes * 60);
-            
-            const signature = await this.gameSigner.signGameResult(
+            const signedResult = await this.gameSigner.signGameResult(
                 BigInt(contractGameId),
-                outcome,
-                BigInt(deadline)
+                outcome === 'host' ? 1 : outcome === 'opponent' ? 2 : 3
             );
 
             logger.debug('✅ Generated EIP-712 signature', {
                 contractGameId,
-                deadline: new Date(deadline * 1000).toISOString(),
+                deadline: new Date(parseInt(signedResult.deadline) * 1000).toISOString(),
             });
 
             // Step 2: Map outcome to contract enum
@@ -189,8 +195,8 @@ export class AutoSettlementService {
             const receipt = await this.contractHelper.settleGame(
                 contractGameId,
                 outcomeEnum,
-                deadline,
-                signature
+                signedResult.deadline,
+                signedResult.signature
             );
 
             if (!receipt || !receipt.hash) {
