@@ -319,6 +319,7 @@ export interface ServerToClientEvents {
   chat_message: (message: { id: string; sender_id: string; sender_name: string; message: string; timestamp: number }) => void;
   session: (session: SessionPayload) => void;
   error: (error: ErrorResponse) => void;
+  game_settled_automatically: (data: { success: boolean; txHash?: string; error?: string }) => void;
 }
 
 export interface ClientToServerEvents {
