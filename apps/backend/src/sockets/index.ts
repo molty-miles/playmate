@@ -2,6 +2,7 @@ import { Server, Socket } from "socket.io";
 import { GameService } from "../services/GameService";
 import { MatchmakingService } from "../services/MatchmakingService";
 import { AIService, ChessAIService } from "../services/AIService";
+import { autoSettlementService } from "../services/AutoSettlementService";
 import { logger } from "../utils/logger";
 import { AuthenticatedSocket } from "../middleware/socketAuth";
 import { GameEngine } from "@onchain-checkers/game-engine";
@@ -178,6 +179,112 @@ async function makeAIMove(io: Server, gameId: string) {
 
   activeAIMoves.set(gameId, movePromise);
   return movePromise;
+}
+
+/**
+ * Helper function to attempt automatic settlement after game ends
+ * Only triggers for competitive games with contract_game_id
+ */
+async function attemptAutoSettlement(game: Game, io: Server) {
+  // Only settle competitive games (not free play)
+  if (game.game_mode !== 'competitive') {
+    logger.debug('Skipping auto settlement for non-competitive game', { gameId: game.id });
+    return;
+  }
+
+  // Must have contract_game_id to settle on-chain
+  if (!game.contract_game_id) {
+    logger.warn('Cannot auto settle: game missing contract_game_id', { gameId: game.id });
+    io.to(`game:${game.id}`).emit('game_settled_automatically', {
+      success: false,
+      error: 'Game not registered on blockchain',
+    });
+    return;
+  }
+
+  // Check if auto settlement is enabled
+  if (!autoSettlementService.isEnabled()) {
+    logger.debug('Auto settlement disabled, skipping', { gameId: game.id });
+    // Don't emit error - just let frontend show manual settlement button
+    return;
+  }
+
+  try {
+    // Determine outcome based on winner
+    let outcome: 'host' | 'opponent' | 'draw';
+    
+    if (game.winner_id === null) {
+      outcome = 'draw';
+    } else if (game.winner_id === game.player1_id) {
+      outcome = 'host';
+    } else if (game.winner_id === game.player2_id) {
+      outcome = 'opponent';
+    } else {
+      logger.error('Invalid winner_id in game', { 
+        gameId: game.id, 
+        winnerId: game.winner_id,
+        player1: game.player1_id,
+        player2: game.player2_id,
+      });
+      io.to(`game:${game.id}`).emit('game_settled_automatically', {
+        success: false,
+        error: 'Invalid game state',
+      });
+      return;
+    }
+
+    logger.info('🎯 Triggering automatic settlement', {
+      gameId: game.id,
+      contractGameId: game.contract_game_id,
+      outcome,
+      winnerId: game.winner_id,
+    });
+
+    // Attempt automatic settlement
+    const result = await autoSettlementService.settleGameAutomatically(
+      game.contract_game_id,
+      outcome
+    );
+
+    if (result.success) {
+      // Notify frontend that settlement succeeded
+      io.to(`game:${game.id}`).emit('game_settled_automatically', {
+        success: true,
+        txHash: result.txHash,
+      });
+
+      logger.info('✅ Automatic settlement completed successfully', {
+        gameId: game.id,
+        contractGameId: game.contract_game_id,
+        txHash: result.txHash,
+      });
+    } else {
+      // Notify frontend that auto settlement failed (user needs to settle manually)
+      io.to(`game:${game.id}`).emit('game_settled_automatically', {
+        success: false,
+        error: result.error || 'Automatic settlement failed',
+      });
+
+      logger.warn('⚠️ Automatic settlement failed, user must settle manually', {
+        gameId: game.id,
+        contractGameId: game.contract_game_id,
+        error: result.error,
+      });
+    }
+  } catch (error) {
+    logger.error('❌ Error in automatic settlement', {
+      gameId: game.id,
+      contractGameId: game.contract_game_id,
+      error: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined,
+    });
+
+    // Notify frontend of failure
+    io.to(`game:${game.id}`).emit('game_settled_automatically', {
+      success: false,
+      error: 'Automatic settlement failed',
+    });
+  }
 }
 
 export function setupSocketHandlers(io: Server) {
@@ -620,6 +727,9 @@ export function setupSocketHandlers(io: Server) {
           scheduleActiveGamesBroadcast();
 
           logger.info(`Game ${data.game_id} ended. Winner: ${result.winner}`);
+
+          // Attempt automatic settlement for competitive games
+          attemptAutoSettlement(endedGame, io);
         } else if (game.game_mode === "free_play") {
           // Trigger AI move for free play games
           makeAIMove(io, data.game_id);
@@ -1004,6 +1114,9 @@ export function setupSocketHandlers(io: Server) {
 
         // Notify all players in the game room that the game has ended
         io.to(`game:${data.game_id}`).emit("game_ended", updatedGame);
+
+        // Attempt automatic settlement for competitive games
+        attemptAutoSettlement(updatedGame, io);
 
         // Leave the game room
         await socket.leave(`game:${data.game_id}`);
