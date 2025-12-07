@@ -11,7 +11,8 @@ import {
     TrendingDown,
     Trophy,
     Target,
-    Flame
+    Flame,
+    DollarSign
 } from "lucide-react";
 
 interface UserStats {
@@ -105,7 +106,7 @@ export function PerformanceStats() {
     return (
         <div className="space-y-6">
             {/* Horizontally Scrollable Stats Cards */}
-            <div className="no-scrollbar flex gap-4 overflow-x-auto pb-2 lg:grid lg:grid-cols-4 lg:gap-4 lg:overflow-visible">
+            <div className="no-scrollbar flex gap-4 overflow-x-auto pb-2 lg:grid lg:grid-cols-5 lg:gap-4 lg:overflow-visible">
                 {/* Wins */}
                 <Card className="p-4 sm:p-5 flex-shrink-0 min-w-[180px] lg:min-w-0 transition-all hover:border-[color:var(--text-accent)]/30 hover:shadow-lg">
                     <div className="flex items-center justify-between">
@@ -193,25 +194,27 @@ export function PerformanceStats() {
                         Win streak
                     </div>
                 </Card>
-            </div>
 
-            {/* Earnings Card */}
-            <Card className="p-6 transition-all hover:border-[color:var(--text-accent)]/30 hover:shadow-lg">
-                <div className="flex items-center justify-between">
-                    <div>
-                        <p className="text-sm text-[color:var(--text-muted)] mb-1">Total Earnings</p>
-                        <p className="text-3xl font-bold text-[color:var(--text-primary)]">
-                            ${(stats.totalEarned / 1_000_000).toFixed(2)}
-                        </p>
-                        <p className="text-xs text-[color:var(--text-muted)]">USDC</p>
+                {/* Total Earnings */}
+                <Card className="p-4 sm:p-5 flex-shrink-0 min-w-[180px] lg:min-w-0 transition-all hover:border-[color:var(--text-accent)]/30 hover:shadow-lg">
+                    <div className="flex items-center justify-between">
+                        <div className="space-y-1">
+                            <p className="text-xs font-medium uppercase tracking-wide text-[color:var(--text-muted)] sm:text-sm">
+                                Total Earnings
+                            </p>
+                            <p className="text-2xl font-semibold text-[color:var(--text-primary)] sm:text-3xl">
+                                ${(stats.totalEarned / 1_000_000).toFixed(2)}
+                            </p>
+                        </div>
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-purple-500/20 to-pink-500/20 shadow-soft sm:h-12 sm:w-12">
+                            <DollarSign className="h-5 w-5 sm:h-6 sm:w-6 text-purple-500" />
+                        </div>
                     </div>
-                    <div className="w-16 h-16 rounded-2xl flex items-center justify-center bg-gradient-to-br from-purple-500/20 to-pink-500/20">
-                        <svg className="w-8 h-8 text-purple-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-                        </svg>
+                    <div className="mt-3 text-xs uppercase tracking-wide text-[color:var(--text-muted)]">
+                        USDC
                     </div>
-                </div>
-            </Card>
+                </Card>
+            </div>
         </div>
     );
 }
