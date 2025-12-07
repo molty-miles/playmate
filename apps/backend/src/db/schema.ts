@@ -45,6 +45,30 @@ export const gameModeEnum = pgEnum("game_mode", ["competitive", "free_play"]);
 
 export const aiDifficultyEnum = pgEnum("ai_difficulty", ["easy", "medium", "hard"]);
 
+export const tournamentStatusEnum = pgEnum("tournament_status", [
+  "registration",
+  "running",
+  "finalized",
+  "completed",
+  "cancelled",
+  "emergency",
+]);
+
+export const matchResultEnum = pgEnum("match_result", [
+  "pending",
+  "player_a_wins",
+  "player_b_wins",
+  "draw",
+]);
+
+export const evidenceTypeEnum = pgEnum("evidence_type", [
+  "move_log",
+  "timeout_proof",
+  "video_recording",
+  "screenshot",
+  "dispute_evidence",
+]);
+
 // Tables
 
 export const users = pgTable("users", {
@@ -150,6 +174,151 @@ export const leaderboard = pgTable("leaderboard", {
   updated_at: timestamp("updated_at").defaultNow().notNull(),
 });
 
+// ============ TOURNAMENT TABLES ============
+
+export const tournaments = pgTable("tournaments", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  contract_tournament_id: bigint("contract_tournament_id", { mode: "bigint" }).notNull().unique(),
+  contract_address: varchar("contract_address", { length: 42 }).notNull(),
+  name: varchar("name", { length: 100 }).notNull(),
+  description: text("description"),
+  game_type: gameTypeEnum("game_type").notNull(), // 'checkers' or 'chess'
+  tournament_type: integer("tournament_type").default(0).notNull(), // 0=Swiss, 1=SingleElimination
+  registration_mode: integer("registration_mode").default(0).notNull(), // 0=Free, 1=Paid
+  max_players: integer("max_players").notNull(),
+  entry_fee: bigint("entry_fee", { mode: "bigint" }).notNull(),
+  start_time: timestamp("start_time"),
+  registration_period: integer("registration_period").notNull(), // in seconds
+  current_round: integer("current_round").default(0).notNull(),
+  total_rounds: integer("total_rounds"),
+  bracket_size: integer("bracket_size"), // For Single Elimination
+  status: tournamentStatusEnum("status").default("registration").notNull(),
+  prize_pool: bigint("prize_pool", { mode: "bigint" }).default(BigInt(0)).notNull(),
+  platform_fee: bigint("platform_fee", { mode: "bigint" }).default(BigInt(0)).notNull(),
+  rebate_pool: bigint("rebate_pool", { mode: "bigint" }).default(BigInt(0)).notNull(),
+  creator_id: uuid("creator_id").references(() => users.id),
+  pairing_submitter: varchar("pairing_submitter", { length: 42 }).notNull(),
+  backend_oracle: varchar("backend_oracle", { length: 42 }).notNull(),
+  whitelist: json("whitelist"), // Array of addresses
+  passcode_hash: varchar("passcode_hash", { length: 66 }),
+  created_at: timestamp("created_at").defaultNow().notNull(),
+  started_at: timestamp("started_at"),
+  finalized_at: timestamp("finalized_at"),
+  completed_at: timestamp("completed_at"),
+}, (table) => ({
+  contractTournamentIdIdx: index("tournaments_contract_id_idx").on(table.contract_tournament_id),
+  statusIdx: index("tournaments_status_idx").on(table.status),
+  createdAtIdx: index("tournaments_created_at_idx").on(table.created_at),
+  statusCreatedAtIdx: index("tournaments_status_created_at_idx").on(table.status, table.created_at),
+}));
+
+export const tournament_players = pgTable("tournament_players", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tournament_id: uuid("tournament_id")
+    .notNull()
+    .references(() => tournaments.id, { onDelete: "cascade" }),
+  user_id: uuid("user_id")
+    .notNull()
+    .references(() => users.id),
+  wallet_address: varchar("wallet_address", { length: 42 }).notNull(),
+  score: integer("score").default(0).notNull(), // Doubled for half-points (e.g., 5.5 = 11)
+  buchholz_score: integer("buchholz_score").default(0).notNull(), // Tiebreaker score
+  has_withdrawn: integer("has_withdrawn").default(0).notNull(), // 0 = active, 1 = withdrawn
+  claimed_prize: integer("claimed_prize").default(0).notNull(), // 0 = not claimed, 1 = claimed
+  claimed_rebate: integer("claimed_rebate").default(0).notNull(), // 0 = not claimed, 1 = claimed
+  total_claimed: bigint("total_claimed", { mode: "bigint" }).default(BigInt(0)).notNull(),
+  registered_at: timestamp("registered_at").defaultNow().notNull(),
+}, (table) => ({
+  tournamentIdIdx: index("tournament_players_tournament_id_idx").on(table.tournament_id),
+  userIdIdx: index("tournament_players_user_id_idx").on(table.user_id),
+  tournamentUserIdx: index("tournament_players_tournament_user_idx").on(table.tournament_id, table.user_id),
+  scoreIdx: index("tournament_players_score_idx").on(table.tournament_id, table.score),
+}));
+
+export const tournament_matches = pgTable("tournament_matches", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tournament_id: uuid("tournament_id")
+    .notNull()
+    .references(() => tournaments.id, { onDelete: "cascade" }),
+  round: integer("round").notNull(),
+  match_index: integer("match_index").notNull(), // Index in contract matches array
+  player_a_id: uuid("player_a_id").references(() => users.id),
+  player_b_id: uuid("player_b_id").references(() => users.id), // NULL for bye
+  game_id: uuid("game_id").references(() => games.id), // Links to actual chess game
+  result: matchResultEnum("result").default("pending").notNull(),
+  recorded_onchain: integer("recorded_onchain").default(0).notNull(), // 0 = not recorded, 1 = recorded
+  onchain_txhash: varchar("onchain_txhash", { length: 66 }),
+  backend_proof_json: json("backend_proof_json"), // Evidence/proof data
+  created_at: timestamp("created_at").defaultNow().notNull(),
+  recorded_at: timestamp("recorded_at"),
+}, (table) => ({
+  tournamentIdIdx: index("tournament_matches_tournament_id_idx").on(table.tournament_id),
+  roundIdx: index("tournament_matches_round_idx").on(table.tournament_id, table.round),
+  gameIdIdx: index("tournament_matches_game_id_idx").on(table.game_id),
+  tournamentRoundMatchIdx: index("tournament_matches_t_r_m_idx").on(table.tournament_id, table.round, table.match_index),
+}));
+
+export const tournament_rounds = pgTable("tournament_rounds", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tournament_id: uuid("tournament_id")
+    .notNull()
+    .references(() => tournaments.id, { onDelete: "cascade" }),
+  round_number: integer("round_number").notNull(),
+  pairings_submitted: integer("pairings_submitted").default(0).notNull(), // 0 = not submitted, 1 = submitted
+  all_matches_completed: integer("all_matches_completed").default(0).notNull(), // 0 = in progress, 1 = completed
+  started_at: timestamp("started_at").defaultNow().notNull(),
+  completed_at: timestamp("completed_at"),
+}, (table) => ({
+  tournamentIdIdx: index("tournament_rounds_tournament_id_idx").on(table.tournament_id),
+  tournamentRoundIdx: index("tournament_rounds_t_r_idx").on(table.tournament_id, table.round_number),
+}));
+
+export const tournament_pairings_submissions = pgTable("tournament_pairings_submissions", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tournament_id: uuid("tournament_id")
+    .notNull()
+    .references(() => tournaments.id, { onDelete: "cascade" }),
+  round: integer("round").notNull(),
+  pairings_payload_hash: varchar("pairings_payload_hash", { length: 66 }).notNull(), // keccak256 hash
+  pairings_data: json("pairings_data").notNull(), // Full pairings array
+  seed: varchar("seed", { length: 66 }), // Deterministic seed for pairing generation
+  submitter_address: varchar("submitter_address", { length: 42 }).notNull(),
+  txhash: varchar("txhash", { length: 66 }).notNull(),
+  created_at: timestamp("created_at").defaultNow().notNull(),
+}, (table) => ({
+  tournamentIdIdx: index("tournament_pairings_tournament_id_idx").on(table.tournament_id),
+  tournamentRoundIdx: index("tournament_pairings_t_r_idx").on(table.tournament_id, table.round),
+  txhashIdx: index("tournament_pairings_txhash_idx").on(table.txhash),
+}));
+
+export const tournament_evidence = pgTable("tournament_evidence", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  match_id: uuid("match_id")
+    .notNull()
+    .references(() => tournament_matches.id, { onDelete: "cascade" }),
+  evidence_type: evidenceTypeEnum("evidence_type").notNull(),
+  ipfs_cid: varchar("ipfs_cid", { length: 100 }), // IPFS content identifier
+  s3_url: text("s3_url"), // S3 URL for video/screenshots
+  data_json: json("data_json"), // Inline evidence data (move logs, timestamps)
+  uploaded_at: timestamp("uploaded_at").defaultNow().notNull(),
+}, (table) => ({
+  matchIdIdx: index("tournament_evidence_match_id_idx").on(table.match_id),
+  evidenceTypeIdx: index("tournament_evidence_type_idx").on(table.evidence_type),
+}));
+
+// H-01 FIX: Nonce tracking table for backend restart persistence
+export const tournament_nonces = pgTable("tournament_nonces", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  tournament_address: varchar("tournament_address", { length: 42 }).notNull(),
+  signer_address: varchar("signer_address", { length: 42 }).notNull(),
+  nonce: integer("nonce").default(0).notNull(),
+  role: varchar("role", { length: 20 }).notNull(), // 'pairing' or 'oracle'
+  created_at: timestamp("created_at").defaultNow().notNull(),
+  updated_at: timestamp("updated_at").defaultNow().notNull(),
+}, (table) => ({
+  tournamentSignerIdx: index("tournament_nonces_t_s_idx").on(table.tournament_address, table.signer_address),
+}));
+
 // Relations
 
 export const usersRelations = relations(users, ({ many }) => ({
@@ -205,6 +374,72 @@ export const leaderboardRelations = relations(leaderboard, ({ one }) => ({
   }),
 }));
 
+// Tournament Relations
+export const tournamentsRelations = relations(tournaments, ({ one, many }) => ({
+  creator: one(users, {
+    fields: [tournaments.creator_id],
+    references: [users.id],
+  }),
+  players: many(tournament_players),
+  matches: many(tournament_matches),
+  rounds: many(tournament_rounds),
+  pairings: many(tournament_pairings_submissions),
+}));
+
+export const tournamentPlayersRelations = relations(tournament_players, ({ one }) => ({
+  tournament: one(tournaments, {
+    fields: [tournament_players.tournament_id],
+    references: [tournaments.id],
+  }),
+  user: one(users, {
+    fields: [tournament_players.user_id],
+    references: [users.id],
+  }),
+}));
+
+export const tournamentMatchesRelations = relations(tournament_matches, ({ one, many }) => ({
+  tournament: one(tournaments, {
+    fields: [tournament_matches.tournament_id],
+    references: [tournaments.id],
+  }),
+  playerA: one(users, {
+    fields: [tournament_matches.player_a_id],
+    references: [users.id],
+    relationName: "playerA",
+  }),
+  playerB: one(users, {
+    fields: [tournament_matches.player_b_id],
+    references: [users.id],
+    relationName: "playerB",
+  }),
+  game: one(games, {
+    fields: [tournament_matches.game_id],
+    references: [games.id],
+  }),
+  evidence: many(tournament_evidence),
+}));
+
+export const tournamentRoundsRelations = relations(tournament_rounds, ({ one }) => ({
+  tournament: one(tournaments, {
+    fields: [tournament_rounds.tournament_id],
+    references: [tournaments.id],
+  }),
+}));
+
+export const tournamentPairingsRelations = relations(tournament_pairings_submissions, ({ one }) => ({
+  tournament: one(tournaments, {
+    fields: [tournament_pairings_submissions.tournament_id],
+    references: [tournaments.id],
+  }),
+}));
+
+export const tournamentEvidenceRelations = relations(tournament_evidence, ({ one }) => ({
+  match: one(tournament_matches, {
+    fields: [tournament_evidence.match_id],
+    references: [tournament_matches.id],
+  }),
+}));
+
 // Type exports
 export type User = typeof users.$inferSelect;
 export type NewUser = typeof users.$inferInsert;
@@ -220,3 +455,25 @@ export type NewTransaction = typeof transactions.$inferInsert;
 
 export type LeaderboardEntry = typeof leaderboard.$inferSelect;
 export type NewLeaderboardEntry = typeof leaderboard.$inferInsert;
+
+// Tournament Type Exports
+export type Tournament = typeof tournaments.$inferSelect;
+export type NewTournament = typeof tournaments.$inferInsert;
+
+export type TournamentPlayer = typeof tournament_players.$inferSelect;
+export type NewTournamentPlayer = typeof tournament_players.$inferInsert;
+
+export type TournamentMatch = typeof tournament_matches.$inferSelect;
+export type NewTournamentMatch = typeof tournament_matches.$inferInsert;
+
+export type TournamentRound = typeof tournament_rounds.$inferSelect;
+export type NewTournamentRound = typeof tournament_rounds.$inferInsert;
+
+export type TournamentPairingsSubmission = typeof tournament_pairings_submissions.$inferSelect;
+export type NewTournamentPairingsSubmission = typeof tournament_pairings_submissions.$inferInsert;
+
+export type TournamentEvidence = typeof tournament_evidence.$inferSelect;
+export type NewTournamentEvidence = typeof tournament_evidence.$inferInsert;
+
+export type TournamentNonce = typeof tournament_nonces.$inferSelect;
+export type NewTournamentNonce = typeof tournament_nonces.$inferInsert;

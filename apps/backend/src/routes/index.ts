@@ -5,11 +5,15 @@ import { SignatureService } from "../services/SignatureService";
 import { GameService } from "../services/GameService";
 import { AppError } from "../middleware/errorHandler";
 import { logger } from "../utils/logger";
+import { tournamentRouter } from "./tournaments";
 
 export const apiRouter: ExpressRouter = Router();
 
 const signatureService = new SignatureService();
 const gameService = new GameService();
+
+// Mount tournament routes
+apiRouter.use("/tournaments", tournamentRouter);
 
 // Helper function to convert bigints to strings for JSON serialization
 function serializeBigInts(obj: any): any {
@@ -560,7 +564,7 @@ apiRouter.get("/metrics/memory", (req, res) => {
   const v8 = require('v8');
   const heapStats = v8.getHeapStatistics();
   const heapLimit = heapStats.heap_size_limit;
-  
+
   const heapUsedMB = Math.round(memUsage.heapUsed / 1024 / 1024);
   const heapTotalMB = Math.round(memUsage.heapTotal / 1024 / 1024);
   const heapLimitMB = Math.round(heapLimit / 1024 / 1024);

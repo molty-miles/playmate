@@ -320,6 +320,11 @@ export interface ServerToClientEvents {
   session: (session: SessionPayload) => void;
   error: (error: ErrorResponse) => void;
   game_settled_automatically: (data: { success: boolean; txHash?: string; error?: string }) => void;
+  // Tournament events
+  tournament_move_made: (data: { matchId: string; move: ChessMove; playerColor: PlayerColor; gameState: any }) => void;
+  tournament_invalid_move: (data: { matchId: string; reason: string }) => void;
+  tournament_match_completed: (data: { matchId: string; winner: PlayerColor }) => void;
+  tournament_match_timeout: (data: { matchId: string; timedOutPlayer: PlayerColor; winner: PlayerColor }) => void;
 }
 
 export interface ClientToServerEvents {
@@ -339,6 +344,12 @@ export interface ClientToServerEvents {
   chat_message: (data: { game_id: string; message: string }) => void;
   game_created_on_chain: (data: { game_id: string; tx_hash: string; contract_game_id: string }) => void;
   game_joined_on_chain: (data: { game_id: string; tx_hash: string; contract_game_id: string }) => void;
+  // Tournament events
+  join_tournament: (data: { tournamentId: string }) => void;
+  leave_tournament: (data: { tournamentId: string }) => void;
+  join_tournament_match: (data: { matchId: string }) => void;
+  leave_tournament_match: (data: { matchId: string }) => void;
+  tournament_make_move: (data: { matchId: string; move: ChessMove }) => void;
 }
 
 // API Response Types
@@ -378,4 +389,78 @@ export interface DashboardData {
   stats: UserStats;
   recentGames: Game[];
   activeGames: Game[];
+}
+
+// ==========================================
+// TOURNAMENT TYPES (CHTG Overhaul)
+// ==========================================
+
+export enum TournamentType {
+  SWISS = 0,
+  SINGLE_ELIMINATION = 1
+}
+
+export enum RegistrationMode {
+  FREE = 0,
+  PAID = 1
+}
+
+export enum TournamentStatus {
+  REGISTRATION = 'registration',
+  ACTIVE = 'active',
+  COMPLETED = 'completed',
+  CANCELLED = 'cancelled'
+}
+
+export interface PrizeDistribution {
+  firstPlaceBps: number;
+  secondPlaceBps: number;
+  thirdPlaceBps: number;
+  fourthPlaceBps: number;
+  platformFeeBps: number;
+}
+
+export interface CreateTournamentParams {
+  name: string;
+  description: string;
+  gameType: GameType; // 'checkers' or 'chess'
+  tournamentType: TournamentType;
+  registrationMode: RegistrationMode;
+  maxPlayers: number;
+  entryFee: string; // In ETH/USDC (wei or appropriate unit string)
+  startTime: number; // Unix timestamp
+  endTime: number; // Unix timestamp
+  autoStart: boolean;
+  minPlayers: number;
+  bracketSize: number;
+  prizes: PrizeDistribution;
+  whitelist?: string[];
+  passcodeHash?: string; // bytes32 hex string
+}
+
+export interface TournamentContractConfig {
+  tournamentType: number;
+  name: string;
+  description: string;
+  maxPlayers: bigint;
+  registrationMode: number;
+  entryFee: bigint;
+  startTime: bigint;
+  endTime: bigint;
+  host: string;
+  gameAddress: string;
+  seedingMode: number;
+  whitelist: string[];
+  passcodeHash: string;
+  prizes: {
+    firstPlaceBps: bigint;
+    secondPlaceBps: bigint;
+    thirdPlaceBps: bigint;
+    fourthPlaceBps: bigint;
+    platformFeeBps: bigint;
+  };
+  autoStart: boolean;
+  minPlayers: bigint;
+  seedList: string[];
+  bracketSize: bigint;
 }

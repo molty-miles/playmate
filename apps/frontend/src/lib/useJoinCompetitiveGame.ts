@@ -64,18 +64,18 @@ export function useJoinCompetitiveGame() {
             setTxHash(hash);
         } catch (err: any) {
             console.error('❌ Error joining game on-chain:', err);
-            
+
             // Check if user rejected the transaction
             const errorMessage = err.message || '';
             const isUserRejection = errorMessage.toLowerCase().includes('user rejected') ||
-                                   errorMessage.toLowerCase().includes('user denied');
-            
+                errorMessage.toLowerCase().includes('user denied');
+
             if (isUserRejection) {
                 setError('Transaction cancelled by user');
             } else {
                 setError(err.message || 'Failed to join game on-chain');
             }
-            
+
             // Reset all state to stop auto-retry loop
             setStep('idle');
             setContractGameId(null);
@@ -151,11 +151,11 @@ export function useJoinCompetitiveGame() {
     useEffect(() => {
         if (isGameJoinError && gameJoinError && step === 'joining') {
             console.error('❌ Game join transaction failed:', gameJoinError);
-            
+
             // Check if it's an execution revert error
             const errorMessage = gameJoinError.message || 'Unknown error';
             const isExecutionRevert = errorMessage.toLowerCase().includes('execution reverted');
-            
+
             if (isExecutionRevert) {
                 setError(
                     'Transaction failed - the game may not be available. Please try joining another game.'
@@ -163,7 +163,7 @@ export function useJoinCompetitiveGame() {
             } else {
                 setError(`Transaction failed: ${errorMessage}`);
             }
-            
+
             // CRITICAL: Reset ALL state to prevent retry loop
             setStep('idle');
             setTxHash(undefined);
@@ -178,7 +178,7 @@ export function useJoinCompetitiveGame() {
     // Effect: Debug logging for transaction status changes
     useEffect(() => {
         if (!txHash) return;
-        
+
         console.log('🔍 Join transaction status update:', {
             txHash,
             step,
@@ -204,7 +204,7 @@ export function useJoinCompetitiveGame() {
         if (!txHash || !isWaitingForJoin || isGameJoinedOnChain) return;
 
         console.log('⏰ Setting join transaction timeout timer (90 seconds)');
-        
+
         // Set a timeout for transaction confirmation (90 seconds)
         const timeoutId = setTimeout(() => {
             if (!isGameJoinedOnChain && step === 'joining') {
@@ -225,7 +225,7 @@ export function useJoinCompetitiveGame() {
     useEffect(() => {
         // Guard: Only proceed if transaction is confirmed and we're in the joining step
         if (!isGameJoinedOnChain || step !== 'joining') return;
-        
+
         // Guard: Ensure we have all required data
         if (!socket || !backendGameId || !txHash || !contractGameId) {
             console.error('❌ Missing required data for backend notification:', {
@@ -255,7 +255,7 @@ export function useJoinCompetitiveGame() {
                 setStep('notifying');
 
                 // Notify backend that game was joined on-chain
-                socket.emit('game_joined_on_chain', {
+                (socket as any).emit('game_joined_on_chain', {
                     game_id: backendGameId,
                     tx_hash: txHash,
                     contract_game_id: contractGameId,
@@ -282,16 +282,16 @@ export function useJoinCompetitiveGame() {
                 setStep('complete');
             } catch (err: any) {
                 console.error('❌ Error notifying backend:', err);
-                
+
                 // Retry logic
                 if (notificationAttemptCountRef.current < MAX_NOTIFICATION_ATTEMPTS) {
                     notificationAttemptCountRef.current++;
                     console.log(`🔄 Retrying backend notification (attempt ${notificationAttemptCountRef.current}/${MAX_NOTIFICATION_ATTEMPTS})...`);
-                    
+
                     // Retry after a short delay with exponential backoff
                     setTimeout(() => {
                         if (!hasNotifiedBackendRef.current && socket && contractGameId) {
-                            socket.emit('game_joined_on_chain', {
+                            (socket as any).emit('game_joined_on_chain', {
                                 game_id: backendGameId,
                                 tx_hash: txHash,
                                 contract_game_id: contractGameId,

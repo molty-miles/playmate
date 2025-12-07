@@ -5,6 +5,7 @@ import { AIService, ChessAIService } from "../services/AIService";
 import { autoSettlementService } from "../services/AutoSettlementService";
 import { logger } from "../utils/logger";
 import { AuthenticatedSocket } from "../middleware/socketAuth";
+import { setupTournamentSocketHandlers } from "./tournamentHandlers";
 import { GameEngine } from "@onchain-checkers/game-engine";
 import { ChessEngine } from "@onchain-checkers/chess-engine";
 import { aiMoveQueue } from "../utils/AIMoveQueue";
@@ -212,7 +213,7 @@ async function attemptAutoSettlement(game: Game, io: Server) {
   try {
     // Determine outcome based on winner
     let outcome: 'host' | 'opponent' | 'draw';
-    
+
     if (game.winner_id === null) {
       outcome = 'draw';
     } else if (game.winner_id === game.player1_id) {
@@ -220,8 +221,8 @@ async function attemptAutoSettlement(game: Game, io: Server) {
     } else if (game.winner_id === game.player2_id) {
       outcome = 'opponent';
     } else {
-      logger.error('Invalid winner_id in game', { 
-        gameId: game.id, 
+      logger.error('Invalid winner_id in game', {
+        gameId: game.id,
         winnerId: game.winner_id,
         player1: game.player1_id,
         player2: game.player2_id,
@@ -289,6 +290,10 @@ async function attemptAutoSettlement(game: Game, io: Server) {
 
 export function setupSocketHandlers(io: Server) {
   let activeGamesBroadcastTimeout: NodeJS.Timeout | null = null;
+
+  // Setup tournament socket handlers
+  const tournamentEmitters = setupTournamentSocketHandlers(io);
+  logger.info("Tournament socket handlers initialized");
 
   // Note: Socket.IO has built-in ping/pong heartbeat mechanism configured in index.ts
   // No need for custom heartbeat - Socket.IO will handle connection health automatically
@@ -411,7 +416,7 @@ export function setupSocketHandlers(io: Server) {
           code: "CREATE_GAME_ERROR",
           message: error.message || "Failed to create game",
         });
-        
+
         // Call the callback with error response (for frontend hook)
         if (callback && typeof callback === 'function') {
           callback({ success: false, error: error.message || "Failed to create game" });
@@ -466,7 +471,7 @@ export function setupSocketHandlers(io: Server) {
 
         // Update game with contract_game_id
         const updatedGame = await gameService.updateContractGameId(data.game_id, data.contract_game_id);
-        
+
         // Emit game_updated event to notify the creator that the game is ready
         socket.emit("game_updated", updatedGame);
         logger.info(`✅ Emitted game_updated event for game ${data.game_id}`, { contract_game_id: data.contract_game_id });

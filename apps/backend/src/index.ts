@@ -47,7 +47,7 @@ const io = new Server(httpServer, {
       if (!origin) {
         return callback(null, true);
       }
-      
+
       // Check if origin is in allowed list
       const isAllowed = allowedOrigins.some(allowed => {
         if (allowed === "*") return true;
@@ -58,7 +58,7 @@ const io = new Server(httpServer, {
         }
         return origin === allowed;
       });
-      
+
       if (isAllowed) {
         callback(null, true);
       } else {
@@ -220,8 +220,14 @@ async function startServer() {
   try {
     const { initializeContract } = await import("./utils/contractInitializer");
     await initializeContract();
+
+    // Start Tournament Event Listener
+    const { TournamentEventListener } = await import("./services/TournamentEventListener");
+    const tournamentListener = new TournamentEventListener();
+    await tournamentListener.start();
+    logger.info("🏆 Tournament Event Listener started");
   } catch (error: any) {
-    logger.error("❌ Contract initialization failed (non-fatal):", {
+    logger.error("❌ Contract/Tournament initialization failed (non-fatal):", {
       error: error.message,
       stack: error.stack,
     });

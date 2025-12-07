@@ -72,12 +72,12 @@ export function useCreateCompetitiveGame() {
         isPending: isCreatingGame,
     } = useCreateGame();
 
-    const { 
-        isLoading: isWaitingForGameCreation, 
-        isSuccess: isGameCreatedOnChain, 
-        isError: isGameCreationError, 
+    const {
+        isLoading: isWaitingForGameCreation,
+        isSuccess: isGameCreatedOnChain,
+        isError: isGameCreationError,
         error: gameCreationError,
-        data: receipt 
+        data: receipt
     } = useTransactionConfirmation(txHash);
 
     const [error, setError] = useState<string | null>(null);
@@ -89,10 +89,10 @@ export function useCreateCompetitiveGame() {
     useEffect(() => {
         if (isGameCreationError && gameCreationError) {
             console.error('❌ Game creation transaction failed:', gameCreationError);
-            
+
             const parsedError = parseTransactionError(gameCreationError);
             const errorMessage = formatErrorMessage(parsedError);
-            
+
             console.error('🚨 Parsed transaction error:', parsedError);
             setError(errorMessage);
             setStep('idle');
@@ -174,7 +174,7 @@ export function useCreateCompetitiveGame() {
                         contract_game_id: contractGameId.toString(),
                     });
 
-                    socket.emit('game_created_on_chain', {
+                    (socket as any).emit('game_created_on_chain', {
                         game_id: backendGameId,
                         tx_hash: txHash,
                         contract_game_id: contractGameId.toString(),
@@ -222,10 +222,10 @@ export function useCreateCompetitiveGame() {
             setTxHash(hash);
         } catch (err: any) {
             console.error('❌ Error creating game on-chain:', err);
-            
+
             const parsedError = parseTransactionError(err);
             const errorMessage = formatErrorMessage(parsedError);
-            
+
             console.error('🚨 Parsed error:', parsedError);
             setError(errorMessage);
             setStep('idle');
@@ -241,14 +241,14 @@ export function useCreateCompetitiveGame() {
                 step,
                 needsApproval,
             });
-            
+
             // Force refetch balance and allowance to ensure we have the latest values
             Promise.all([refetchBalance(), refetchAllowance()]).then(([balanceResult, allowanceResult]) => {
                 const currentBalance = balanceResult.data || 0n;
                 const currentAllowance = allowanceResult.data || 0n;
                 const requiredAmount = BigInt(stakeAmount * 1_000_000); // Convert to USDC base units
                 const actuallyNeedsApproval = currentAllowance < requiredAmount;
-                
+
                 console.log('🔍 Balance and allowance check result:', {
                     currentBalance: currentBalance.toString(),
                     balanceUSDC: Number(currentBalance) / 1_000_000,
@@ -258,7 +258,7 @@ export function useCreateCompetitiveGame() {
                     needsApproval: actuallyNeedsApproval,
                     hasEnoughBalance: currentBalance >= requiredAmount,
                 });
-                
+
                 // Check if user has enough USDC balance
                 if (currentBalance < requiredAmount) {
                     const balanceUSDC = Number(currentBalance) / 1_000_000;
@@ -268,12 +268,12 @@ export function useCreateCompetitiveGame() {
                     setStep('idle');
                     return;
                 }
-                
+
                 if (actuallyNeedsApproval) {
                     console.log('📝 Approval needed, requesting approval');
                     setStep('approving');
                     console.log('📤 Calling approveAsync() function...');
-                    
+
                     // Use approveAsync for better control and error handling
                     approveAsync()
                         .then((hash) => {
@@ -283,10 +283,10 @@ export function useCreateCompetitiveGame() {
                         })
                         .catch((error) => {
                             console.error('❌ Approval failed:', error);
-                            
+
                             const parsedError = parseTransactionError(error);
                             const errorMessage = formatErrorMessage(parsedError);
-                            
+
                             console.error('🚨 Parsed approval error:', parsedError);
                             setError(errorMessage);
                             setStep('idle');
@@ -300,17 +300,17 @@ export function useCreateCompetitiveGame() {
                 // If we can't check allowance, assume we need approval
                 console.log('⚠️ Assuming approval is needed due to error');
                 setStep('approving');
-                
+
                 approveAsync()
                     .then((hash) => {
                         console.log('✅ Approval transaction submitted:', hash);
                     })
                     .catch((approvalError) => {
                         console.error('❌ Approval failed:', approvalError);
-                        
+
                         const parsedError = parseTransactionError(approvalError);
                         const errorMessage = formatErrorMessage(parsedError);
-                        
+
                         console.error('🚨 Parsed approval error:', parsedError);
                         setError(errorMessage);
                         setStep('idle');
@@ -357,7 +357,9 @@ export function useCreateCompetitiveGame() {
             console.log('📤 Step 1: Requesting backend to create game record');
             setStep('requesting_backend');
 
-            socket.emit(
+            // Use type assertion for socket.emit with callback (Socket.IO acknowledgement pattern)
+            // The callback is passed as a third argument per Socket.IO's acknowledgement pattern
+            (socket as any).emit(
                 'create_game',
                 {
                     rule_type: params.ruleType,
@@ -368,9 +370,9 @@ export function useCreateCompetitiveGame() {
                         ? params.allowedOpponentAddress
                         : null,
                 },
-                (response: any) => {
-                    if (response.success) {
-                        const backendGame: BackendGameCreatedData = response.data;
+                (response: { success: boolean; data?: BackendGameCreatedData; error?: string }) => {
+                    if (response.success && response.data) {
+                        const backendGame = response.data;
                         console.log('✅ Backend game created:', backendGame.id);
                         setBackendGameId(backendGame.id);
                         // Approval check will happen in useEffect after state updates

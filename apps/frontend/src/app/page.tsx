@@ -19,12 +19,12 @@ const GameRoom = dynamic(() => import("@/components/GameRoom").then(mod => ({ de
   ssr: false
 });
 
-const Dashboard = dynamic(() => import("@/components/Dashboard").then(mod => ({ default: mod.Dashboard })), {
+const LiveGamePage = dynamic(() => import("@/components/LiveGamePage").then(mod => ({ default: mod.LiveGamePage })), {
   loading: () => <div className="flex items-center justify-center p-8"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[color:var(--text-primary)]"></div></div>,
   ssr: false
 });
 
-const ActiveGames = dynamic(() => import("@/components/ActiveGames").then(mod => ({ default: mod.ActiveGames })), {
+const AccountPage = dynamic(() => import("@/components/AccountPage").then(mod => ({ default: mod.AccountPage })), {
   loading: () => <div className="flex items-center justify-center p-8"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[color:var(--text-primary)]"></div></div>,
   ssr: false
 });
@@ -40,6 +40,16 @@ const ChessLobby = dynamic(() => import("@/components/ChessLobby").then(mod => (
 });
 
 const ChessFreePlayLobby = dynamic(() => import("@/components/ChessFreePlayLobby").then(mod => ({ default: mod.ChessFreePlayLobby })), {
+  loading: () => <div className="flex items-center justify-center p-8"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[color:var(--text-primary)]"></div></div>,
+  ssr: false
+});
+
+const TournamentLobby = dynamic(() => import("@/components/TournamentLobby").then(mod => ({ default: mod.TournamentLobby })), {
+  loading: () => <div className="flex items-center justify-center p-8"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[color:var(--text-primary)]"></div></div>,
+  ssr: false
+});
+
+const TournamentDetails = dynamic(() => import("@/components/TournamentDetails").then(mod => ({ default: mod.TournamentDetails })), {
   loading: () => <div className="flex items-center justify-center p-8"><div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[color:var(--text-primary)]"></div></div>,
   ssr: false
 });
@@ -65,19 +75,21 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { cn } from "@/lib/utils";
 import {
   AlertCircle,
-  BarChart3,
   Check,
   Copy,
   Gamepad2,
   LogOut,
   MoonStar,
+  Radio,
   Sparkles,
   SunMedium,
-  UsersRound,
+  Trophy,
+  User,
   Wallet,
 } from "lucide-react";
+import { usePrivy } from "@privy-io/react-auth";
 
-type View = "play" | "practice" | "active" | "stats" | "game";
+type View = "play" | "tournaments" | "practice" | "live" | "account" | "game";
 type LobbyView = Exclude<View, "game">;
 
 type NavItem = {
@@ -88,9 +100,10 @@ type NavItem = {
 
 const NAV_ITEMS: NavItem[] = [
   { value: "play", label: "Play", icon: Gamepad2 },
+  { value: "tournaments", label: "Tournaments", icon: Trophy },
   { value: "practice", label: "Practice", icon: Sparkles },
-  { value: "active", label: "Active", icon: UsersRound },
-  { value: "stats", label: "Stats", icon: BarChart3 },
+  { value: "live", label: "Live Game", icon: Radio },
+  { value: "account", label: "Account", icon: User },
 ];
 
 export default function Home() {
@@ -112,6 +125,10 @@ export default function Home() {
   // Game type tabs for Play and Practice sections
   const [playGameTab, setPlayGameTab] = useState<"checkers" | "chess">("checkers");
   const [practiceGameTab, setPracticeGameTab] = useState<"checkers" | "chess">("checkers");
+
+  // Tournament state
+  const [selectedTournamentId, setSelectedTournamentId] = useState<string | null>(null);
+  const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!socket) return;
@@ -292,7 +309,7 @@ export default function Home() {
         </div>
       );
     }
-    
+
     // Show wallet connect button for non-Farcaster users or if auto-connect timed out
     return (
       <div className="min-h-screen flex items-center justify-center bg-[color:var(--bg-primary)] px-4">
@@ -309,8 +326,8 @@ export default function Home() {
               <CardTitle className="text-3xl">Onchain Checkers</CardTitle>
             </div>
             <CardDescription>
-              {isFarcaster && showManualConnect 
-                ? "Please connect your wallet to continue" 
+              {isFarcaster && showManualConnect
+                ? "Please connect your wallet to continue"
                 : "Stake. Play. Win."}
             </CardDescription>
           </CardHeader>
@@ -527,6 +544,21 @@ export default function Home() {
             )}
           </div>
         )}
+        {currentView === "tournaments" && (
+          <div className="space-y-6">
+            {!selectedTournamentId ? (
+              <TournamentLobby
+                onTournamentSelected={(tournamentId) => setSelectedTournamentId(tournamentId)}
+              />
+            ) : (
+              <TournamentDetails
+                tournamentId={selectedTournamentId}
+                onBack={() => setSelectedTournamentId(null)}
+                onMatchSelected={(matchId) => setSelectedMatchId(matchId)}
+              />
+            )}
+          </div>
+        )}
         {currentView === "practice" && (
           <div className="space-y-6">
             {/* Game Type Tabs for Practice */}
@@ -565,8 +597,16 @@ export default function Home() {
             )}
           </div>
         )}
-        {currentView === "active" && <ActiveGames onGameJoined={handleGameJoined} />}
-        {currentView === "stats" && <Dashboard />}
+        {currentView === "live" && (
+          <LiveGamePage
+            onGameJoined={handleGameJoined}
+            onTournamentSelected={(tournamentId) => {
+              setSelectedTournamentId(tournamentId);
+              setCurrentView("tournaments");
+            }}
+          />
+        )}
+        {currentView === "account" && <AccountPage />}
         {currentView === "game" && currentGameId && (
           <GameRoom
             key={currentGameId}
@@ -630,7 +670,7 @@ export default function Home() {
       >
         <div className="flex items-center justify-around px-3 py-3">
           {NAV_ITEMS.map(({ value, label, icon: Icon }) => {
-            const active = currentView === value || (isGameScreen && value === "active");
+            const active = currentView === value || (isGameScreen && value === "live");
             return (
               <Button
                 key={value}

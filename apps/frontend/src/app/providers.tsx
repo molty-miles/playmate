@@ -8,6 +8,12 @@ import { ThemeProvider } from "@/lib/ThemeContext";
 import { useSocket } from "@/lib/useSocket";
 import { BackgroundMusic } from "@/components/BackgroundMusic";
 import { useFarcasterContext } from "@/lib/farcaster";
+import { PrivyProvider } from "@privy-io/react-auth";
+import { base, baseSepolia } from "wagmi/chains";
+
+// Determine the chain based on environment
+const chainId = Number(process.env.NEXT_PUBLIC_CHAIN_ID) || 84532;
+const defaultChain = chainId === 8453 ? base : baseSepolia;
 
 function SocketInitializer({ children }: { children: React.ReactNode }) {
   const { address, isConnected } = useAccount();
@@ -37,10 +43,6 @@ function SocketInitializer({ children }: { children: React.ReactNode }) {
           stack: event.reason.stack,
         });
       }
-
-      // Prevent default browser behavior (logging to console)
-      // We've already logged it with more details
-      // event.preventDefault();
     };
 
     window.addEventListener("unhandledrejection", handleUnhandledRejection);
@@ -208,18 +210,42 @@ export function Providers({ children }: { children: React.ReactNode }) {
   }, []);
 
   return (
-    <WagmiProvider config={config}>
-      <QueryClientProvider client={queryClient}>
-        <ThemeProvider>
-          {isMounted ? (
-            <SocketInitializer>
-              {children}
-            </SocketInitializer>
-          ) : (
-            children
-          )}
-        </ThemeProvider>
-      </QueryClientProvider>
-    </WagmiProvider>
+    <PrivyProvider
+      appId={process.env.NEXT_PUBLIC_PRIVY_APP_ID || ""}
+      config={{
+        // Appearance
+        appearance: {
+          theme: "dark",
+          accentColor: "#6366f1",
+          logo: "/logo.png",
+        },
+        // Login methods
+        loginMethods: ["email", "google", "twitter", "discord", "farcaster", "wallet"],
+        // Embedded wallet configuration
+        embeddedWallets: {
+          ethereum: {
+            createOnLogin: "users-without-wallets",
+          },
+        },
+        // Default chain
+        defaultChain: defaultChain,
+        // Supported chains
+        supportedChains: [base, baseSepolia],
+      }}
+    >
+      <WagmiProvider config={config}>
+        <QueryClientProvider client={queryClient}>
+          <ThemeProvider>
+            {isMounted ? (
+              <SocketInitializer>
+                {children}
+              </SocketInitializer>
+            ) : (
+              children
+            )}
+          </ThemeProvider>
+        </QueryClientProvider>
+      </WagmiProvider>
+    </PrivyProvider>
   );
 }

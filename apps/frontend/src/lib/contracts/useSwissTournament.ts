@@ -1,0 +1,419 @@
+/**
+ * Hook for interacting with SwissTournament contract
+ * Handles player registration, prize claims, and tournament info
+ * 
+ * M-01 FIX: Updated ABI to match actual compiled contract
+ */
+
+import { useCallback, useState } from 'react';
+import { useAccount, useWriteContract, useReadContract } from 'wagmi';
+import { keccak256, toBytes } from 'viem';
+
+// Updated ABI from compiled SwissTournament contract
+const SWISS_TOURNAMENT_ABI = [
+    // Registration functions
+    {
+        inputs: [],
+        name: 'registerPlayer',
+        outputs: [],
+        stateMutability: 'nonpayable',
+        type: 'function',
+    },
+    {
+        inputs: [{ name: 'passcode', type: 'bytes32' }],
+        name: 'registerPlayer',
+        outputs: [],
+        stateMutability: 'nonpayable',
+        type: 'function',
+    },
+    // Game ID registration
+    {
+        inputs: [
+            { name: 'matchIndex', type: 'uint256' },
+            { name: 'gameId', type: 'bytes32' },
+        ],
+        name: 'registerGameId',
+        outputs: [],
+        stateMutability: 'nonpayable',
+        type: 'function',
+    },
+    // Tournament info
+    {
+        inputs: [],
+        name: 'getTournamentInfo',
+        outputs: [
+            { name: 'name', type: 'string' },
+            { name: 'tournamentState', type: 'uint8' },
+            { name: 'registeredCount', type: 'uint256' },
+            { name: 'round', type: 'uint256' },
+            { name: 'vaultAddress', type: 'address' },
+        ],
+        stateMutability: 'view',
+        type: 'function',
+    },
+    // Player data
+    {
+        inputs: [{ name: '', type: 'address' }],
+        name: 'players',
+        outputs: [
+            { name: 'score', type: 'uint32' },
+            { name: 'lastActiveRound', type: 'uint32' },
+            { name: 'registered', type: 'bool' },
+            { name: 'withdrawn', type: 'bool' },
+        ],
+        stateMutability: 'view',
+        type: 'function',
+    },
+    // Counts
+    {
+        inputs: [],
+        name: 'getPlayerCount',
+        outputs: [{ name: '', type: 'uint256' }],
+        stateMutability: 'view',
+        type: 'function',
+    },
+    {
+        inputs: [],
+        name: 'getMatchCount',
+        outputs: [{ name: '', type: 'uint256' }],
+        stateMutability: 'view',
+        type: 'function',
+    },
+    // Match data
+    {
+        inputs: [{ name: '', type: 'uint256' }],
+        name: 'matches',
+        outputs: [
+            { name: 'playerA', type: 'address' },
+            { name: 'playerB', type: 'address' },
+            { name: 'round', type: 'uint16' },
+            { name: 'result', type: 'uint8' },
+            { name: 'recorded', type: 'bool' },
+        ],
+        stateMutability: 'view',
+        type: 'function',
+    },
+    // State
+    {
+        inputs: [],
+        name: 'state',
+        outputs: [{ name: '', type: 'uint8' }],
+        stateMutability: 'view',
+        type: 'function',
+    },
+    {
+        inputs: [],
+        name: 'currentRound',
+        outputs: [{ name: '', type: 'uint256' }],
+        stateMutability: 'view',
+        type: 'function',
+    },
+    {
+        inputs: [],
+        name: 'tournamentId',
+        outputs: [{ name: '', type: 'uint256' }],
+        stateMutability: 'view',
+        type: 'function',
+    },
+    // Nonce and Domain Separator (for signature verification)
+    {
+        inputs: [{ name: 'signer', type: 'address' }],
+        name: 'getNonce',
+        outputs: [{ name: '', type: 'uint256' }],
+        stateMutability: 'view',
+        type: 'function',
+    },
+    {
+        inputs: [],
+        name: 'DOMAIN_SEPARATOR',
+        outputs: [{ name: '', type: 'bytes32' }],
+        stateMutability: 'view',
+        type: 'function',
+    },
+    // Whitelist check
+    {
+        inputs: [{ name: '', type: 'address' }],
+        name: 'isWhitelisted',
+        outputs: [{ name: '', type: 'bool' }],
+        stateMutability: 'view',
+        type: 'function',
+    },
+    // Events
+    {
+        anonymous: false,
+        inputs: [
+            { indexed: true, name: 'player', type: 'address' },
+            { indexed: false, name: 'timestamp', type: 'uint256' },
+        ],
+        name: 'PlayerRegistered',
+        type: 'event',
+    },
+    {
+        anonymous: false,
+        inputs: [
+            { indexed: true, name: 'tournamentId', type: 'uint256' },
+            { indexed: false, name: 'timestamp', type: 'uint256' },
+        ],
+        name: 'TournamentStarted',
+        type: 'event',
+    },
+    {
+        anonymous: false,
+        inputs: [
+            { indexed: true, name: 'matchIndex', type: 'uint256' },
+            { indexed: true, name: 'playerA', type: 'address' },
+            { indexed: true, name: 'playerB', type: 'address' },
+            { indexed: false, name: 'result', type: 'uint8' },
+        ],
+        name: 'MatchRecorded',
+        type: 'event',
+    },
+    {
+        anonymous: false,
+        inputs: [
+            { indexed: true, name: 'tournamentId', type: 'uint256' },
+            { indexed: false, name: 'winners', type: 'address[]' },
+            { indexed: false, name: 'totalPrizeDistributed', type: 'uint256' },
+        ],
+        name: 'TournamentCompleted',
+        type: 'event',
+    },
+    {
+        anonymous: false,
+        inputs: [
+            { indexed: true, name: 'gameId', type: 'bytes32' },
+            { indexed: true, name: 'matchIndex', type: 'uint256' },
+            { indexed: false, name: 'registrant', type: 'address' },
+        ],
+        name: 'GameIdRegistered',
+        type: 'event',
+    },
+] as const;
+
+// Tournament state enum
+export enum TournamentState {
+    Registration = 0,
+    Active = 1,
+    Completed = 2,
+    Cancelled = 3,
+}
+
+interface TournamentInfo {
+    name: string;
+    state: TournamentState;
+    registeredCount: number;
+    currentRound: number;
+    vaultAddress: `0x${string}`;
+}
+
+interface PlayerInfo {
+    score: number;
+    lastActiveRound: number;
+    registered: boolean;
+    withdrawn: boolean;
+}
+
+interface MatchInfo {
+    playerA: `0x${string}`;
+    playerB: `0x${string}`;
+    round: number;
+    result: number;
+    recorded: boolean;
+}
+
+export function useSwissTournament(tournamentAddress: `0x${string}` | undefined) {
+    const { address } = useAccount();
+    const [error, setError] = useState<string | null>(null);
+
+    const { writeContractAsync } = useWriteContract();
+
+    // Read tournament info
+    const { data: tournamentInfoRaw, refetch: refetchTournamentInfo } = useReadContract({
+        address: tournamentAddress,
+        abi: SWISS_TOURNAMENT_ABI,
+        functionName: 'getTournamentInfo',
+        query: {
+            enabled: !!tournamentAddress,
+        },
+    });
+
+    // Read player info
+    const { data: playerInfoRaw, refetch: refetchPlayerInfo } = useReadContract({
+        address: tournamentAddress,
+        abi: SWISS_TOURNAMENT_ABI,
+        functionName: 'players',
+        args: address ? [address] : undefined,
+        query: {
+            enabled: !!tournamentAddress && !!address,
+        },
+    });
+
+    // Read player count
+    const { data: playerCount, refetch: refetchPlayerCount } = useReadContract({
+        address: tournamentAddress,
+        abi: SWISS_TOURNAMENT_ABI,
+        functionName: 'getPlayerCount',
+        query: {
+            enabled: !!tournamentAddress,
+        },
+    });
+
+    // Read match count
+    const { data: matchCount, refetch: refetchMatchCount } = useReadContract({
+        address: tournamentAddress,
+        abi: SWISS_TOURNAMENT_ABI,
+        functionName: 'getMatchCount',
+        query: {
+            enabled: !!tournamentAddress,
+        },
+    });
+
+    // Register player (public tournament, no passcode)
+    const registerPlayer = useCallback(
+        async () => {
+            if (!tournamentAddress) {
+                setError('Tournament address not provided');
+                return null;
+            }
+
+            if (!address) {
+                setError('Wallet not connected');
+                return null;
+            }
+
+            try {
+                setError(null);
+
+                const hash = await writeContractAsync({
+                    address: tournamentAddress,
+                    abi: SWISS_TOURNAMENT_ABI,
+                    functionName: 'registerPlayer',
+                    args: [],
+                });
+
+                console.log('Player registration transaction sent:', hash);
+                return hash;
+            } catch (err: unknown) {
+                const errorMessage = err instanceof Error ? err.message : 'Failed to register player';
+                console.error('Error registering player:', err);
+                setError(errorMessage);
+                return null;
+            }
+        },
+        [tournamentAddress, address, writeContractAsync]
+    );
+
+    // Register player with passcode (private tournament)
+    const registerPlayerWithPasscode = useCallback(
+        async (passcode: string) => {
+            if (!tournamentAddress) {
+                setError('Tournament address not provided');
+                return null;
+            }
+
+            if (!address) {
+                setError('Wallet not connected');
+                return null;
+            }
+
+            try {
+                setError(null);
+
+                // Hash the passcode to bytes32
+                const passcodeHash = keccak256(toBytes(passcode));
+
+                const hash = await writeContractAsync({
+                    address: tournamentAddress,
+                    abi: SWISS_TOURNAMENT_ABI,
+                    functionName: 'registerPlayer',
+                    args: [passcodeHash],
+                });
+
+                console.log('Player registration (with passcode) transaction sent:', hash);
+                return hash;
+            } catch (err: unknown) {
+                const errorMessage = err instanceof Error ? err.message : 'Failed to register player';
+                console.error('Error registering player:', err);
+                setError(errorMessage);
+                return null;
+            }
+        },
+        [tournamentAddress, address, writeContractAsync]
+    );
+
+    // Register game ID for a match
+    const registerGameId = useCallback(
+        async (matchIndex: number, gameId: `0x${string}`) => {
+            if (!tournamentAddress) {
+                setError('Tournament address not provided');
+                return null;
+            }
+
+            try {
+                setError(null);
+
+                const hash = await writeContractAsync({
+                    address: tournamentAddress,
+                    abi: SWISS_TOURNAMENT_ABI,
+                    functionName: 'registerGameId',
+                    args: [BigInt(matchIndex), gameId],
+                });
+
+                console.log('Game ID registration transaction sent:', hash);
+                return hash;
+            } catch (err: unknown) {
+                const errorMessage = err instanceof Error ? err.message : 'Failed to register game ID';
+                console.error('Error registering game ID:', err);
+                setError(errorMessage);
+                return null;
+            }
+        },
+        [tournamentAddress, writeContractAsync]
+    );
+
+    // Parse tournament info
+    const tournamentInfo: TournamentInfo | null = tournamentInfoRaw
+        ? {
+            name: tournamentInfoRaw[0],
+            state: tournamentInfoRaw[1] as TournamentState,
+            registeredCount: Number(tournamentInfoRaw[2]),
+            currentRound: Number(tournamentInfoRaw[3]),
+            vaultAddress: tournamentInfoRaw[4] as `0x${string}`,
+        }
+        : null;
+
+    // Parse player info
+    const playerInfo: PlayerInfo | null = playerInfoRaw
+        ? {
+            score: Number(playerInfoRaw[0]),
+            lastActiveRound: Number(playerInfoRaw[1]),
+            registered: playerInfoRaw[2],
+            withdrawn: playerInfoRaw[3],
+        }
+        : null;
+
+    return {
+        // Actions
+        registerPlayer,
+        registerPlayerWithPasscode,
+        registerGameId,
+
+        // Data
+        tournamentInfo,
+        playerInfo,
+        playerCount: playerCount ? Number(playerCount) : 0,
+        matchCount: matchCount ? Number(matchCount) : 0,
+
+        // Refetch functions
+        refetchTournamentInfo,
+        refetchPlayerInfo,
+        refetchPlayerCount,
+        refetchMatchCount,
+
+        // Error state
+        error,
+    };
+}
+
+// Export the ABI for use in other components
+export { SWISS_TOURNAMENT_ABI };

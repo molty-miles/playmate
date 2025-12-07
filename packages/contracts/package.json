@@ -4,14 +4,14 @@
   "description": "Smart contracts for Onchain Checkers",
   "scripts": {
     "build": "hardhat compile",
-    "test": "hardhat test",
     "deploy:testnet": "hardhat run scripts/deploy.ts --network baseSepolia",
     "deploy:mainnet": "hardhat run scripts/deploy.ts --network base",
     "verify": "hardhat verify",
     "clean": "hardhat clean"
   },
   "dependencies": {
-    "@openzeppelin/contracts": "^5.0.1"
+    "@openzeppelin/contracts": "^5.0.1",
+    "@openzeppelin/contracts-upgradeable": "^5.4.0"
   },
   "devDependencies": {
     "@nomicfoundation/hardhat-chai-matchers": "^2.0.3",
