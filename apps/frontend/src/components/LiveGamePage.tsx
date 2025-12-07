@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { cn } from "@/lib/utils";
+import { cn, getTimeSince } from "@/lib/utils";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Users, Trophy, Clock, Coins, Loader2, Calendar, Gamepad2 } from "lucide-react";
 
@@ -168,28 +168,6 @@ export function LiveGamePage({ onGameJoined, onTournamentSelected }: LiveGamePag
             currentSocket.off("active_games_snapshot", handleSnapshot);
         };
     }, [isConnected, updateGames]);
-
-    const getTimeSince = (timestamp: string | Date) => {
-        try {
-            const date = new Date(timestamp);
-            if (isNaN(date.getTime())) return "Just now";
-
-            const now = Date.now();
-            const then = date.getTime();
-            const diff = now - then;
-
-            if (diff < 60000) return "Just now";
-            const minutes = Math.floor(diff / 60000);
-            if (minutes < 60) return `${minutes} min ago`;
-            const hours = Math.floor(minutes / 60);
-            if (hours < 24) return `${hours} hour${hours > 1 ? 's' : ''} ago`;
-            const days = Math.floor(hours / 24);
-            if (days < 7) return `${days} day${days > 1 ? 's' : ''} ago`;
-            return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-        } catch {
-            return "Just now";
-        }
-    };
 
     const formatDate = (dateString: string | null) => {
         if (!dateString) return "TBD";

@@ -6,7 +6,7 @@ import { Game, GameStatus } from "@onchain-checkers/shared-types";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { cn } from "@/lib/utils";
+import { cn, getTimeSince } from "@/lib/utils";
 import {
     Trophy,
     X,
@@ -92,30 +92,6 @@ export function PlayHistory() {
         fetchTransactions();
     }, [fetchGames, fetchTransactions]);
 
-    const getTimeSince = (timestamp: string) => {
-        try {
-            const date = new Date(timestamp);
-            const now = Date.now();
-            const diff = now - date.getTime();
-
-            if (diff < 3600000) {
-                const mins = Math.floor(diff / 60000);
-                return `${mins} min ago`;
-            }
-            if (diff < 86400000) {
-                const hours = Math.floor(diff / 3600000);
-                return `${hours}h ago`;
-            }
-            if (diff < 604800000) {
-                const days = Math.floor(diff / 86400000);
-                return `${days}d ago`;
-            }
-            return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-        } catch {
-            return "—";
-        }
-    };
-
     const renderGameCard = (game: Game) => {
         const isWin = game.winner_id === userId || game.winner_id === address;
         // Check for draw - no winner and game is completed (not DRAW status as it doesn't exist)
@@ -159,7 +135,7 @@ export function PlayHistory() {
                             <span className="text-xs text-[color:var(--text-muted)]">•</span>
                             <Clock className="w-3 h-3 text-[color:var(--text-muted)]" />
                             <span className="text-xs text-[color:var(--text-muted)]">
-                                {getTimeSince(typeof game.created_at === 'string' ? game.created_at : game.created_at.toISOString())}
+                                {getTimeSince(game.created_at)}
                             </span>
                         </div>
                     </div>
