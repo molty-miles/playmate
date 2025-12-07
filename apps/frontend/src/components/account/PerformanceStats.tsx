@@ -104,79 +104,99 @@ export function PerformanceStats() {
 
     return (
         <div className="space-y-6">
-            {/* Main Stats Grid */}
-            <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            {/* Horizontally Scrollable Stats Cards */}
+            <div className="no-scrollbar flex gap-4 overflow-x-auto pb-2 lg:grid lg:grid-cols-4 lg:gap-4 lg:overflow-visible">
                 {/* Wins */}
-                <Card className="p-5 hover:scale-[1.02] transition-transform">
-                    <div className="flex items-center justify-between mb-3">
-                        <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-green-500/20">
-                            <Trophy className="w-5 h-5 text-green-500" />
+                <Card className="p-4 sm:p-5 flex-shrink-0 min-w-[180px] lg:min-w-0 transition-all hover:border-[color:var(--text-accent)]/30 hover:shadow-lg">
+                    <div className="flex items-center justify-between">
+                        <div className="space-y-1">
+                            <p className="text-xs font-medium uppercase tracking-wide text-[color:var(--text-muted)] sm:text-sm">
+                                Total Wins
+                            </p>
+                            <p className="text-2xl font-semibold text-[color:var(--text-primary)] sm:text-3xl">
+                                {stats.totalWins}
+                            </p>
                         </div>
-                        <TrendingUp className="w-4 h-4 text-green-500" />
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-500/18 shadow-soft sm:h-12 sm:w-12">
+                            <Trophy className="h-5 w-5 sm:h-6 sm:w-6 text-green-500" />
+                        </div>
                     </div>
-                    <p className="text-2xl font-bold text-[color:var(--text-primary)]">
-                        {stats.totalWins}
-                    </p>
-                    <p className="text-xs text-[color:var(--text-muted)] uppercase tracking-wide">
-                        Total Wins
-                    </p>
+                    <div className="mt-3 flex items-center gap-2 text-xs text-[color:var(--text-muted)]">
+                        <TrendingUp className="h-3 w-3 text-green-500" />
+                        Victory count
+                    </div>
                 </Card>
 
                 {/* Losses */}
-                <Card className="p-5 hover:scale-[1.02] transition-transform">
-                    <div className="flex items-center justify-between mb-3">
-                        <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-red-500/20">
-                            <Target className="w-5 h-5 text-red-400" />
+                <Card className="p-4 sm:p-5 flex-shrink-0 min-w-[180px] lg:min-w-0 transition-all hover:border-[color:var(--text-accent)]/30 hover:shadow-lg">
+                    <div className="flex items-center justify-between">
+                        <div className="space-y-1">
+                            <p className="text-xs font-medium uppercase tracking-wide text-[color:var(--text-muted)] sm:text-sm">
+                                Total Losses
+                            </p>
+                            <p className="text-2xl font-semibold text-[color:var(--text-primary)] sm:text-3xl">
+                                {stats.totalLosses}
+                            </p>
                         </div>
-                        <TrendingDown className="w-4 h-4 text-red-400" />
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-500/18 shadow-soft sm:h-12 sm:w-12">
+                            <Target className="h-5 w-5 sm:h-6 sm:w-6 text-red-400" />
+                        </div>
                     </div>
-                    <p className="text-2xl font-bold text-[color:var(--text-primary)]">
-                        {stats.totalLosses}
-                    </p>
-                    <p className="text-xs text-[color:var(--text-muted)] uppercase tracking-wide">
-                        Total Losses
-                    </p>
+                    <div className="mt-3 flex items-center gap-2 text-xs text-[color:var(--text-muted)]">
+                        <TrendingDown className="h-3 w-3 text-red-400" />
+                        Defeat count
+                    </div>
                 </Card>
 
                 {/* Win Rate */}
-                <Card className="p-5 hover:scale-[1.02] transition-transform">
-                    <div className="flex items-center justify-between mb-3">
-                        <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-blue-500/20">
-                            <Target className="w-5 h-5 text-blue-400" />
+                <Card className="p-4 sm:p-5 flex-shrink-0 min-w-[180px] lg:min-w-0 transition-all hover:border-[color:var(--text-accent)]/30 hover:shadow-lg">
+                    <div className="flex items-center justify-between">
+                        <div className="space-y-1">
+                            <p className="text-xs font-medium uppercase tracking-wide text-[color:var(--text-muted)] sm:text-sm">
+                                Win Rate
+                            </p>
+                            <p className="text-2xl font-semibold text-[color:var(--text-primary)] sm:text-3xl">
+                                {winRate}%
+                            </p>
+                        </div>
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/18 shadow-soft sm:h-12 sm:w-12">
+                            <Target className="h-5 w-5 sm:h-6 sm:w-6 text-blue-400" />
                         </div>
                     </div>
-                    <p className="text-2xl font-bold text-[color:var(--text-primary)]">
-                        {winRate}%
-                    </p>
-                    <p className="text-xs text-[color:var(--text-muted)] uppercase tracking-wide">
-                        Win Rate
-                    </p>
-                    <div className="mt-2 h-1.5 rounded-full bg-[color:var(--surface-muted)] overflow-hidden">
-                        <div
-                            className="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-500"
-                            style={{ width: `${winRate}%` }}
-                        />
+                    <div className="mt-3">
+                        <div className="h-1.5 rounded-full bg-[color:var(--surface-muted)] overflow-hidden">
+                            <div
+                                className="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-500 transition-all duration-500"
+                                style={{ width: `${winRate}%` }}
+                            />
+                        </div>
                     </div>
                 </Card>
 
                 {/* Current Streak */}
-                <Card className="p-5 hover:scale-[1.02] transition-transform">
-                    <div className="flex items-center justify-between mb-3">
-                        <div className="w-10 h-10 rounded-xl flex items-center justify-center bg-orange-500/20">
-                            <Flame className="w-5 h-5 text-orange-500" />
+                <Card className="p-4 sm:p-5 flex-shrink-0 min-w-[180px] lg:min-w-0 transition-all hover:border-[color:var(--text-accent)]/30 hover:shadow-lg">
+                    <div className="flex items-center justify-between">
+                        <div className="space-y-1">
+                            <p className="text-xs font-medium uppercase tracking-wide text-[color:var(--text-muted)] sm:text-sm">
+                                Current Streak
+                            </p>
+                            <p className="text-2xl font-semibold text-[color:var(--text-primary)] sm:text-3xl">
+                                {stats.currentStreak}
+                            </p>
+                        </div>
+                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-500/18 shadow-soft sm:h-12 sm:w-12">
+                            <Flame className="h-5 w-5 sm:h-6 sm:w-6 text-orange-500" />
                         </div>
                     </div>
-                    <p className="text-2xl font-bold text-[color:var(--text-primary)]">
-                        {stats.currentStreak}
-                    </p>
-                    <p className="text-xs text-[color:var(--text-muted)] uppercase tracking-wide">
-                        Current Streak
-                    </p>
+                    <div className="mt-3 flex items-center gap-2 text-xs text-[color:var(--text-muted)]">
+                        <span className="h-2 w-2 rounded-full bg-orange-500" />
+                        Win streak
+                    </div>
                 </Card>
             </div>
 
             {/* Earnings Card */}
-            <Card className="p-6">
+            <Card className="p-6 transition-all hover:border-[color:var(--text-accent)]/30 hover:shadow-lg">
                 <div className="flex items-center justify-between">
                     <div>
                         <p className="text-sm text-[color:var(--text-muted)] mb-1">Total Earnings</p>
