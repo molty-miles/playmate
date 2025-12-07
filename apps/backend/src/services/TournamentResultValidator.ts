@@ -1,5 +1,5 @@
 import { ChessEngine } from "@onchain-checkers/chess-engine";
-import type {
+import {
     ChessBoardState,
     ChessMove,
     PlayerColor,
@@ -51,7 +51,7 @@ export class TournamentResultValidator {
             // Create fresh chess engine for validation
             const engine = new ChessEngine();
             let boardState = engine.initializeGame();
-            let currentTurn: PlayerColor = "red";
+            let currentTurn: PlayerColor = PlayerColor.RED;
 
             // Replay all moves
             for (let i = 0; i < moveLog.length; i++) {
@@ -81,7 +81,7 @@ export class TournamentResultValidator {
                 }
 
                 boardState = moveResult.newBoardState;
-                currentTurn = currentTurn === "red" ? "black" : "red";
+                currentTurn = currentTurn === PlayerColor.RED ? PlayerColor.BLACK : PlayerColor.RED;
 
                 // Check if game ended
                 if (moveResult.gameResult?.isGameOver) {
@@ -95,15 +95,17 @@ export class TournamentResultValidator {
                         };
                     }
 
-                    // Verify result type
-                    if (resultType === "checkmate" && !moveResult.gameResult.isCheckmate) {
+                    // Verify result type (using casts as ChessGameResult might differ in types)
+                    const gameResult = moveResult.gameResult as any;
+                    
+                    if (resultType === "checkmate" && !gameResult.isCheckmate && gameResult.reason !== 'checkmate') {
                         return {
                             isValid: false,
                             reason: "Result type mismatch: claimed checkmate but game ended differently",
                         };
                     }
 
-                    if (resultType === "stalemate" && !moveResult.gameResult.isStalemate) {
+                    if (resultType === "stalemate" && !gameResult.isStalemate && gameResult.reason !== 'stalemate') {
                         return {
                             isValid: false,
                             reason: "Result type mismatch: claimed stalemate but game ended differently",
@@ -120,7 +122,7 @@ export class TournamentResultValidator {
                         validationTimestamp: Date.now(),
                         evidence: {
                             moveLog,
-                            finalPosition: this.boardStateToFEN(boardState),
+                            finalPosition: this.boardStateToFEN(boardState, currentTurn),
                         },
                     };
 
@@ -144,7 +146,7 @@ export class TournamentResultValidator {
                     validationTimestamp: Date.now(),
                     evidence: {
                         moveLog,
-                        finalPosition: this.boardStateToFEN(boardState),
+                        finalPosition: this.boardStateToFEN(boardState, currentTurn),
                     },
                 };
 
@@ -190,7 +192,7 @@ export class TournamentResultValidator {
             }
 
             // Determine winner (opponent of timed-out player)
-            const winner: PlayerColor = timeoutProof.playerColor === "red" ? "black" : "red";
+            const winner: PlayerColor = timeoutProof.playerColor === PlayerColor.RED ? PlayerColor.BLACK : PlayerColor.RED;
 
             const proofData: BackendProof = {
                 matchId: timeoutProof.matchId,
@@ -202,7 +204,7 @@ export class TournamentResultValidator {
                 evidence: {
                     timeoutProof,
                     moveLog: timeoutProof.moveLog,
-                    finalPosition: this.boardStateToFEN(timeoutProof.boardStateAtTimeout),
+                    finalPosition: this.boardStateToFEN(timeoutProof.boardStateAtTimeout, timeoutProof.playerColor),
                 },
             };
 
@@ -228,7 +230,7 @@ export class TournamentResultValidator {
             return { isValid: true };
         }
 
-        let expectedColor: PlayerColor = "red";
+        let expectedColor: PlayerColor = PlayerColor.RED;
         let previousTimestamp = 0;
 
         for (let i = 0; i < moveLog.length; i++) {
@@ -272,7 +274,7 @@ export class TournamentResultValidator {
                 }
             }
 
-            expectedColor = expectedColor === "red" ? "black" : "red";
+            expectedColor = expectedColor === PlayerColor.RED ? PlayerColor.BLACK : PlayerColor.RED;
             previousTimestamp = entry.timestamp;
         }
 
@@ -283,17 +285,17 @@ export class TournamentResultValidator {
      * Convert board state to FEN notation (simplified)
      * For full implementation, would need proper FEN generation
      */
-    private boardStateToFEN(boardState: ChessBoardState): string {
+    private boardStateToFEN(boardState: ChessBoardState, currentTurn: PlayerColor): string {
         // Simplified FEN - in production, use proper FEN library
         // This is a placeholder that captures essential position info
         try {
             return JSON.stringify({
                 pieces: boardState.pieces,
-                turn: boardState.currentTurn,
+                turn: currentTurn,
                 castling: boardState.castlingRights,
                 enPassant: boardState.enPassantTarget,
-                halfmove: boardState.halfmoveClock,
-                fullmove: boardState.fullmoveNumber,
+                halfmove: boardState.halfMoveClock,
+                fullmove: boardState.fullMoveNumber,
             });
         } catch (error) {
             logger.error("Error generating FEN:", error);

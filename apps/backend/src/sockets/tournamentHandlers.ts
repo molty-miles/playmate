@@ -63,6 +63,7 @@ export function setupTournamentSocketHandlers(io: Server) {
                     socket.emit("tournament_match_timer_update", {
                         matchId: data.matchId,
                         timeRemainingMs: timeRemaining,
+                        timeRemainingSeconds: Math.floor(timeRemaining / 1000),
                     });
                 }
 
@@ -110,7 +111,7 @@ export function setupTournamentSocketHandlers(io: Server) {
                 if (!result.success) {
                     socket.emit("tournament_invalid_move", {
                         matchId: data.matchId,
-                        reason: result.error,
+                        reason: result.error || "Unknown invalid move",
                     });
                     return;
                 }
@@ -164,6 +165,7 @@ export function setupTournamentSocketHandlers(io: Server) {
                     socket.emit("tournament_match_timer_update", {
                         matchId: data.matchId,
                         timeRemainingMs: timeRemaining,
+                        timeRemainingSeconds: Math.floor(timeRemaining / 1000),
                     });
                 }
             } catch (error) {
@@ -318,6 +320,7 @@ export function setupTournamentSocketHandlers(io: Server) {
             io.to(`tournament_match:${matchId}`).emit("tournament_match_timer_update", {
                 matchId,
                 timeRemainingMs,
+                timeRemainingSeconds: Math.floor(timeRemainingMs / 1000),
             });
         },
     };

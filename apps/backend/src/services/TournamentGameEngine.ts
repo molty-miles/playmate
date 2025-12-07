@@ -1,7 +1,7 @@
 import { ChessEngine } from "@onchain-checkers/chess-engine";
-import type {
-    ChessBoardState,
-    ChessMove,
+import {
+    type ChessBoardState,
+    type ChessMove,
     PlayerColor,
 } from "@onchain-checkers/shared-types";
 import { createLogger } from "../utils/logger";
@@ -72,7 +72,7 @@ export class TournamentGameEngine {
             matchId,
             engine,
             boardState,
-            currentTurn: "red" as PlayerColor,
+            currentTurn: PlayerColor.RED,
             moveLog: [],
             lastMoveTimestamp: now,
             gameStartTimestamp: now,
@@ -147,7 +147,7 @@ export class TournamentGameEngine {
 
         // Update game state
         gameState.boardState = moveResult.newBoardState;
-        gameState.currentTurn = playerColor === "red" ? "black" : "red";
+        gameState.currentTurn = playerColor === PlayerColor.RED ? PlayerColor.BLACK : PlayerColor.RED;
 
         // Log the move
         const moveLogEntry: TournamentMoveLog = {
@@ -198,7 +198,7 @@ export class TournamentGameEngine {
 
             // Mark game as over - opponent wins
             gameState.isGameOver = true;
-            gameState.winner = gameState.currentTurn === "red" ? "black" : "red";
+            gameState.winner = gameState.currentTurn === PlayerColor.RED ? PlayerColor.BLACK : PlayerColor.RED;
 
             return proof;
         }

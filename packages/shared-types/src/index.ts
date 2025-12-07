@@ -321,6 +321,7 @@ export interface ServerToClientEvents {
   error: (error: ErrorResponse) => void;
   game_settled_automatically: (data: { success: boolean; txHash?: string; error?: string }) => void;
   // Tournament events
+  tournament_match_timer_update: (data: { matchId: string; timeRemainingMs: number; timeRemainingSeconds: number }) => void;
   tournament_move_made: (data: { matchId: string; move: ChessMove; playerColor: PlayerColor; gameState: any }) => void;
   tournament_invalid_move: (data: { matchId: string; reason: string }) => void;
   tournament_match_completed: (data: { matchId: string; winner: PlayerColor }) => void;
@@ -349,6 +350,7 @@ export interface ClientToServerEvents {
   leave_tournament: (data: { tournamentId: string }) => void;
   join_tournament_match: (data: { matchId: string }) => void;
   leave_tournament_match: (data: { matchId: string }) => void;
+  request_match_timer: (data: { matchId: string }) => void;
   tournament_make_move: (data: { matchId: string; move: ChessMove }) => void;
 }
 

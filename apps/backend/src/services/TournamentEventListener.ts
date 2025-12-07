@@ -9,7 +9,7 @@ const TOURNAMENT_FACTORY_ADDRESS = process.env.TOURNAMENT_FACTORY_ADDRESS as `0x
 
 export class TournamentEventListener {
     private publicClient: any;
-    private tournamentManager: TournamentManagerService;
+    private tournamentManager: TournamentManagerService = new TournamentManagerService();
     private isRunning: boolean = false;
 
     constructor() {
@@ -23,8 +23,6 @@ export class TournamentEventListener {
             chain: baseSepolia,
             transport: http(rpcUrl),
         });
-
-        this.tournamentManager = new TournamentManagerService();
     }
 
     async start() {

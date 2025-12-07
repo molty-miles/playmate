@@ -20,7 +20,7 @@ import {
 import { SwissPairingEngine, type Player, type Pairing } from "./SwissPairingEngine";
 import { TournamentSignatureService } from "./TournamentSignatureService";
 import { createLogger } from "../utils/logger";
-import { CreateTournamentParams, TournamentType, RegistrationMode } from "@catalyxt/shared-types";
+import { CreateTournamentParams, TournamentType, RegistrationMode } from "@onchain-checkers/shared-types";
 
 const logger = createLogger("TournamentManagerService");
 
@@ -28,10 +28,6 @@ const logger = createLogger("TournamentManagerService");
 const TOURNAMENT_FACTORY_ABI = [] as const; // TODO: Import from shared-types
 const TOURNAMENT_ABI = [] as const; // TODO: Import from shared-types
 
-export interface TournamentWithPlayers extends Tournament {
-    playerCount: number;
-    players?: TournamentPlayer[];
-}
 export interface TournamentWithPlayers extends Tournament {
     playerCount: number;
     players?: TournamentPlayer[];
@@ -70,6 +66,16 @@ export class TournamentManagerService {
         });
 
         logger.info("TournamentManagerService initialized");
+    }
+
+    /**
+     * Create tournament (wrapper for createTournamentConfig)
+     */
+    async createTournament(
+        params: CreateTournamentParams,
+        creatorId: string
+    ): Promise<any> {
+        return this.createTournamentConfig(params, creatorId);
     }
 
     /**
@@ -283,16 +289,32 @@ export class TournamentManagerService {
         offset: number = 0
     ): Promise<TournamentWithPlayers[]> {
         try {
-            let query = db.select().from(tournaments);
-
+            const conditions = [];
             if (status) {
-                query = query.where(eq(tournaments.status, status as any));
+                conditions.push(eq(tournaments.status, status as any));
             }
 
-            const tournamentList = await query
-                .orderBy(desc(tournaments.created_at))
-                .limit(limit)
-                .offset(offset);
+            const query = db.select().from(tournaments);
+            
+            if (conditions.length > 0) {
+                // @ts-ignore - drizzle type complexity
+                query.where(and(...conditions));
+            }
+
+            // Construct query with optional where
+            let tournamentList;
+            if (conditions.length > 0) {
+                tournamentList = await db.select().from(tournaments)
+                    .where(and(...conditions))
+                    .orderBy(desc(tournaments.created_at))
+                    .limit(limit)
+                    .offset(offset);
+            } else {
+                tournamentList = await db.select().from(tournaments)
+                    .orderBy(desc(tournaments.created_at))
+                    .limit(limit)
+                    .offset(offset);
+            }
 
             // Get player counts for each tournament
             const tournamentsWithCounts = await Promise.all(

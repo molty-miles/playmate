@@ -77,6 +77,9 @@ importers:
       ioredis:
         specifier: ^5.8.2
         version: 5.8.2
+      merkletreejs:
+        specifier: ^0.6.0
+        version: 0.6.0
       postgres:
         specifier: ^3.4.3
         version: 3.4.7
@@ -125,7 +128,7 @@ importers:
         version: link:../../packages/shared-types
       '@privy-io/react-auth':
         specifier: ^3.8.1
-        version: 3.8.1(@react-native-async-storage/async-storage@2.2.0)(@solana/kit@5.0.0)(@solana/sysvars@5.0.0)(@tanstack/react-query@5.90.5)(@types/react@18.3.26)(fastestsmallesttextencoderdecoder@1.0.22)(react-dom@18.3.1)(react@18.3.1)(typescript@5.9.3)(ws@8.18.3)
+        version: 3.8.1(@react-native-async-storage/async-storage@2.2.0)(@solana-program/system@0.10.0)(@solana/kit@5.0.0)(@solana/sysvars@5.0.0)(@tanstack/react-query@5.90.5)(@types/react@18.3.26)(fastestsmallesttextencoderdecoder@1.0.22)(react-dom@18.3.1)(react@18.3.1)(typescript@5.9.3)(ws@8.18.3)
       '@privy-io/wagmi':
         specifier: ^2.1.0
         version: 2.1.0(@privy-io/react-auth@3.8.1)(react@18.3.1)(viem@2.38.4)(wagmi@2.18.2)
@@ -153,6 +156,9 @@ importers:
       '@react-native-async-storage/async-storage':
         specifier: ^2.2.0
         version: 2.2.0(react-native@0.82.1)
+      '@solana-program/system':
+        specifier: ^0.10.0
+        version: 0.10.0(@solana/kit@5.0.0)
       '@tanstack/react-query':
         specifier: ^5.17.15
         version: 5.90.5(react@18.3.1)
@@ -172,8 +178,8 @@ importers:
         specifier: ^1.0.6
         version: 1.0.6
       lucide-react:
-        specifier: ^0.303.0
-        version: 0.303.0(react@18.3.1)
+        specifier: ^0.554.0
+        version: 0.554.0(react@18.3.1)
       merkletreejs:
         specifier: ^0.6.0
         version: 0.6.0
@@ -3202,7 +3208,7 @@ packages:
     resolution: {integrity: sha512-4Z4K5yX9jVzGpx6GgNMlQce35tKfHJwN2A3naTsA82Pff44eVhcQZjaSxj/Y1OKv0hku8WXPwyczhcMfKp1ULg==}
     dev: false
 
-  /@privy-io/react-auth@3.8.1(@react-native-async-storage/async-storage@2.2.0)(@solana/kit@5.0.0)(@solana/sysvars@5.0.0)(@tanstack/react-query@5.90.5)(@types/react@18.3.26)(fastestsmallesttextencoderdecoder@1.0.22)(react-dom@18.3.1)(react@18.3.1)(typescript@5.9.3)(ws@8.18.3):
+  /@privy-io/react-auth@3.8.1(@react-native-async-storage/async-storage@2.2.0)(@solana-program/system@0.10.0)(@solana/kit@5.0.0)(@solana/sysvars@5.0.0)(@tanstack/react-query@5.90.5)(@types/react@18.3.26)(fastestsmallesttextencoderdecoder@1.0.22)(react-dom@18.3.1)(react@18.3.1)(typescript@5.9.3)(ws@8.18.3):
     resolution: {integrity: sha512-HKTOnN3QaCHbqHcftL8pGNDGiC6j6Fh7CraAwERMf2Tt6hsCnRJSEADDe5Ooe7GuSm5NIbIq0zpOzV+8vdfrvA==}
     peerDependencies:
       '@abstract-foundation/agw-client': ^1.0.0
@@ -3244,6 +3250,7 @@ packages:
       '@privy-io/urls': 0.0.2
       '@scure/base': 1.2.6
       '@simplewebauthn/browser': 13.2.2
+      '@solana-program/system': 0.10.0(@solana/kit@5.0.0)
       '@solana/kit': 5.0.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)(ws@8.18.3)
       '@tanstack/react-virtual': 3.13.12(react-dom@18.3.1)(react@18.3.1)
       '@wallet-standard/app': 1.1.0
@@ -3323,7 +3330,7 @@ packages:
       viem: ^2.30.6
       wagmi: ^2.15.5
     dependencies:
-      '@privy-io/react-auth': 3.8.1(@react-native-async-storage/async-storage@2.2.0)(@solana/kit@5.0.0)(@solana/sysvars@5.0.0)(@tanstack/react-query@5.90.5)(@types/react@18.3.26)(fastestsmallesttextencoderdecoder@1.0.22)(react-dom@18.3.1)(react@18.3.1)(typescript@5.9.3)(ws@8.18.3)
+      '@privy-io/react-auth': 3.8.1(@react-native-async-storage/async-storage@2.2.0)(@solana-program/system@0.10.0)(@solana/kit@5.0.0)(@solana/sysvars@5.0.0)(@tanstack/react-query@5.90.5)(@types/react@18.3.26)(fastestsmallesttextencoderdecoder@1.0.22)(react-dom@18.3.1)(react@18.3.1)(typescript@5.9.3)(ws@8.18.3)
       react: 18.3.1
       viem: 2.38.4(typescript@5.9.3)
       wagmi: 2.18.2(@react-native-async-storage/async-storage@2.2.0)(@tanstack/react-query@5.90.5)(@types/react@18.3.26)(react@18.3.1)(typescript@5.9.3)(viem@2.38.4)
@@ -5237,6 +5244,14 @@ packages:
 
   /@solana-program/compute-budget@0.11.0(@solana/kit@5.0.0):
     resolution: {integrity: sha512-7f1ePqB/eURkTwTOO9TNIdUXZcyrZoX3Uy2hNo7cXMfNhPFWp9AVgIyRNBc2jf15sdUa9gNpW+PfP2iV8AYAaw==}
+    peerDependencies:
+      '@solana/kit': ^5.0
+    dependencies:
+      '@solana/kit': 5.0.0(fastestsmallesttextencoderdecoder@1.0.22)(typescript@5.9.3)(ws@8.18.3)
+    dev: false
+
+  /@solana-program/system@0.10.0(@solana/kit@5.0.0):
+    resolution: {integrity: sha512-Go+LOEZmqmNlfr+Gjy5ZWAdY5HbYzk2RBewD9QinEU/bBSzpFfzqDRT55JjFRBGJUvMgf3C2vfXEGT4i8DSI4g==}
     peerDependencies:
       '@solana/kit': ^5.0
     dependencies:
@@ -13671,14 +13686,6 @@ packages:
   /lru_map@0.3.3:
     resolution: {integrity: sha512-Pn9cox5CsMYngeDbmChANltQl+5pi6XmTrraMSzhPmMBbmgcxmqWry0U3PGapCU1yB4/LqCcom7qhHZiF/jGfQ==}
     dev: true
-
-  /lucide-react@0.303.0(react@18.3.1):
-    resolution: {integrity: sha512-B0B9T3dLEFBYPCUlnUS1mvAhW1craSbF9HO+JfBjAtpFUJ7gMIqmEwNSclikY3RiN2OnCkj/V1ReAQpaHae8Bg==}
-    peerDependencies:
-      react: ^16.5.1 || ^17.0.0 || ^18.0.0
-    dependencies:
-      react: 18.3.1
-    dev: false
 
   /lucide-react@0.554.0(react@18.3.1):
     resolution: {integrity: sha512-St+z29uthEJVx0Is7ellNkgTEhaeSoA42I7JjOCBCrc5X6LYMGSv0P/2uS5HDLTExP5tpiqRD2PyUEOS6s9UXA==}
