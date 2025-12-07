@@ -10,16 +10,20 @@ const logger = createLogger("TournamentSignatureService");
 
 /**
  * Tournament Signature Service
- * Handles EIP-712 signature generation for tournament operations
+ * Handles EIP-712 signature generation for tournament match results
  * 
- * SECURITY FIXES APPLIED:
- * - Critical: Fixed pairings hash to use solidityPackedKeccak256 (matches abi.encodePacked in contract)
- * - H-01: Sync nonces from chain on startup and persist to database
+ * ARCHITECTURE:
+ * - Pairings are handled entirely off-chain by TournamentManagerService
+ * - Only match results are submitted on-chain via GAME_ORACLE_ROLE
+ * - This service signs match results for the backend oracle
  * 
- * Signatures are used for:
- * - Pairing submissions (PAIRING_ROLE)
- * - Match result recording (GAME_ORACLE_ROLE)
- * - Batch match results
+ * Required Environment Variables:
+ * - BACKEND_ORACLE_PRIVATE_KEY: Private key for signing match results
+ * - CHAIN_ID: Blockchain network ID
+ * - RPC_URL: RPC endpoint URL
+ * 
+ * IMPORTANT: The backend oracle address (derived from BACKEND_ORACLE_PRIVATE_KEY)
+ * must be passed as the gameAddress when creating tournaments to be granted GAME_ORACLE_ROLE.
  */
 
 // EIP-712 Domain
@@ -28,15 +32,6 @@ interface EIP712Domain {
     version: string;
     chainId: number;
     verifyingContract: string;
-}
-
-// Pairings structure
-export interface PairingsData {
-    tournamentId: bigint;
-    round: number;
-    pairingsFlat: string[]; // Flattened array of addresses
-    nonce: number;
-    deadline: number; // Unix timestamp
 }
 
 // Single match result
@@ -69,24 +64,18 @@ const NONCE_ABI = [
 ] as const;
 
 export class TournamentSignatureService {
-    private pairingWallet: ethers.Wallet;
     private oracleWallet: ethers.Wallet;
     private chainId: number;
     private publicClient: ReturnType<typeof createPublicClient>;
 
-    // In-memory cache (backed by database)
-    private pairingNonces: Map<string, number> = new Map();
+    // In-memory cache for oracle nonces (backed by database)
     private oracleNonces: Map<string, number> = new Map();
 
     constructor() {
-        const pairingPrivateKey = process.env.PAIRING_SUBMITTER_PRIVATE_KEY;
         const oraclePrivateKey = process.env.BACKEND_ORACLE_PRIVATE_KEY;
         const chainId = process.env.CHAIN_ID;
         const rpcUrl = process.env.RPC_URL;
 
-        if (!pairingPrivateKey) {
-            throw new Error("PAIRING_SUBMITTER_PRIVATE_KEY not set in environment");
-        }
         if (!oraclePrivateKey) {
             throw new Error("BACKEND_ORACLE_PRIVATE_KEY not set in environment");
         }
@@ -97,7 +86,6 @@ export class TournamentSignatureService {
             throw new Error("RPC_URL not set in environment");
         }
 
-        this.pairingWallet = new ethers.Wallet(pairingPrivateKey);
         this.oracleWallet = new ethers.Wallet(oraclePrivateKey);
         this.chainId = parseInt(chainId);
 
@@ -107,24 +95,16 @@ export class TournamentSignatureService {
         }) as any;
 
         logger.info(`Tournament signature service initialized`);
-        logger.info(`Pairing submitter: ${this.pairingWallet.address}`);
-        logger.info(`Backend oracle: ${this.oracleWallet.address}`);
+        logger.info(`Backend oracle address: ${this.oracleWallet.address}`);
+        logger.info(`IMPORTANT: Pass this address as gameAddress when creating tournaments to grant GAME_ORACLE_ROLE`);
     }
 
     /**
-     * H-01 FIX: Sync nonces from chain on startup
+     * Sync oracle nonce from chain on startup
      * Call this when the service starts or when a tournament is accessed
      */
     async syncNonceFromChain(tournamentAddress: string): Promise<void> {
         try {
-            // Read pairing nonce from chain
-            const pairingNonce = await this.publicClient.readContract({
-                address: tournamentAddress as Address,
-                abi: NONCE_ABI,
-                functionName: "getNonce",
-                args: [this.pairingWallet.address as Address],
-            });
-
             // Read oracle nonce from chain
             const oracleNonce = await this.publicClient.readContract({
                 address: tournamentAddress as Address,
@@ -134,14 +114,12 @@ export class TournamentSignatureService {
             });
 
             // Update memory cache
-            this.pairingNonces.set(tournamentAddress, Number(pairingNonce));
             this.oracleNonces.set(tournamentAddress, Number(oracleNonce));
 
             // Persist to database
-            await this.persistNonce(tournamentAddress, this.pairingWallet.address, Number(pairingNonce), "pairing");
             await this.persistNonce(tournamentAddress, this.oracleWallet.address, Number(oracleNonce), "oracle");
 
-            logger.info(`Synced nonces from chain for ${tournamentAddress}: pairing=${pairingNonce}, oracle=${oracleNonce}`);
+            logger.info(`Synced oracle nonce from chain for ${tournamentAddress}: ${oracleNonce}`);
         } catch (error) {
             logger.error(`Failed to sync nonces from chain for ${tournamentAddress}:`, error);
             // Fallback to database
@@ -150,7 +128,7 @@ export class TournamentSignatureService {
     }
 
     /**
-     * H-01 FIX: Load nonces from database on startup
+     * Load oracle nonces from database on startup
      */
     async loadNoncesFromDatabase(tournamentAddress: string): Promise<void> {
         try {
@@ -160,9 +138,7 @@ export class TournamentSignatureService {
                 .where(eq(tournament_nonces.tournament_address, tournamentAddress));
 
             for (const record of records) {
-                if (record.role === "pairing") {
-                    this.pairingNonces.set(tournamentAddress, record.nonce);
-                } else if (record.role === "oracle") {
+                if (record.role === "oracle") {
                     this.oracleNonces.set(tournamentAddress, record.nonce);
                 }
             }
@@ -200,67 +176,6 @@ export class TournamentSignatureService {
         }
     }
 
-    /**
-     * CRITICAL FIX: Sign pairings with correct hash encoding
-     * Uses solidityPackedKeccak256 to match abi.encodePacked in contract
-     * 
-     * @param tournamentAddress Tournament contract address
-     * @param pairings Pairings data
-     * @returns EIP-712 signature
-     */
-    async signPairings(
-        tournamentAddress: string,
-        pairings: PairingsData
-    ): Promise<string> {
-        try {
-            const domain: EIP712Domain = {
-                name: "SwissTournament",
-                version: "1.0.0",
-                chainId: this.chainId,
-                verifyingContract: tournamentAddress,
-            };
-
-            const types = {
-                Pairings: [
-                    { name: "tournamentId", type: "uint256" },
-                    { name: "round", type: "uint256" },
-                    { name: "pairingsHash", type: "bytes32" },
-                    { name: "nonce", type: "uint256" },
-                    { name: "deadline", type: "uint256" },
-                ],
-            };
-
-            // CRITICAL FIX: Use solidityPackedKeccak256 (matches abi.encodePacked in contract)
-            // Before: ethers.AbiCoder.defaultAbiCoder().encode (wrong - matches abi.encode)
-            const pairingsHash = ethers.solidityPackedKeccak256(
-                pairings.pairingsFlat.map(() => "address"),
-                pairings.pairingsFlat
-            );
-
-            const value = {
-                tournamentId: pairings.tournamentId,
-                round: pairings.round,
-                pairingsHash: pairingsHash,
-                nonce: pairings.nonce,
-                deadline: pairings.deadline,
-            };
-
-            const signature = await this.pairingWallet.signTypedData(
-                domain,
-                types,
-                value
-            );
-
-            logger.info(
-                `Signed pairings for tournament ${tournamentAddress}, round ${pairings.round}`
-            );
-
-            return signature;
-        } catch (error) {
-            logger.error("Error signing pairings:", error);
-            throw new Error("Failed to sign pairings");
-        }
-    }
 
     /**
      * Sign single match result
@@ -380,70 +295,19 @@ export class TournamentSignatureService {
     }
 
     /**
-     * Get current nonce for pairing submitter
-     * @param tournamentAddress Tournament contract address
-     */
-    getPairingNonce(tournamentAddress: string): number {
-        const nonce = this.pairingNonces.get(tournamentAddress) || 0;
-        return nonce;
-    }
-
-    /**
-     * Get current nonce for oracle
-     * @param tournamentAddress Tournament contract address
-     */
-    getOracleNonce(tournamentAddress: string): number {
-        const nonce = this.oracleNonces.get(tournamentAddress) || 0;
-        return nonce;
-    }
-
-    /**
-     * Increment pairing nonce and persist
-     * @param tournamentAddress Tournament contract address
-     */
-    async incrementPairingNonce(tournamentAddress: string): Promise<void> {
-        const currentNonce = this.getPairingNonce(tournamentAddress);
-        const newNonce = currentNonce + 1;
-        this.pairingNonces.set(tournamentAddress, newNonce);
-        await this.persistNonce(tournamentAddress, this.pairingWallet.address, newNonce, "pairing");
-    }
-
-    /**
-     * Increment oracle nonce and persist
-     * @param tournamentAddress Tournament contract address
-     */
-    async incrementOracleNonce(tournamentAddress: string): Promise<void> {
-        const currentNonce = this.getOracleNonce(tournamentAddress);
-        const newNonce = currentNonce + 1;
-        this.oracleNonces.set(tournamentAddress, newNonce);
-        await this.persistNonce(tournamentAddress, this.oracleWallet.address, newNonce, "oracle");
-    }
-
-    /**
-     * Legacy sync nonce from on-chain state (deprecated - use syncNonceFromChain)
+     * Sync oracle nonce from on-chain state
      * @param tournamentAddress Tournament contract address
      * @param nonce Current on-chain nonce
-     * @param isOracle Whether this is for oracle or pairing submitter
      */
-    syncNonce(tournamentAddress: string, nonce: number, isOracle: boolean): void {
-        if (isOracle) {
-            this.oracleNonces.set(tournamentAddress, nonce);
-            logger.info(`Synced oracle nonce for ${tournamentAddress}: ${nonce}`);
-        } else {
-            this.pairingNonces.set(tournamentAddress, nonce);
-            logger.info(`Synced pairing nonce for ${tournamentAddress}: ${nonce}`);
-        }
-    }
-
-    /**
-     * Get pairing submitter address
-     */
-    getPairingSubmitterAddress(): string {
-        return this.pairingWallet.address;
+    syncNonce(tournamentAddress: string, nonce: number): void {
+        this.oracleNonces.set(tournamentAddress, nonce);
+        logger.info(`Synced oracle nonce for ${tournamentAddress}: ${nonce}`);
     }
 
     /**
      * Get backend oracle address
+     * IMPORTANT: This address should be passed as gameAddress when creating tournaments
+     * to grant it GAME_ORACLE_ROLE for match result recording
      */
     getBackendOracleAddress(): string {
         return this.oracleWallet.address;

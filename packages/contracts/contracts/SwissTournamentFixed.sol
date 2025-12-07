@@ -89,12 +89,8 @@ contract SwissTournamentFixed is
     
     // ============ CONSTANTS ============
     
-    bytes32 public constant PAIRING_ROLE = keccak256("PAIRING_ROLE");
     bytes32 public constant GAME_ORACLE_ROLE = keccak256("GAME_ORACLE_ROLE");
     
-    bytes32 private constant _PAIRINGS_TYPEHASH = keccak256(
-        "Pairings(uint256 tournamentId,uint256 round,bytes32 pairingsHash,uint256 nonce,uint256 deadline)"
-    );
     bytes32 private constant _MATCH_RESULT_TYPEHASH = keccak256(
         "MatchResult(uint256 tournamentId,uint256 matchIndex,uint8 result,uint256 nonce,uint256 deadline)"
     );
@@ -133,7 +129,6 @@ contract SwissTournamentFixed is
     }
     Match[] public matches;
     mapping(uint256 => uint256[]) public matchesByRound;
-    mapping(uint256 => bool) public pairingsSubmitted;
     
     // Game ID linking
     mapping(bytes32 => uint256) public gameIdToMatchIndex;
@@ -165,9 +160,6 @@ contract SwissTournamentFixed is
     error SignatureExpired();
     error InvalidSigner();
     error InvalidNonce();
-    error WrongRound();
-    error PairingsAlreadySubmitted();
-    error InvalidPairingsLength();
     error MatchAlreadyRecorded();
     error InvalidResult();
     error MatchNotRecorded();
@@ -234,8 +226,9 @@ contract SwissTournamentFixed is
     function _initRoles(address host, address gameAddress) internal {
         _grantRole(DEFAULT_ADMIN_ROLE, msg.sender);
         _grantRole(DEFAULT_ADMIN_ROLE, host);
-        _grantRole(PAIRING_ROLE, host);
         
+        // Grant GAME_ORACLE_ROLE to gameAddress if provided, otherwise to host
+        // The backend oracle address should be passed as gameAddress for off-chain pairing flow
         address oracle = gameAddress != address(0) ? gameAddress : host;
         _grantRole(GAME_ORACLE_ROLE, oracle);
     }
@@ -318,63 +311,6 @@ contract SwissTournamentFixed is
         state = TournamentState.Active;
         currentRound = 1;
         emit TournamentStarted(tournamentId, block.timestamp);
-    }
-
-    // ============ PAIRINGS (EIP-712) ============
-
-    function submitPairings(
-        uint256 round,
-        address[] calldata pairingsFlat,
-        uint256 nonce,
-        uint256 deadline,
-        bytes calldata signature
-    ) external nonReentrant onlyState(TournamentState.Active) notEnded {
-        if (round != currentRound) revert WrongRound();
-        if (pairingsSubmitted[round]) revert PairingsAlreadySubmitted();
-        
-        // Build struct hash
-        bytes32 pairingsHash;
-        {
-            pairingsHash = keccak256(abi.encodePacked(pairingsFlat));
-        }
-        
-        bytes32 structHash;
-        {
-            structHash = keccak256(abi.encode(
-                _PAIRINGS_TYPEHASH,
-                tournamentId,
-                round,
-                pairingsHash,
-                nonce,
-                deadline
-            ));
-        }
-        
-        _verifySignature(structHash, signature, nonce, deadline, PAIRING_ROLE);
-        _processPairings(pairingsFlat);
-        pairingsSubmitted[round] = true;
-    }
-    
-    function _processPairings(address[] calldata pairingsFlat) internal {
-        uint256 len = pairingsFlat.length;
-        if (len % 2 != 0) revert InvalidPairingsLength();
-        
-        for (uint256 i = 0; i < len;) {
-            address pA = pairingsFlat[i];
-            address pB = pairingsFlat[i + 1];
-            
-            matches.push(Match({
-                playerA: pA,
-                playerB: pB,
-                round: uint16(currentRound),
-                result: 0,
-                recorded: false
-            }));
-            
-            matchesByRound[currentRound].push(matches.length - 1);
-            
-            unchecked { i += 2; }
-        }
     }
 
     // ============ GAME ID REGISTRATION ============
@@ -486,7 +422,10 @@ contract SwissTournamentFixed is
         }
     }
     
-    function advanceRound() external onlyRole(PAIRING_ROLE) {
+    /**
+     * @notice Advance to next round (admin only since pairings are off-chain)
+     */
+    function advanceRound() external onlyRole(DEFAULT_ADMIN_ROLE) {
         currentRound++;
         emit RoundAdvanced(tournamentId, currentRound);
     }

@@ -535,49 +535,23 @@ export class TournamentManagerService {
             // Flatten pairings for contract
             const flatPairings = SwissPairingEngine.flattenPairings(pairingResult.pairings);
 
-            // Create signature
-            // NOTE: The backend cannot sign this unless it has PAIRING_ROLE.
-            // For Community Tournaments, the Host (Frontend) must sign this.
-            // We return the data or store it for the frontend to fetch and sign.
+            // ARCHITECTURE: Pairings are now handled entirely off-chain
+            // - No on-chain pairing submission needed
+            // - Only match results are submitted on-chain via GAME_ORACLE_ROLE
+            // - This saves gas and simplifies UX (no PAIRING_ROLE needed)
 
-            /*
-            const deadline = this.signatureService.createDeadline(300); // 5 minutes
-            const nonce = this.signatureService.getPairingNonce(tournament.contract_address);
-
-            const pairingsData = {
-                tournamentId: tournament.contract_tournament_id,
-                round: tournament.current_round,
-                pairingsFlat: flatPairings,
-                nonce,
-                deadline,
-            };
-
-            const signature = await this.signatureService.signPairings(
-                tournament.contract_address,
-                pairingsData
-            );
-            */
-
-            // TODO: Submit to contract
-            // await this.publicClient.writeContract({
-            //   address: tournament.contract_address,
-            //   abi: TOURNAMENT_ABI,
-            //   functionName: 'submitPairingsWithSignature',
-            //   args: [pairingsData, signature],
-            // });
-
-            // Store pairings in database
+            // Store pairings in database only (off-chain)
             await db.insert(tournament_pairings_submissions).values({
                 tournament_id: tournamentId,
                 round: tournament.current_round,
                 pairings_payload_hash: "0x" + pairingResult.seed,
                 pairings_data: pairingResult.pairings,
                 seed: pairingResult.seed,
-                submitter_address: this.signatureService.getPairingSubmitterAddress(),
-                txhash: "0x" + Math.random().toString(16).slice(2), // Simulated
+                submitter_address: this.signatureService.getBackendOracleAddress(),
+                txhash: null, // No on-chain tx for pairings anymore
             });
 
-            // Create match records
+            // Create match records in database
             for (let i = 0; i < pairingResult.pairings.length; i++) {
                 const pairing = pairingResult.pairings[i];
                 await db.insert(tournament_matches).values({
@@ -597,10 +571,7 @@ export class TournamentManagerService {
                 pairings_submitted: 1,
             });
 
-            // Increment nonce
-            this.signatureService.incrementPairingNonce(tournament.contract_address);
-
-            logger.info(`Pairings submitted for round ${tournament.current_round}`);
+            logger.info(`Pairings generated for round ${tournament.current_round} (off-chain)`);
         } catch (error) {
             logger.error("Error submitting pairings:", error);
             throw error;

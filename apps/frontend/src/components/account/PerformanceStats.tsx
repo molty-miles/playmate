@@ -11,8 +11,7 @@ import {
     TrendingDown,
     Trophy,
     Target,
-    Flame,
-    Award
+    Flame
 } from "lucide-react";
 
 interface UserStats {
@@ -27,14 +26,7 @@ interface UserStats {
     recentGames: Game[];
 }
 
-const ACHIEVEMENT_BADGES = [
-    { id: "first_win", name: "First Victory", description: "Win your first game", requirement: 1, type: "wins" },
-    { id: "winning_streak", name: "Hot Streak", description: "Win 3 in a row", requirement: 3, type: "streak" },
-    { id: "veteran", name: "Veteran Player", description: "Play 10 games", requirement: 10, type: "games" },
-    { id: "champion", name: "Champion", description: "Win 20 games", requirement: 20, type: "wins" },
-    { id: "high_roller", name: "High Roller", description: "Earn $100 USDC", requirement: 100, type: "earned" },
-    { id: "master", name: "Master", description: "Win 50 games", requirement: 50, type: "wins" },
-];
+
 
 export function PerformanceStats() {
     const { address } = useAccount();
@@ -98,24 +90,7 @@ export function PerformanceStats() {
         ? Math.round((stats.totalWins / stats.totalGames) * 100)
         : 0;
 
-    const getUnlockedAchievements = () => {
-        return ACHIEVEMENT_BADGES.filter((badge) => {
-            switch (badge.type) {
-                case "wins":
-                    return stats.totalWins >= badge.requirement;
-                case "games":
-                    return stats.totalGames >= badge.requirement;
-                case "earned":
-                    return stats.totalEarned >= badge.requirement * 1_000_000;
-                case "streak":
-                    return stats.longestStreak >= badge.requirement;
-                default:
-                    return false;
-            }
-        });
-    };
 
-    const unlockedAchievements = getUnlockedAchievements();
 
     if (isLoading) {
         return (
@@ -216,65 +191,5 @@ export function PerformanceStats() {
                         </svg>
                     </div>
                 </div>
-            </Card>
-
-            {/* Achievements */}
-            <Card className="p-6">
-                <div className="flex items-center justify-between mb-4">
-                    <h3 className="text-lg font-semibold text-[color:var(--text-primary)]">
-                        Achievements
-                    </h3>
-                    <span className="text-sm text-[color:var(--text-muted)]">
-                        {unlockedAchievements.length} / {ACHIEVEMENT_BADGES.length}
-                    </span>
-                </div>
-
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                    {ACHIEVEMENT_BADGES.map((badge) => {
-                        const isUnlocked = unlockedAchievements.some((a) => a.id === badge.id);
-
-                        return (
-                            <div
-                                key={badge.id}
-                                className={cn(
-                                    "p-3 rounded-xl border transition-all",
-                                    isUnlocked
-                                        ? "bg-[color:var(--surface-elevated)] border-[color:var(--text-accent)]/30"
-                                        : "bg-[color:var(--surface-muted)]/50 border-transparent opacity-50"
-                                )}
-                            >
-                                <div className="flex items-center gap-2 mb-2">
-                                    <div className={cn(
-                                        "w-8 h-8 rounded-lg flex items-center justify-center",
-                                        isUnlocked ? "bg-[color:var(--text-accent)]/20" : "bg-[color:var(--surface-muted)]"
-                                    )}>
-                                        <Award className={cn(
-                                            "w-4 h-4",
-                                            isUnlocked ? "text-[color:var(--text-accent)]" : "text-[color:var(--text-muted)]"
-                                        )} />
-                                    </div>
-                                    {isUnlocked && (
-                                        <div className="w-5 h-5 rounded-full bg-green-500 flex items-center justify-center">
-                                            <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={3} d="M5 13l4 4L19 7" />
-                                            </svg>
-                                        </div>
-                                    )}
-                                </div>
-                                <p className={cn(
-                                    "text-sm font-medium",
-                                    isUnlocked ? "text-[color:var(--text-primary)]" : "text-[color:var(--text-muted)]"
-                                )}>
-                                    {badge.name}
-                                </p>
-                                <p className="text-xs text-[color:var(--text-muted)]">
-                                    {badge.description}
-                                </p>
-                            </div>
-                        );
-                    })}
-                </div>
-            </Card>
-        </div>
-    );
+                );
 }
