@@ -283,7 +283,7 @@ export const tournament_pairings_submissions = pgTable("tournament_pairings_subm
   pairings_data: json("pairings_data").notNull(), // Full pairings array
   seed: varchar("seed", { length: 66 }), // Deterministic seed for pairing generation
   submitter_address: varchar("submitter_address", { length: 42 }).notNull(),
-  txhash: varchar("txhash", { length: 66 }).notNull(),
+  txhash: varchar("txhash", { length: 66 }),
   created_at: timestamp("created_at").defaultNow().notNull(),
 }, (table) => ({
   tournamentIdIdx: index("tournament_pairings_tournament_id_idx").on(table.tournament_id),

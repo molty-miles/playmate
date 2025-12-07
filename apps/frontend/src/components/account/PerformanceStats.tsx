@@ -191,5 +191,7 @@ export function PerformanceStats() {
                         </svg>
                     </div>
                 </div>
-                );
+            </Card>
+        </div>
+    );
 }
