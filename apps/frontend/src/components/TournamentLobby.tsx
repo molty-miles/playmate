@@ -95,7 +95,7 @@ export function TournamentLobby({ onTournamentSelected }: TournamentLobbyProps) 
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                             <Trophy className="h-5 w-5 text-yellow-500" />
-                            <CardTitle className="text-lg">Swiss Chess Tournaments</CardTitle>
+                            <CardTitle className="text-lg">Tournaments</CardTitle>
                         </div>
                         <CreateTournamentWizard />
                     </div>
