@@ -1,4 +1,4 @@
-import { eq, and, desc } from "drizzle-orm";
+import { eq, and, desc, inArray } from "drizzle-orm";
 import { createPublicClient, createWalletClient, http, parseUnits, formatUnits } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { baseSepolia } from "viem/chains";
@@ -291,11 +291,17 @@ export class TournamentManagerService {
         try {
             const conditions = [];
             if (status) {
-                conditions.push(eq(tournaments.status, status as any));
+                // Handle comma-separated status values (e.g., "finalized,completed")
+                const statusValues = status.split(",").map(s => s.trim());
+                if (statusValues.length === 1) {
+                    conditions.push(eq(tournaments.status, statusValues[0] as any));
+                } else {
+                    conditions.push(inArray(tournaments.status, statusValues as any));
+                }
             }
 
             const query = db.select().from(tournaments);
-            
+
             if (conditions.length > 0) {
                 // @ts-ignore - drizzle type complexity
                 query.where(and(...conditions));

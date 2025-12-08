@@ -217,6 +217,36 @@ tournamentRouter.post("/:id/register", async (req: Request, res: Response, next:
     }
 });
 
+/**
+ * POST /api/tournaments/sync
+ * Manually sync a tournament from on-chain data
+ * Useful when the event listener misses a TournamentCreated event
+ */
+tournamentRouter.post("/sync", async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        const { contractTournamentId, contractAddress, creatorAddress, tournamentType } = req.body;
+
+        if (!contractTournamentId || !contractAddress) {
+            throw new AppError(400, "contractTournamentId and contractAddress required");
+        }
+
+        const tournament = await tournamentManager.syncTournamentFromChain(
+            BigInt(contractTournamentId),
+            contractAddress,
+            creatorAddress || "0x0000000000000000000000000000000000000000",
+            tournamentType || 0
+        );
+
+        res.json({
+            success: true,
+            data: serializeBigInts(tournament),
+            message: "Tournament synced successfully",
+        });
+    } catch (error) {
+        next(error);
+    }
+});
+
 // ============ ADMIN ENDPOINTS ============
 
 /**

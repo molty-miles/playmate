@@ -107,7 +107,7 @@ export function CreateTournamentWizard() {
             description: formData.description,
             maxPlayers: BigInt(formData.maxPlayers),
             registrationMode: parseInt(formData.registrationMode),
-            entryFee: parseUnits(formData.entryFee, 18), // Using 18 for ETH
+            entryFee: parseUnits(formData.entryFee, 6), // USDC uses 6 decimals
             startTime: formData.startTime ? BigInt(Math.floor(new Date(formData.startTime).getTime() / 1000)) : 0n,
             endTime: 0n, // Optional
             host: address || "0x0000000000000000000000000000000000000000", // Set host to current user
@@ -327,7 +327,7 @@ export function CreateTournamentWizard() {
 
                             {formData.registrationMode === "1" && (
                                 <div className="space-y-2">
-                                    <Label>Entry Fee (ETH)</Label>
+                                    <Label>Entry Fee (USDC)</Label>
                                     <Input
                                         type="number"
                                         step="0.001"
@@ -358,7 +358,7 @@ export function CreateTournamentWizard() {
                                     </div>
                                     <div className="flex justify-between">
                                         <span className="text-gray-400">Entry Fee:</span>
-                                        <span>{formData.entryFee} ETH</span>
+                                        <span>{formData.entryFee} USDC</span>
                                     </div>
                                 </CardContent>
                             </Card>
