@@ -9,7 +9,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Trophy, Users, Calendar, Coins, CheckCircle2, ArrowRight, ArrowLeft, Loader2 } from "lucide-react";
+import { Trophy, Users, Calendar, Coins, CheckCircle2, ArrowRight, ArrowLeft, Loader2, Crown, Disc } from "lucide-react";
 import { useWriteContract, useWaitForTransactionReceipt, useAccount } from "wagmi";
 import { parseUnits } from "viem";
 import { cn } from "@/lib/utils";
@@ -170,10 +170,10 @@ export function CreateTournamentWizard() {
 
                     {/* Step 1: Type & Game */}
                     {step === 1 && (
-                        <div className="space-y-6">
-                            <div className="space-y-3">
+                        <div className="space-y-4">
+                            <div className="space-y-2">
                                 <Label>Tournament Format</Label>
-                                <div className="grid grid-cols-2 gap-4">
+                                <div className="grid grid-cols-2 gap-3">
                                     <Card
                                         className={cn(
                                             "cursor-pointer hover:border-[color:var(--primary)] transition-all",
@@ -181,10 +181,10 @@ export function CreateTournamentWizard() {
                                         )}
                                         onClick={() => setFormData({ ...formData, tournamentType: "0" })}
                                     >
-                                        <CardContent className="flex flex-col items-center justify-center py-6 text-center">
-                                            <Trophy className="h-8 w-8 mb-2 text-yellow-500" />
-                                            <h3 className="font-bold">Swiss System</h3>
-                                            <p className="text-xs text-gray-400 mt-1">Non-elimination. Play all rounds.</p>
+                                        <CardContent className="flex flex-col items-center justify-center p-4 text-center">
+                                            <Trophy className="h-6 w-6 mb-2 text-yellow-500" />
+                                            <h3 className="text-sm font-bold">Swiss System</h3>
+                                            <p className="text-[10px] text-gray-400 mt-0.5">Non-elimination. Play all rounds.</p>
                                         </CardContent>
                                     </Card>
                                     <Card
@@ -194,18 +194,18 @@ export function CreateTournamentWizard() {
                                         )}
                                         onClick={() => setFormData({ ...formData, tournamentType: "1" })}
                                     >
-                                        <CardContent className="flex flex-col items-center justify-center py-6 text-center">
-                                            <Users className="h-8 w-8 mb-2 text-blue-500" />
-                                            <h3 className="font-bold">Single Elimination</h3>
-                                            <p className="text-xs text-gray-400 mt-1">Bracket style. Lose and go home.</p>
+                                        <CardContent className="flex flex-col items-center justify-center p-4 text-center">
+                                            <Users className="h-6 w-6 mb-2 text-blue-500" />
+                                            <h3 className="text-sm font-bold">Single Elim</h3>
+                                            <p className="text-[10px] text-gray-400 mt-0.5">Bracket style. Lose and go home.</p>
                                         </CardContent>
                                     </Card>
                                 </div>
                             </div>
 
-                            <div className="space-y-3">
+                            <div className="space-y-2">
                                 <Label>Game</Label>
-                                <div className="grid grid-cols-2 gap-4">
+                                <div className="grid grid-cols-2 gap-3">
                                     <Card
                                         className={cn(
                                             "cursor-pointer hover:border-[color:var(--primary)] transition-all",
@@ -213,9 +213,9 @@ export function CreateTournamentWizard() {
                                         )}
                                         onClick={() => setFormData({ ...formData, gameType: "checkers" })}
                                     >
-                                        <CardContent className="flex flex-col items-center justify-center py-4 text-center">
-                                            <div className="h-8 w-8 mb-2 rounded-full bg-red-500/20 flex items-center justify-center text-red-500 font-bold">C</div>
-                                            <h3 className="font-bold">Checkers</h3>
+                                        <CardContent className="flex flex-col items-center justify-center p-4 text-center">
+                                            <Disc className="h-6 w-6 mb-2 text-red-500" />
+                                            <h3 className="text-sm font-bold">Checkers</h3>
                                         </CardContent>
                                     </Card>
                                     <Card
@@ -225,9 +225,9 @@ export function CreateTournamentWizard() {
                                         )}
                                         onClick={() => setFormData({ ...formData, gameType: "chess" })}
                                     >
-                                        <CardContent className="flex flex-col items-center justify-center py-4 text-center">
-                                            <div className="h-8 w-8 mb-2 rounded-full bg-blue-500/20 flex items-center justify-center text-blue-500 font-bold">K</div>
-                                            <h3 className="font-bold">Chess</h3>
+                                        <CardContent className="flex flex-col items-center justify-center p-4 text-center">
+                                            <Crown className="h-6 w-6 mb-2 text-blue-500" />
+                                            <h3 className="text-sm font-bold">Chess</h3>
                                         </CardContent>
                                     </Card>
                                 </div>
