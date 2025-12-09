@@ -226,9 +226,13 @@ tournamentRouter.post("/sync", async (req: Request, res: Response, next: NextFun
     try {
         const { contractTournamentId, contractAddress, creatorAddress, tournamentType } = req.body;
 
+        console.log("[SYNC DEBUG] Received sync request:", { contractTournamentId, contractAddress, creatorAddress, tournamentType });
+
         if (!contractTournamentId || !contractAddress) {
             throw new AppError(400, "contractTournamentId and contractAddress required");
         }
+
+        console.log("[SYNC DEBUG] Calling syncTournamentFromChain...");
 
         const tournament = await tournamentManager.syncTournamentFromChain(
             BigInt(contractTournamentId),
@@ -237,12 +241,16 @@ tournamentRouter.post("/sync", async (req: Request, res: Response, next: NextFun
             tournamentType || 0
         );
 
+        console.log("[SYNC DEBUG] Sync successful, tournament:", tournament?.id);
+
         res.json({
             success: true,
             data: serializeBigInts(tournament),
             message: "Tournament synced successfully",
         });
-    } catch (error) {
+    } catch (error: any) {
+        console.error("[SYNC DEBUG] Error:", error?.message || error);
+        console.error("[SYNC DEBUG] Stack:", error?.stack);
         next(error);
     }
 });
