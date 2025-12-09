@@ -427,7 +427,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
           {matchmakingType === MatchmakingType.AUTO && (
             <Button
               onClick={handleCreateGame}
-              disabled={isCreating || !isConnected || !address}
+              disabled={isCreating || !isConnected}
               size="lg"
               className={cn("w-full font-bold", SOLID_SELECTED_BUTTON_CLASSES)}
             >
@@ -450,7 +450,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
           {matchmakingType === MatchmakingType.INVITE && !createdGame && (
             <Button
               onClick={handleCreateGame}
-              disabled={isCreating || !isConnected || !address}
+              disabled={isCreating || !isConnected}
               size="lg"
               className={cn("w-full font-bold", SOLID_SELECTED_BUTTON_CLASSES)}
             >
@@ -493,7 +493,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
             />
             <Button
               onClick={handleJoinWithCode}
-              disabled={isJoining || inviteCode.length !== 8 || !isConnected || !address}
+              disabled={isJoining || inviteCode.length !== 8 || !isConnected}
               size="sm"
               className="shrink-0"
             >

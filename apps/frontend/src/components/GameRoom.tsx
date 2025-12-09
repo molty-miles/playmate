@@ -255,7 +255,20 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
   }, [isConnected]);
 
   useEffect(() => {
-    if (!game || !address) {
+    if (!game) {
+      setPlayerColor(null);
+      return;
+    }
+
+    // For practice/free_play mode, anonymous users always play as RED (player1)
+    // The AI plays as BLACK (player2)
+    if (game.game_mode === GameMode.FREE_PLAY) {
+      setPlayerColor(PlayerColor.RED);
+      return;
+    }
+
+    // For competitive games, require a connected wallet
+    if (!address) {
       setPlayerColor(null);
       return;
     }
