@@ -45,16 +45,22 @@ export async function socketAuthMiddleware(
 
     // Validate wallet address format if provided (Ethereum address: 0x + 40 hex chars)
     const isValidWallet = auth.wallet_address &&
-                          typeof auth.wallet_address === 'string' &&
-                          /^0x[a-fA-F0-9]{40}$/.test(auth.wallet_address);
+      typeof auth.wallet_address === 'string' &&
+      /^0x[a-fA-F0-9]{40}$/.test(auth.wallet_address);
 
     // Validate Farcaster ID if provided
     const isValidFarcaster = auth.farcaster_id &&
-                             typeof auth.farcaster_id === 'string' &&
-                             auth.farcaster_id.trim().length > 0;
+      typeof auth.farcaster_id === 'string' &&
+      auth.farcaster_id.trim().length > 0;
 
-    // Require at least one valid authentication method
-    if (!isValidFarcaster && !isValidWallet) {
+    // Check for anonymous session ID (explore-first UX pattern)
+    // Anonymous users get session IDs like "anon_1234567890_abc123"
+    const isAnonymousSession = auth.farcaster_id &&
+      typeof auth.farcaster_id === 'string' &&
+      auth.farcaster_id.startsWith('anon_');
+
+    // Require at least one valid authentication method (including anonymous)
+    if (!isValidFarcaster && !isValidWallet && !isAnonymousSession) {
       logger.warn(`Socket connection rejected: Invalid auth credentials`, {
         hasFarcaster: !!auth.farcaster_id,
         hasWallet: !!auth.wallet_address,
@@ -95,9 +101,9 @@ export async function socketAuthMiddleware(
     }
 
     // Find or create user in database
-    // Priority: Farcaster ID > Wallet Address
+    // Priority: Farcaster ID (real or anonymous) > Wallet Address
     let user;
-    if (isValidFarcaster) {
+    if (isValidFarcaster || isAnonymousSession) {
       [user] = await db
         .select()
         .from(users)
@@ -110,21 +116,25 @@ export async function socketAuthMiddleware(
     }
 
     if (!user) {
+      // For anonymous users, use the session ID as wallet_address placeholder
+      const effectiveWalletAddress = walletAddress || auth.farcaster_id || 'anonymous';
+
       // Create new user if doesn't exist
       [user] = await db
         .insert(users)
         .values({
           farcaster_id: auth.farcaster_id || null,
-          wallet_address: walletAddress!,
-          username: auth.username,
-          display_name: auth.display_name,
+          wallet_address: effectiveWalletAddress,
+          username: auth.username || (isAnonymousSession ? 'Guest' : undefined),
+          display_name: auth.display_name || (isAnonymousSession ? 'Guest Player' : undefined),
           pfp_url: auth.pfp_url,
         })
         .returning();
 
       logger.info(`New user created: ${user.id}`, {
         farcaster: auth.farcaster_id || 'none',
-        wallet: walletAddress || 'none'
+        wallet: effectiveWalletAddress,
+        isAnonymous: isAnonymousSession
       });
     } else {
       // Update user data if changed
