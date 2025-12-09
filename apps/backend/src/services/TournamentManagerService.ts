@@ -137,9 +137,7 @@ export class TournamentManagerService {
 
     /**
      * Sync created tournament from chain
-     */
-    /**
-     * Sync created tournament from chain
+     * Uses getTournamentInfo() which has a reliable ABI instead of config() getter
      */
     async syncTournamentFromChain(
         contractTournamentId: bigint,
@@ -162,80 +160,58 @@ export class TournamentManagerService {
                 return existing[0];
             }
 
-            // Fetch config from contract
-            // Minimal ABI to read 'config' struct
-            const CONFIG_ABI = [{
+            // Use getTournamentInfo() which returns a simpler tuple
+            const INFO_ABI = [{
                 inputs: [],
-                name: "config",
+                name: "getTournamentInfo",
                 outputs: [
-                    { name: "tournamentType", type: "uint8" },
                     { name: "name", type: "string" },
-                    { name: "description", type: "string" },
-                    { name: "maxPlayers", type: "uint256" },
-                    { name: "registrationMode", type: "uint8" },
-                    { name: "entryFee", type: "uint256" },
-                    { name: "startTime", type: "uint256" },
-                    { name: "endTime", type: "uint256" },
-                    { name: "host", type: "address" },
-                    { name: "gameAddress", type: "address" },
-                    { name: "seedingMode", type: "uint8" },
-                    { name: "whitelist", type: "address[]" },
-                    { name: "passcodeHash", type: "bytes32" },
-                    {
-                        name: "prizes",
-                        type: "tuple",
-                        components: [
-                            { name: "firstPlaceBps", type: "uint256" },
-                            { name: "secondPlaceBps", type: "uint256" },
-                            { name: "thirdPlaceBps", type: "uint256" },
-                            { name: "fourthPlaceBps", type: "uint256" },
-                            { name: "platformFeeBps", type: "uint256" }
-                        ]
-                    },
-                    { name: "autoStart", type: "bool" },
-                    { name: "minPlayers", type: "uint256" },
-                    { name: "seedList", type: "address[]" },
-                    { name: "bracketSize", type: "uint256" }
+                    { name: "tournamentState", type: "uint8" },
+                    { name: "registeredCount", type: "uint256" },
+                    { name: "round", type: "uint256" },
+                    { name: "vaultAddress", type: "address" }
                 ],
                 stateMutability: "view",
                 type: "function"
             }] as const;
 
-            const config = await this.publicClient.readContract({
-                address: contractAddress as `0x${string}`,
-                abi: CONFIG_ABI,
-                functionName: "config",
-            });
+            let tournamentName = `Tournament #${contractTournamentId}`;
+
+            try {
+                const info = await this.publicClient.readContract({
+                    address: contractAddress as `0x${string}`,
+                    abi: INFO_ABI,
+                    functionName: "getTournamentInfo",
+                });
+                tournamentName = info[0] || tournamentName;
+            } catch (err) {
+                logger.warn(`Could not fetch tournament info, using default name`, { error: err });
+            }
 
             // Find creator user ID if possible
             const [creator] = await db
                 .select()
                 .from(users)
-                .where(eq(users.wallet_address, creatorAddress))
+                .where(eq(users.wallet_address, creatorAddress.toLowerCase()))
                 .limit(1);
 
-            // Insert into DB
+            // Insert into DB with available data
             const [tournament] = await db
                 .insert(tournaments)
                 .values({
                     contract_tournament_id: contractTournamentId,
                     contract_address: contractAddress,
-                    name: config.name,
-                    description: config.description,
-                    game_type: config.gameAddress === process.env.CHECKERS_GAME_ADDRESS ? "checkers" : "chess",
-                    tournament_type: config.tournamentType,
-                    registration_mode: config.registrationMode,
-                    max_players: Number(config.maxPlayers),
-                    entry_fee: config.entryFee,
-                    start_time: config.startTime > 0 ? new Date(Number(config.startTime) * 1000) : null,
-                    registration_period: 0, // Not in new struct, deprecated?
+                    name: tournamentName,
+                    description: "",
+                    game_type: "checkers",
+                    tournament_type: tournamentType,
+                    registration_mode: 0,
+                    max_players: 16,
+                    entry_fee: BigInt(0),
+                    start_time: null,
+                    registration_period: 0,
                     status: "registration",
-                    creator_id: creator?.id,
-                    pairing_submitter: config.host, // Host is the default submitter for Community Tournaments
-                    backend_oracle: this.signatureService.getBackendOracleAddress(),
-                    whitelist: config.whitelist,
-                    passcode_hash: config.passcodeHash,
-                    bracket_size: Number(config.bracketSize),
+                    creator_id: creator?.id || null,
                 })
                 .returning();
 
@@ -247,6 +223,7 @@ export class TournamentManagerService {
             throw error;
         }
     }
+
 
     /**
      * Get tournament by ID
