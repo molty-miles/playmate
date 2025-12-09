@@ -164,19 +164,42 @@ function SocketInitializer({ children }: { children: React.ReactNode }) {
     user,
   ]);
 
-  // Memoize auth data to prevent unnecessary re-renders
+  // Memoize auth data - allow anonymous connections for explore mode
   const auth = useMemo(() => {
-    if (!isMounted || !isConnected || !address) return undefined;
-    return {
-      farcaster_id: isFarcaster && user ? user.fid.toString() : address,
-      wallet_address: address,
-      username: isFarcaster && user ? user.username : undefined,
-      display_name: isFarcaster && user ? user.displayName : undefined,
-      pfp_url: isFarcaster && user ? user.pfpUrl : undefined,
-    };
+    if (!isMounted) return undefined;
+
+    // For connected users, use their wallet address
+    if (isConnected && address) {
+      return {
+        farcaster_id: isFarcaster && user ? user.fid.toString() : address,
+        wallet_address: address,
+        username: isFarcaster && user ? user.username : undefined,
+        display_name: isFarcaster && user ? user.displayName : undefined,
+        pfp_url: isFarcaster && user ? user.pfpUrl : undefined,
+      };
+    }
+
+    // For anonymous users (explore mode), generate a session-based ID
+    // This allows them to connect to backend for practice games, music, etc.
+    if (typeof window !== 'undefined') {
+      let sessionId = sessionStorage.getItem('anonymous_session_id');
+      if (!sessionId) {
+        sessionId = `anon_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+        sessionStorage.setItem('anonymous_session_id', sessionId);
+      }
+      return {
+        farcaster_id: sessionId,
+        wallet_address: sessionId, // Use session ID as placeholder
+        username: 'Guest',
+        display_name: 'Guest Player',
+        pfp_url: undefined,
+      };
+    }
+
+    return undefined;
   }, [isMounted, isConnected, address, isFarcaster, user]);
 
-  // Initialize socket when wallet is connected (with optimistic connection)
+  // Initialize socket for all users (connected or anonymous)
   useSocket(auth);
 
   useEffect(() => {
@@ -185,20 +208,18 @@ function SocketInitializer({ children }: { children: React.ReactNode }) {
       if (isFarcaster && user) {
         console.log("📱 Farcaster user:", user.username || user.fid);
       }
+    } else if (isMounted && auth) {
+      console.log("🔌 Socket connection initiated for anonymous user");
     }
-  }, [isMounted, isConnected, address, isFarcaster, user]);
+  }, [isMounted, isConnected, address, isFarcaster, user, auth]);
 
   // Don't initialize socket until mounted client-side
   if (!isMounted) {
     return <>{children}</>;
   }
 
-  // Wrap children with BackgroundMusic provider when connected
-  if (isConnected) {
-    return <BackgroundMusic>{children}</BackgroundMusic>;
-  }
-
-  return <>{children}</>;
+  // Always enable BackgroundMusic for explore-first UX
+  return <BackgroundMusic>{children}</BackgroundMusic>;
 }
 
 export function Providers({ children }: { children: React.ReactNode }) {
