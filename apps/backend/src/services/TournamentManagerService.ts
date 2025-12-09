@@ -212,6 +212,8 @@ export class TournamentManagerService {
                     registration_period: 0,
                     status: "registration",
                     creator_id: creator?.id || null,
+                    pairing_submitter: creatorAddress, // Host is the default submitter
+                    backend_oracle: this.signatureService.getBackendOracleAddress(),
                 })
                 .returning();
 
