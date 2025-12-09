@@ -471,7 +471,9 @@ export default function Home() {
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-              <ConnectWallet />
+              <Button variant="ghost" size="icon" className="h-9 w-9" onClick={privyLogin} title="Connect Wallet">
+                <Wallet className="h-5 w-5" />
+              </Button>
             )}
           </div>
         </div>
