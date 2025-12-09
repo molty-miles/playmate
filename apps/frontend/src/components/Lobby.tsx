@@ -20,6 +20,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Users, UserPlus, Loader2 } from "lucide-react";
 import { useAccount } from "wagmi";
+import { usePrivy } from "@privy-io/react-auth";
 
 interface LobbyProps {
   onGameCreated: (gameId: string) => void;
@@ -44,6 +45,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
   const { socket, isConnected } = useExistingSocket();
   const socketRef = useRef(socket);
   const { address } = useAccount();
+  const { login } = usePrivy();
 
   const [ruleType, setRuleType] = useState<RuleType>(RuleType.INTERNATIONAL);
   const [stake, setStake] = useState("10");
@@ -113,10 +115,10 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
 
       // Now show invite code for invite games (after on-chain creation is complete)
       if (game.matchmaking_type === "invite" && game.invite_code && game.contract_game_id) {
-        setCreatedGame({ 
-          id: game.id, 
+        setCreatedGame({
+          id: game.id,
           invite_code: game.invite_code,
-          contract_game_id: game.contract_game_id 
+          contract_game_id: game.contract_game_id
         });
         console.log("✅ Invite game ready with contract_game_id:", game.contract_game_id);
       }
@@ -196,7 +198,8 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
 
   const handleCreateGame = useCallback(async () => {
     if (!address) {
-      setError("Please connect your wallet first.");
+      // Trigger login flow instead of showing error
+      login();
       return;
     }
 
@@ -233,11 +236,12 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
       console.error("Error creating game", err);
       setError(err instanceof Error ? err.message : "Failed to create game. Please try again.");
     }
-  }, [address, socket, isConnected, stake, ruleType, matchmakingType, createCompetitiveGame]);
+  }, [address, socket, isConnected, stake, ruleType, matchmakingType, createCompetitiveGame, login]);
 
   const handleJoinWithCode = useCallback(async () => {
     if (!address) {
-      setError("Please connect your wallet first.");
+      // Trigger login flow instead of showing error
+      login();
       return;
     }
 
@@ -300,7 +304,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
       setError(err instanceof Error ? err.message : "Failed to join game. Please try again.");
       setGameToJoin(null);
     }
-  }, [address, socket, isConnected, inviteCode, joinCompetitiveGame]);
+  }, [address, socket, isConnected, inviteCode, joinCompetitiveGame, login]);
 
   const isCreating = isCreatingOnChain;
   const isJoining = isJoiningOnChain || isWaitingForJoinBackend;

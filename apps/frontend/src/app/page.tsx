@@ -106,9 +106,18 @@ const NAV_ITEMS: NavItem[] = [
   { value: "account", label: "Account", icon: User },
 ];
 
+// Filter nav items based on connection status - hide Account when not connected
+const getVisibleNavItems = (isConnected: boolean) => {
+  if (!isConnected) {
+    return NAV_ITEMS.filter(item => item.value !== "account");
+  }
+  return NAV_ITEMS;
+};
+
 export default function Home() {
   const { address, isConnected } = useAccount();
   const { disconnect } = useDisconnect();
+  const { login: privyLogin } = usePrivy();
   const { theme, toggleTheme } = useTheme();
   const { socket } = useExistingSocket();
   const { isFarcaster, user, isReady: isFarcasterReady } = useFarcasterContext();
@@ -288,56 +297,8 @@ export default function Home() {
     );
   }
 
-  if (!isConnected) {
-    // Show streamlined loading state for Farcaster users while auto-connecting
-    if (isFarcaster && user && !showManualConnect) {
-      return (
-        <div className="min-h-screen flex items-center justify-center bg-[color:var(--bg-primary)] px-4">
-          <div className="flex flex-col items-center gap-4 text-center max-w-md">
-            <Image
-              src="/logo.png"
-              alt="Onchain Checkers Logo"
-              width={64}
-              height={64}
-              className="w-16 h-16 animate-pulse"
-            />
-            <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-[color:var(--text-primary)]"></div>
-            <p className="text-sm text-[color:var(--text-secondary)]">
-              Connecting your wallet...
-            </p>
-          </div>
-        </div>
-      );
-    }
-
-    // Show wallet connect button for non-Farcaster users or if auto-connect timed out
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-[color:var(--bg-primary)] px-4">
-        <Card className="w-full max-w-md">
-          <CardHeader className="space-y-2 text-center">
-            <div className="flex items-center justify-center gap-3 mb-2">
-              <Image
-                src="/logo.png"
-                alt="Onchain Checkers Logo"
-                width={48}
-                height={48}
-                className="w-12 h-12"
-              />
-              <CardTitle className="text-3xl">Onchain Checkers</CardTitle>
-            </div>
-            <CardDescription>
-              {isFarcaster && showManualConnect
-                ? "Please connect your wallet to continue"
-                : "Stake. Play. Win."}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ConnectWallet />
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
+  // Get visible nav items based on connection status
+  const visibleNavItems = getVisibleNavItems(isConnected);
 
   return (
     <div className="min-h-screen w-full overflow-x-hidden bg-[color:var(--bg-primary)]">
@@ -389,12 +350,91 @@ export default function Home() {
                 {theme === "light" ? <MoonStar className="h-4 w-4" /> : <SunMedium className="h-4 w-4" />}
               </Button>
 
+              {isConnected ? (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full p-0">
+                      <Avatar className="h-8 w-8">
+                        <AvatarImage src={farcasterProfilePicture || undefined} alt={truncatedAddress} />
+                        <AvatarFallback className="text-[10px] font-bold">
+                          {avatarFallback}
+                        </AvatarFallback>
+                      </Avatar>
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-64">
+                    <DropdownMenuLabel>Connected Wallet</DropdownMenuLabel>
+                    <div className="px-3 pb-2 text-xs text-[color:var(--text-muted)]">
+                      <p className="font-mono text-sm text-[color:var(--text-primary)] break-all">
+                        {address}
+                      </p>
+                    </div>
+                    <DropdownMenuSeparator />
+                    <DropdownMenuItem
+                      onSelect={(event) => {
+                        event.preventDefault();
+                        handleCopyAddress();
+                      }}
+                      className="gap-2"
+                    >
+                      {copyState === "copied" ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
+                      <span>{copyState === "copied" ? "Copied!" : "Copy address"}</span>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onSelect={(event) => {
+                        event.preventDefault();
+                        handleLogout();
+                      }}
+                      className="gap-2 text-[color:var(--error)] font-semibold"
+                    >
+                      <LogOut className="h-4 w-4" />
+                      <span>Log out</span>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : (
+                <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={privyLogin}>
+                  <Wallet className="h-4 w-4" />
+                  <span className="hidden sm:inline">Connect</span>
+                </Button>
+              )}
+            </div>
+          </div>
+
+          <div className="hidden md:flex md:flex-1 md:items-center md:justify-end md:gap-2">
+            <Tabs
+              value={currentView === "game" ? "active" : currentView}
+              onValueChange={(value) => handleSafeNavigation(value as View)}
+              className="hidden md:flex"
+            >
+              <TabsList>
+                {visibleNavItems.map(({ value, label, icon: Icon }) => (
+                  <TabsTrigger key={value} value={value} className="gap-2">
+                    <Icon className="h-4 w-4" />
+                    <span>{label}</span>
+                  </TabsTrigger>
+                ))}
+              </TabsList>
+            </Tabs>
+
+            <MusicToggleButton className="h-9 w-9" />
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={toggleTheme}
+              title={`Switch to ${nextThemeLabel} theme`}
+              className="h-9 w-9"
+            >
+              {theme === "light" ? <MoonStar className="h-4 w-4" /> : <SunMedium className="h-4 w-4" />}
+            </Button>
+
+            {isConnected ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full p-0">
-                    <Avatar className="h-8 w-8">
+                  <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full p-0">
+                    <Avatar className="h-9 w-9">
                       <AvatarImage src={farcasterProfilePicture || undefined} alt={truncatedAddress} />
-                      <AvatarFallback className="text-[10px] font-bold">
+                      <AvatarFallback className="text-xs font-bold">
                         {avatarFallback}
                       </AvatarFallback>
                     </Avatar>
@@ -430,77 +470,9 @@ export default function Home() {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-            </div>
-          </div>
-
-          <div className="hidden md:flex md:flex-1 md:items-center md:justify-end md:gap-2">
-            <Tabs
-              value={currentView === "game" ? "active" : currentView}
-              onValueChange={(value) => handleSafeNavigation(value as View)}
-              className="hidden md:flex"
-            >
-              <TabsList>
-                {NAV_ITEMS.map(({ value, label, icon: Icon }) => (
-                  <TabsTrigger key={value} value={value} className="gap-2">
-                    <Icon className="h-4 w-4" />
-                    <span>{label}</span>
-                  </TabsTrigger>
-                ))}
-              </TabsList>
-            </Tabs>
-
-            <MusicToggleButton className="h-9 w-9" />
-            <Button
-              variant="ghost"
-              size="icon"
-              onClick={toggleTheme}
-              title={`Switch to ${nextThemeLabel} theme`}
-              className="h-9 w-9"
-            >
-              {theme === "light" ? <MoonStar className="h-4 w-4" /> : <SunMedium className="h-4 w-4" />}
-            </Button>
-
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full p-0">
-                  <Avatar className="h-9 w-9">
-                    <AvatarImage src={farcasterProfilePicture || undefined} alt={truncatedAddress} />
-                    <AvatarFallback className="text-xs font-bold">
-                      {avatarFallback}
-                    </AvatarFallback>
-                  </Avatar>
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-64">
-                <DropdownMenuLabel>Connected Wallet</DropdownMenuLabel>
-                <div className="px-3 pb-2 text-xs text-[color:var(--text-muted)]">
-                  <p className="font-mono text-sm text-[color:var(--text-primary)] break-all">
-                    {address}
-                  </p>
-                </div>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem
-                  onSelect={(event) => {
-                    event.preventDefault();
-                    handleCopyAddress();
-                  }}
-                  className="gap-2"
-                >
-                  {copyState === "copied" ? <Check className="h-4 w-4" /> : <Copy className="h-4 w-4" />}
-                  <span>{copyState === "copied" ? "Copied!" : "Copy address"}</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onSelect={(event) => {
-                    event.preventDefault();
-                    handleLogout();
-                  }}
-                  className="gap-2 text-[color:var(--error)] font-semibold"
-                >
-                  <LogOut className="h-4 w-4" />
-                  <span>Log out</span>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            ) : (
+              <ConnectWallet />
+            )}
           </div>
         </div>
       </header>
@@ -669,7 +641,7 @@ export default function Home() {
         )}
       >
         <div className="flex items-center justify-around px-3 py-3">
-          {NAV_ITEMS.map(({ value, label, icon: Icon }) => {
+          {visibleNavItems.map(({ value, label, icon: Icon }) => {
             const active = currentView === value || (isGameScreen && value === "live");
             return (
               <Button
