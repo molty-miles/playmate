@@ -1,30 +1,72 @@
-# Onchain Checkers
+# Onchain Checkers & Chess
 
-A Farcaster Mini App for skill-based, real-money multiplayer checkers where players stake USDC on Base network.
+A Farcaster Mini App for skill-based, real-money multiplayer checkers and chess, where players stake USDC on the Base network.
 
-## 🎮 Features
+## 🎮 Key Features
 
-- **Real-time Multiplayer Checkers** with WebSocket synchronization
-- **6 Rule Variants**: American, International, French, Brazilian, Turkish, Russian
-- **USDC Staking** on Base network with smart contract escrow
-- **Matchmaking**: Auto-match or invite friends via room code
-- **Winner Takes All**: 99.5% payout, 0.5% platform fee
-- **Farcaster Integration**: Seamless auth and social sharing
+- **Dual Game Modes**: Play classic Checkers (6 variants) or Chess.
+- **Real-time Multiplayer**: WebSocket synchronization for seamless gameplay.
+- **USDC Staking**: Smart contract escrow for secure, on-chain wagering.
+- **Tournament System**: On-chain tournaments with Single Elimination and Swiss formats.
+- **Gasless Settlement**: Optional relayer for gas-free prize claims.
+- **AI Opponent**: Practice against a configurable AI with a managed queue system.
+- **Farcaster Integration**: Seamless authentication and social features.
+- **Performance Optimized**: Engineered to support over 1000 concurrent players.
+
+## 🕹️ Game Modes
+
+| Game | Variants/Details |
+| :--- | :--- |
+| **Checkers** | American, International, French, Brazilian, Turkish, Russian |
+| **Chess** | Standard chess rules with a dedicated engine |
+
+## 🛠️ Tech Stack
+
+| Category | Technology |
+| :--- | :--- |
+| **Frontend** | Next.js 14, React, TypeScript, TailwindCSS, Privy, Wagmi |
+| **Backend** | Express.js, Socket.io, Drizzle ORM, PostgreSQL, Redis |
+| **Smart Contracts** | Solidity, Hardhat, OpenZeppelin |
+| **Deployment** | Vercel (Frontend), Railway (Backend), Neon (DB), Upstash (Redis) |
+| **Blockchain** | Base, Base Sepolia |
 
 ## 📁 Monorepo Structure
 
 ```
-onchain-checkers/
+/onchain-checkers
 ├── apps/
-│   ├── frontend/          # Next.js Farcaster mini app
-│   └── backend/           # Express.js API + Socket.io server
+│   ├── frontend/         # Next.js Farcaster mini app
+│   └── backend/          # Express.js API + Socket.io server
 ├── packages/
-│   ├── contracts/         # Hardhat smart contracts
-│   ├── shared-types/      # Shared TypeScript types
-│   └── game-engine/       # Checkers rule engine
-├── turbo.json            # Turborepo configuration
-└── pnpm-workspace.yaml   # pnpm workspace configuration
+│   ├── contracts/        # Solidity smart contracts (CheckersEscrowV4)
+│   ├── game-engine/      # Checkers rule engine
+│   ├── chess-engine/     # Chess game logic
+│   └── shared-types/     # Shared TypeScript types
+└── ...
 ```
+
+## 🏛️ System Architecture
+
+The application is a monorepo with a React-based frontend, a Node.js backend, and Solidity smart contracts. The backend manages game logic, real-time communication via WebSockets, and interaction with the smart contracts. The frontend provides the user interface for playing the game and interacting with the Farcaster platform.
+
+## 📝 Smart Contract (CheckersEscrowV4)
+
+The `CheckersEscrowV4` contract is the core of the on-chain game logic. It features:
+
+- **EIP-712 Signatures**: Game results are signed by a secure backend wallet, preventing on-chain disputes.
+- **Role-Based Access Control**: `ADMIN`, `GAME_SIGNER`, `RELAYER`, and `FEE_COLLECTOR` roles for secure management.
+- **Dual Settlement**: Players can either self-settle their games or use a gasless relayer for convenience.
+- **Timeout Protection**: A 24-hour timeout allows players to reclaim funds if a game is abandoned.
+
+## 🚀 Performance
+
+The backend is optimized to handle over 1000 concurrent players through:
+
+- **Increased Node.js Heap Size**: 6GB allocated for game states.
+- **Optimized DB Connection Pool**: 20 connections with prepared statements.
+- **Redis Caching**: Reduces database load by up to 90%.
+- **Tuned Socket.io**: Faster dead connection detection and message compression.
+- **Concurrent AI Move Queue**: Processes up to 10 AI moves simultaneously.
 
 ## 🚀 Quick Start
 
@@ -60,17 +102,6 @@ pnpm deploy:testnet
 ```bash
 # Start all services in development mode
 pnpm dev
-
-# Or run individual services:
-pnpm --filter @onchain-checkers/frontend dev
-pnpm --filter @onchain-checkers/backend dev
-```
-
-### Build
-
-```bash
-# Build all packages
-pnpm build
 ```
 
 ## 🧪 Testing
@@ -86,45 +117,10 @@ pnpm --filter @onchain-checkers/contracts test
 pnpm --filter @onchain-checkers/backend test
 ```
 
-## 📦 Packages
-
-### Frontend (`apps/frontend`)
-Next.js app with Farcaster Frame SDK, TailwindCSS, and wagmi for wallet integration.
-
-### Backend (`apps/backend`)
-Express.js server with Socket.io for real-time gameplay, Farcaster auth, and smart contract monitoring.
-
-### Contracts (`packages/contracts`)
-Solidity smart contract for USDC escrow, deployed on Base network.
-
-### Game Engine (`packages/game-engine`)
-Rule configurations and move validation logic for all 6 checkers variants.
-
-### Shared Types (`packages/shared-types`)
-TypeScript types shared across all packages.
-
-## 🔐 Environment Variables
-
-See individual `.env.example` files in each package for required environment variables.
-
-## 🎯 Farcaster MiniApp Deployment
-
-Onchain Checkers is configured as a Farcaster MiniApp. For detailed deployment instructions, see:
-
-📖 **[FARCASTER_MINIAPP_DEPLOYMENT.md](./FARCASTER_MINIAPP_DEPLOYMENT.md)**
-
-Quick steps:
-1. Set `NEXT_PUBLIC_APP_URL` to your production HTTPS URL
-2. Deploy frontend and backend
-3. Register your app in Farcaster developer portal using `/public/logo.png`
-4. Share your app URL in Farcaster - it will display as an interactive frame
-
-The app automatically detects Farcaster context and loads user profiles (avatars, display names) when opened within Farcaster clients.
-
 ## 📄 License
 
-MIT
+This project is licensed under the MIT License.
 
 ## 🤝 Contributing
 
-Contributions welcome! Please open an issue or PR.
+Contributions are welcome! Please open an issue or submit a pull request.
