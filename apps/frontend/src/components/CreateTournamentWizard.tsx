@@ -11,7 +11,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Trophy, Users, Calendar, Coins, CheckCircle2, ArrowRight, ArrowLeft, Loader2, Crown, Disc } from "lucide-react";
 import { useWriteContract, useWaitForTransactionReceipt, useAccount } from "wagmi";
-import { usePrivy } from "@privy-io/react-auth";
+import { usePrivyAuth } from "@/lib/usePrivyAuth";
 import { parseUnits } from "viem";
 import { cn } from "@/lib/utils";
 
@@ -81,7 +81,7 @@ export function CreateTournamentWizard() {
     });
 
     const { address } = useAccount();
-    const { connectWallet } = usePrivy();
+    const { ensureWalletConnected } = usePrivyAuth();
     const { writeContract, data: hash, isPending } = useWriteContract();
     const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({
         hash,
@@ -90,7 +90,7 @@ export function CreateTournamentWizard() {
     // Handle dialog open - require wallet connection for anonymous users
     const handleOpenDialog = () => {
         if (!address) {
-            connectWallet();
+            ensureWalletConnected();
             return;
         }
         setOpen(true);

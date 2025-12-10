@@ -8,7 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Trophy, Users, Clock, Coins, Loader2, ArrowLeft, Calendar, Target } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAccount } from "wagmi";
-import { usePrivy } from "@privy-io/react-auth";
+import { usePrivyAuth } from "@/lib/usePrivyAuth";
 import { StandingsTable } from "./StandingsTable";
 import { PairingsView } from "./PairingsView";
 import { TournamentChessBoard } from "./TournamentChessBoard";
@@ -54,7 +54,7 @@ interface TournamentDetailsProps {
 
 export function TournamentDetails({ tournamentId, onBack, onMatchSelected }: TournamentDetailsProps) {
     const { address } = useAccount();
-    const { connectWallet } = usePrivy();
+    const { ensureWalletConnected } = usePrivyAuth();
     const [tournament, setTournament] = useState<Tournament | null>(null);
     const [loading, setLoading] = useState(true);
     const [viewError, setViewError] = useState("");
@@ -112,7 +112,7 @@ export function TournamentDetails({ tournamentId, onBack, onMatchSelected }: Tou
 
     const handleRegisterClick = () => {
         if (!address) {
-            connectWallet();
+            ensureWalletConnected();
             return;
         }
         setIsDialogOpen(true);

@@ -32,6 +32,7 @@ export interface UsePrivyAuthReturn {
     login: () => void;
     logout: () => Promise<void>;
     connectWallet: () => void;
+    ensureWalletConnected: () => void;
 
     // Explore-first helpers
     requireAuth: (callback: () => void) => void;
@@ -113,6 +114,23 @@ export function usePrivyAuth(): UsePrivyAuthReturn {
         }
     }, [authenticated, login]);
 
+    /**
+     * Ensure user has a connected wallet.
+     * - If not authenticated: shows full login modal with social options
+     * - If authenticated but no wallet: shows wallet connection modal
+     * - If authenticated with wallet: does nothing (wallet already connected)
+     */
+    const ensureWalletConnected = useCallback(() => {
+        if (!authenticated) {
+            // Not logged in at all - show full login modal with social options
+            login();
+        } else if (!walletAddress) {
+            // Logged in but no wallet connected - prompt to connect wallet
+            connectWallet();
+        }
+        // If authenticated and has wallet, no action needed
+    }, [authenticated, walletAddress, login, connectWallet]);
+
     return {
         isReady: ready,
         isAuthenticated: authenticated,
@@ -124,6 +142,7 @@ export function usePrivyAuth(): UsePrivyAuthReturn {
         logout,
         connectWallet,
         requireAuth,
+        ensureWalletConnected,
     };
 }
 

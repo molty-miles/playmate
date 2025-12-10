@@ -20,7 +20,7 @@ import {
 import { cn } from "@/lib/utils";
 import { Users, UserPlus, Loader2 } from "lucide-react";
 import { useAccount } from "wagmi";
-import { usePrivy } from "@privy-io/react-auth";
+import { usePrivyAuth } from "@/lib/usePrivyAuth";
 
 interface LobbyProps {
   onGameCreated: (gameId: string) => void;
@@ -45,7 +45,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
   const { socket, isConnected } = useExistingSocket();
   const socketRef = useRef(socket);
   const { address } = useAccount();
-  const { connectWallet } = usePrivy();
+  const { ensureWalletConnected } = usePrivyAuth();
 
   const [ruleType, setRuleType] = useState<RuleType>(RuleType.INTERNATIONAL);
   const [stake, setStake] = useState("10");
@@ -199,7 +199,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
   const handleCreateGame = useCallback(async () => {
     if (!address) {
       // Trigger wallet connection flow for anonymous users
-      connectWallet();
+      ensureWalletConnected();
       return;
     }
 
@@ -236,12 +236,12 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
       console.error("Error creating game", err);
       setError(err instanceof Error ? err.message : "Failed to create game. Please try again.");
     }
-  }, [address, socket, isConnected, stake, ruleType, matchmakingType, createCompetitiveGame, connectWallet]);
+  }, [address, socket, isConnected, stake, ruleType, matchmakingType, createCompetitiveGame, ensureWalletConnected]);
 
   const handleJoinWithCode = useCallback(async () => {
     if (!address) {
       // Trigger wallet connection flow for anonymous users
-      connectWallet();
+      ensureWalletConnected();
       return;
     }
 
@@ -304,7 +304,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
       setError(err instanceof Error ? err.message : "Failed to join game. Please try again.");
       setGameToJoin(null);
     }
-  }, [address, socket, isConnected, inviteCode, joinCompetitiveGame, connectWallet]);
+  }, [address, socket, isConnected, inviteCode, joinCompetitiveGame, ensureWalletConnected]);
 
   const isCreating = isCreatingOnChain;
   const isJoining = isJoiningOnChain || isWaitingForJoinBackend;
