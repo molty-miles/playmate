@@ -175,7 +175,39 @@ export class TournamentManagerService {
                 type: "function"
             }] as const;
 
+            // ABI for reading config (TournamentParams struct)
+            // The config() getter returns individual struct fields
+            const CONFIG_ABI = [{
+                inputs: [],
+                name: "config",
+                outputs: [
+                    { name: "tournamentType", type: "uint8" },
+                    { name: "name", type: "string" },
+                    { name: "description", type: "string" },
+                    { name: "maxPlayers", type: "uint256" },
+                    { name: "registrationMode", type: "uint8" },
+                    { name: "entryFee", type: "uint256" },
+                    { name: "startTime", type: "uint256" },
+                    { name: "endTime", type: "uint256" },
+                    { name: "host", type: "address" },
+                    { name: "gameAddress", type: "address" },
+                    { name: "seedingMode", type: "uint8" },
+                    // whitelist and seedList are arrays, handled separately
+                    // { name: "whitelist", type: "address[]" },
+                    { name: "passcodeHash", type: "bytes32" },
+                    // prizes is a nested struct, may not be returned correctly
+                    { name: "autoStart", type: "bool" },
+                    { name: "minPlayers", type: "uint256" },
+                    // { name: "seedList", type: "address[]" },
+                    { name: "bracketSize", type: "uint256" }
+                ],
+                stateMutability: "view",
+                type: "function"
+            }] as const;
+
             let tournamentName = `Tournament #${contractTournamentId}`;
+            let entryFee = BigInt(0);
+            let maxPlayers = 16;
 
             try {
                 const info = await this.publicClient.readContract({
@@ -186,6 +218,27 @@ export class TournamentManagerService {
                 tournamentName = info[0] || tournamentName;
             } catch (err) {
                 logger.warn(`Could not fetch tournament info, using default name`, { error: err });
+            }
+
+            // Try to read config for entryFee and maxPlayers
+            try {
+                const configData = await this.publicClient.readContract({
+                    address: contractAddress as `0x${string}`,
+                    abi: CONFIG_ABI,
+                    functionName: "config",
+                });
+                // configData is a tuple matching the outputs order
+                // [0] = tournamentType, [1] = name, [2] = description, [3] = maxPlayers, [4] = registrationMode, [5] = entryFee, ...
+                if (configData && Array.isArray(configData)) {
+                    maxPlayers = Number(configData[3]) || 16;
+                    entryFee = BigInt(configData[5] || 0);
+                    if (configData[1]) {
+                        tournamentName = configData[1] as string; // Use name from config if available
+                    }
+                }
+                logger.info(`Read config from contract: maxPlayers=${maxPlayers}, entryFee=${entryFee.toString()}`);
+            } catch (err) {
+                logger.warn(`Could not fetch config, using defaults`, { error: err });
             }
 
             // Find creator user ID if possible
@@ -206,8 +259,8 @@ export class TournamentManagerService {
                     game_type: "checkers",
                     tournament_type: tournamentType,
                     registration_mode: 0,
-                    max_players: 16,
-                    entry_fee: BigInt(0),
+                    max_players: maxPlayers,
+                    entry_fee: entryFee,
                     start_time: null,
                     registration_period: 0,
                     status: "registration",

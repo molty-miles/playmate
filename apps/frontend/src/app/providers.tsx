@@ -8,7 +8,7 @@ import { useState, useEffect, useMemo, useRef } from "react";
 import { ThemeProvider } from "@/lib/ThemeContext";
 import { useSocket } from "@/lib/useSocket";
 import { BackgroundMusic } from "@/components/BackgroundMusic";
-import { useFarcasterContext } from "@/lib/farcaster";
+import { usePrivyAuth } from "@/lib/usePrivyAuth";
 import { PrivyProvider } from "@privy-io/react-auth";
 import { base, baseSepolia } from "wagmi/chains";
 
@@ -18,12 +18,8 @@ const defaultChain = chainId === 8453 ? base : baseSepolia;
 
 function SocketInitializer({ children }: { children: React.ReactNode }) {
   const { address, isConnected } = useAccount();
-  const { connectAsync, connectors } = useConnect();
-  const { isFarcaster, user, isReady, hasWalletProvider } = useFarcasterContext();
+  const { user, isAuthenticated, isFarcasterUser } = usePrivyAuth();
   const [isMounted, setIsMounted] = useState(false);
-  const [retryCount, setRetryCount] = useState(0);
-  const attemptingRef = useRef(false);
-  const MAX_AUTO_CONNECT_RETRIES = 5;
 
   // Ensure client-side only rendering to avoid hydration errors
   useEffect(() => {
@@ -53,130 +49,28 @@ function SocketInitializer({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  useEffect(() => {
-    if (isConnected) {
-      attemptingRef.current = false;
-      setRetryCount(0);
-    }
-  }, [isConnected]);
-
-  useEffect(() => {
-    if (!isFarcaster || !hasWalletProvider) {
-      attemptingRef.current = false;
-      setRetryCount(0);
-    }
-  }, [isFarcaster, hasWalletProvider]);
-
-  // Auto-connect wallet when in Farcaster environment
-  useEffect(() => {
-    const shouldAttempt =
-      isMounted &&
-      isReady &&
-      hasWalletProvider &&
-      isFarcaster &&
-      !!user &&
-      !isConnected &&
-      connectors.length > 0 &&
-      retryCount < MAX_AUTO_CONNECT_RETRIES;
-
-    if (!shouldAttempt) {
-      return;
-    }
-
-    if (attemptingRef.current) {
-      return;
-    }
-
-    const connector =
-      connectors.find((item) => item.id === "farcaster") ?? connectors[0];
-
-    if (!connector) {
-      return;
-    }
-
-    attemptingRef.current = true;
-    let cancelled = false;
-
-    const timer = setTimeout(async () => {
-      if (cancelled) {
-        return;
-      }
-
-      try {
-        if (connector.getProvider) {
-          const provider = await connector.getProvider();
-          if (!provider) {
-            throw new Error("Farcaster wallet provider not available");
-          }
-
-          const providerAny = provider as any;
-          if (typeof providerAny?.request === "function") {
-            try {
-              const accounts = await providerAny.request({ method: "eth_accounts" });
-              if ((!Array.isArray(accounts) || accounts.length === 0) && !cancelled) {
-                await providerAny.request({ method: "eth_requestAccounts" });
-              }
-            } catch (accountError) {
-              console.warn("Farcaster provider account warmup failed:", accountError);
-            }
-          }
-        }
-
-        console.log("🎯 Farcaster detected, auto-connecting wallet for FID:", user.fid);
-        await connectAsync({ connector });
-
-        if (!cancelled) {
-          setRetryCount(0);
-        }
-      } catch (error) {
-        if (!cancelled) {
-          console.error(
-            `Failed to auto-connect Farcaster wallet (attempt ${retryCount + 1}/${MAX_AUTO_CONNECT_RETRIES}):`,
-            error
-          );
-
-          if (retryCount + 1 < MAX_AUTO_CONNECT_RETRIES) {
-            setRetryCount((prev) => prev + 1);
-          } else {
-            setRetryCount(MAX_AUTO_CONNECT_RETRIES);
-          }
-        }
-      } finally {
-        if (!cancelled) {
-          attemptingRef.current = false;
-        }
-      }
-    }, 75);
-
-    return () => {
-      cancelled = true;
-      attemptingRef.current = false;
-      clearTimeout(timer);
-    };
-  }, [
-    connectors,
-    connectAsync,
-    hasWalletProvider,
-    isConnected,
-    isFarcaster,
-    isMounted,
-    isReady,
-    retryCount,
-    user,
-  ]);
-
   // Memoize auth data - allow anonymous connections for explore mode
   const auth = useMemo(() => {
     if (!isMounted) return undefined;
 
-    // For connected users, use their wallet address
-    if (isConnected && address) {
+    // For connected users (via Privy/Wallet)
+    if (isConnected && address && user) {
       return {
-        farcaster_id: isFarcaster && user ? user.fid.toString() : address,
+        // Use Farcaster FID if available, otherwise wallet address
+        farcaster_id: isFarcasterUser && user.farcasterFid ? user.farcasterFid.toString() : address,
         wallet_address: address,
-        username: isFarcaster && user ? user.username : undefined,
-        display_name: isFarcaster && user ? user.displayName : undefined,
-        pfp_url: isFarcaster && user ? user.pfpUrl : undefined,
+        username: user.name,
+        display_name: user.name,
+        pfp_url: user.avatar,
+      };
+    } else if (isConnected && address) {
+      // Fallback if Privy user object isn't fully ready but Wagmi is connected
+      return {
+        farcaster_id: address,
+        wallet_address: address,
+        username: undefined,
+        display_name: undefined,
+        pfp_url: undefined,
       };
     }
 
@@ -198,7 +92,7 @@ function SocketInitializer({ children }: { children: React.ReactNode }) {
     }
 
     return undefined;
-  }, [isMounted, isConnected, address, isFarcaster, user]);
+  }, [isMounted, isConnected, address, user, isFarcasterUser]);
 
   // Initialize socket for all users (connected or anonymous)
   useSocket(auth);
@@ -206,13 +100,13 @@ function SocketInitializer({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     if (isMounted && isConnected && address) {
       console.log("🔌 Socket connection initiated for wallet:", address);
-      if (isFarcaster && user) {
-        console.log("📱 Farcaster user:", user.username || user.fid);
+      if (isFarcasterUser && user) {
+        console.log("📱 Farcaster user:", user.name || user.farcasterFid);
       }
     } else if (isMounted && auth) {
       console.log("🔌 Socket connection initiated for anonymous user");
     }
-  }, [isMounted, isConnected, address, isFarcaster, user, auth]);
+  }, [isMounted, isConnected, address, isFarcasterUser, user, auth]);
 
   // Don't initialize socket until mounted client-side
   if (!isMounted) {

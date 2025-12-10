@@ -13,6 +13,20 @@ import { StandingsTable } from "./StandingsTable";
 import { PairingsView } from "./PairingsView";
 import { TournamentChessBoard } from "./TournamentChessBoard";
 import { HostDashboard } from "./HostDashboard";
+import { useTournamentRegistration } from "@/lib/contracts/useTournamentRegistration";
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogFooter,
+    DialogHeader,
+    DialogTitle,
+    DialogTrigger,
+} from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+
+import { AlertCircle } from "lucide-react";
 
 interface Tournament {
     id: string;
@@ -28,6 +42,8 @@ interface Tournament {
     startTime: string | null;
     createdAt: string;
     host: string;
+    contract_address?: string;
+    contractAddress?: string;
 }
 
 interface TournamentDetailsProps {
@@ -41,20 +57,42 @@ export function TournamentDetails({ tournamentId, onBack, onMatchSelected }: Tou
     const { connectWallet } = usePrivy();
     const [tournament, setTournament] = useState<Tournament | null>(null);
     const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
-    const [registering, setRegistering] = useState(false);
+    const [viewError, setViewError] = useState("");
     const [activeTab, setActiveTab] = useState<"info" | "standings" | "matches">("info");
-
     const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
+
+    // Registration hook
+    const {
+        registerForTournament,
+        isRegistering,
+        isApproving,
+        isSubmittingRegistration,
+        isComplete,
+        error: registrationError,
+        step,
+        reset: resetRegistration
+    } = useTournamentRegistration();
+
+    const [isDialogOpen, setIsDialogOpen] = useState(false);
+    const [passcodeInput, setPasscodeInput] = useState("");
 
     useEffect(() => {
         loadTournamentDetails();
     }, [tournamentId]);
 
+    // Reload when registration completes
+    useEffect(() => {
+        if (isComplete) {
+            loadTournamentDetails();
+            setIsDialogOpen(false);
+            resetRegistration();
+        }
+    }, [isComplete]);
+
     const loadTournamentDetails = async () => {
         try {
             setLoading(true);
-            setError("");
+            setViewError("");
 
             const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
             const response = await fetch(`${apiUrl}/api/tournaments/${tournamentId}`);
@@ -66,46 +104,36 @@ export function TournamentDetails({ tournamentId, onBack, onMatchSelected }: Tou
             const data = await response.json();
             setTournament(data.data);
         } catch (err) {
-            setError(err instanceof Error ? err.message : "Failed to load tournament");
+            setViewError(err instanceof Error ? err.message : "Failed to load tournament");
         } finally {
             setLoading(false);
         }
     };
 
-    const handleRegister = async () => {
+    const handleRegisterClick = () => {
         if (!address) {
-            // Trigger wallet connection for anonymous users
             connectWallet();
             return;
         }
+        setIsDialogOpen(true);
+    };
 
-        try {
-            setRegistering(true);
-            setError("");
+    const confirmRegistration = async () => {
+        if (!tournament) return;
 
-            const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
-            const response = await fetch(`${apiUrl}/api/tournaments/${tournamentId}/register`, {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                    playerAddress: address,
-                }),
-            });
+        // Use contract address from backend (support both snake_case and camelCase)
+        const contractAddr = (tournament as any).contract_address || (tournament as any).contractAddress;
 
-            if (!response.ok) {
-                const errorData = await response.json();
-                throw new Error(errorData.message || "Failed to register");
-            }
-
-            // Refresh tournament data
-            await loadTournamentDetails();
-        } catch (err) {
-            setError(err instanceof Error ? err.message : "Failed to register");
-        } finally {
-            setRegistering(false);
+        if (!contractAddr) {
+            setViewError("Tournament contract address validation failed");
+            return;
         }
+
+        await registerForTournament({
+            tournamentAddress: contractAddr as `0x${string}`,
+            entryFeeUSDC: parseFloat(tournament.entryFee),
+            passcode: passcodeInput || undefined
+        });
     };
 
     const getStatusBadge = (status: Tournament["status"]) => {
@@ -135,7 +163,7 @@ export function TournamentDetails({ tournamentId, onBack, onMatchSelected }: Tou
         );
     }
 
-    if (error || !tournament) {
+    if (viewError || !tournament) {
         return (
             <div className="space-y-4">
                 <Button variant="ghost" size="sm" onClick={onBack} className="gap-2">
@@ -145,7 +173,7 @@ export function TournamentDetails({ tournamentId, onBack, onMatchSelected }: Tou
                 <Card className="border border-[var(--error)]/60">
                     <CardContent className="flex items-center gap-3 py-3 text-sm font-medium text-white">
                         <span className="flex h-2 w-2 rounded-full bg-red-400 animate-pulse" />
-                        {error || "Tournament not found"}
+                        {viewError || "Tournament not found"}
                     </CardContent>
                 </Card>
             </div>
@@ -237,21 +265,81 @@ export function TournamentDetails({ tournamentId, onBack, onMatchSelected }: Tou
                     </div>
 
                     {tournament.status === "registration" && (
-                        <Button
-                            size="lg"
-                            className="w-full mt-4 font-semibold bg-[color:var(--success)] hover:brightness-105"
-                            onClick={handleRegister}
-                            disabled={registering}
-                        >
-                            {registering ? (
-                                <>
-                                    <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                    Registering...
-                                </>
-                            ) : (
-                                "Register for Tournament"
-                            )}
-                        </Button>
+                        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                            <DialogTrigger asChild>
+                                <Button
+                                    size="lg"
+                                    className="w-full mt-4 font-semibold bg-[color:var(--success)] hover:brightness-105"
+                                    disabled={isRegistering || isApproving}
+                                    onClick={handleRegisterClick}
+                                >
+                                    Register for Tournament
+                                </Button>
+                            </DialogTrigger>
+                            <DialogContent className="glass border-[color:var(--border)] text-white sm:max-w-[425px]">
+                                <DialogHeader>
+                                    <DialogTitle>Tournament Registration</DialogTitle>
+                                    <DialogDescription className="text-[color:var(--text-muted)]">
+                                        Join {tournament.name}
+                                    </DialogDescription>
+                                </DialogHeader>
+
+                                {registrationError && (
+                                    <div className="flex flex-col gap-1 p-3 text-sm border rounded-lg bg-red-500/20 border-red-500/50 text-white">
+                                        <div className="flex items-center gap-2 font-semibold">
+                                            <AlertCircle className="h-4 w-4" />
+                                            <span>Registration Error</span>
+                                        </div>
+                                        <div>{registrationError}</div>
+                                    </div>
+                                )}
+
+                                <div className="grid gap-4 py-4">
+                                    <div className="flex flex-col gap-2">
+                                        <Label className="text-sm font-medium">Entry Fee</Label>
+                                        <div className="text-2xl font-bold flex items-center gap-2">
+                                            <Coins className="h-6 w-6 text-yellow-500" />
+                                            {Number(tournament.entryFee) > 0 ? `$${tournament.entryFee} USDC` : "Free"}
+                                        </div>
+                                    </div>
+
+                                    <div className="flex flex-col gap-2">
+                                        <Label htmlFor="passcode" className="text-sm font-medium">
+                                            Passcode <span className="text-[color:var(--text-muted)] font-normal">(Optional)</span>
+                                        </Label>
+                                        <Input
+                                            id="passcode"
+                                            placeholder="Enter passcode if private..."
+                                            value={passcodeInput}
+                                            onChange={(e) => setPasscodeInput(e.target.value)}
+                                            className="bg-black/20 border-[color:var(--border)]"
+                                        />
+                                    </div>
+                                </div>
+
+                                <DialogFooter>
+                                    <Button
+                                        onClick={confirmRegistration}
+                                        disabled={isRegistering || isApproving || isSubmittingRegistration}
+                                        className="w-full bg-[color:var(--primary)] hover:bg-[color:var(--primary)]/90"
+                                    >
+                                        {isApproving ? (
+                                            <>
+                                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                                Approving USDC...
+                                            </>
+                                        ) : isSubmittingRegistration ? (
+                                            <>
+                                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                                Confirming...
+                                            </>
+                                        ) : (
+                                            "Confirm Registration"
+                                        )}
+                                    </Button>
+                                </DialogFooter>
+                            </DialogContent>
+                        </Dialog>
                     )}
                 </CardContent>
             </Card>

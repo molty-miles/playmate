@@ -59,7 +59,7 @@ import { MusicToggleButton } from "@/components/BackgroundMusic";
 import { useTheme } from "@/lib/ThemeContext";
 import { useExistingSocket } from "@/lib/useSocket";
 import { disconnectSocket } from "@/lib/socket";
-import { useFarcasterContext } from "@/lib/farcaster";
+import { usePrivyAuth } from "@/lib/usePrivyAuth";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -87,7 +87,7 @@ import {
   User,
   Wallet,
 } from "lucide-react";
-import { usePrivy } from "@privy-io/react-auth";
+
 
 type View = "play" | "tournaments" | "practice" | "live" | "account" | "game";
 type LobbyView = Exclude<View, "game">;
@@ -117,10 +117,9 @@ const getVisibleNavItems = (isConnected: boolean) => {
 export default function Home() {
   const { address, isConnected } = useAccount();
   const { disconnect } = useDisconnect();
-  const { login: privyLogin } = usePrivy();
   const { theme, toggleTheme } = useTheme();
   const { socket } = useExistingSocket();
-  const { isFarcaster, user, isReady: isFarcasterReady } = useFarcasterContext();
+  const { user, isReady: isPrivyReady, isFarcasterUser, login: privyLogin } = usePrivyAuth();
   const [currentView, setCurrentView] = useState<View>("play");
   const [currentGameId, setCurrentGameId] = useState<string | null>(null);
   const [copyState, setCopyState] = useState<"idle" | "copied">("idle");
@@ -154,19 +153,7 @@ export default function Home() {
     };
   }, [socket]);
 
-  // Timeout for auto-connect in Farcaster environment
-  useEffect(() => {
-    if (isFarcasterReady && isFarcaster && user && !isConnected) {
-      const timer = setTimeout(() => {
-        if (!isConnected) {
-          console.warn("Auto-connect timeout - showing manual connect button");
-          setShowManualConnect(true);
-        }
-      }, 5000); // 5 second timeout (reduced from 15s for better UX)
 
-      return () => clearTimeout(timer);
-    }
-  }, [isFarcasterReady, isFarcaster, user, isConnected]);
 
   // Browser navigation protection - warn user before closing/refreshing during active competitive game
   useEffect(() => {
@@ -276,11 +263,11 @@ export default function Home() {
   const isGameScreen = currentView === "game";
 
   // Use Farcaster profile picture if available
-  const farcasterProfilePicture = isFarcaster && user?.pfpUrl ? user.pfpUrl : null;
-  const displayName = isFarcaster && user ? user.displayName || user.username : truncatedAddress;
+  const farcasterProfilePicture = isFarcasterUser && user?.farcasterPfp ? user.farcasterPfp : user?.avatar || null;
+  const displayName = isFarcasterUser && user ? user.farcasterDisplayName || user.farcasterUsername : user?.name || truncatedAddress;
 
-  // Show minimal loading state while Farcaster context is initializing
-  if (!isFarcasterReady) {
+  // Show minimal loading state while Privy is initializing
+  if (!isPrivyReady) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[color:var(--bg-primary)] px-4">
         <div className="flex flex-col items-center gap-4">

@@ -10,6 +10,11 @@ export interface PrivyAuthUser {
     avatar?: string;
     walletAddress?: string;
     loginMethod?: "google" | "twitter" | "discord" | "email" | "farcaster" | "wallet";
+    // Farcaster-specific data
+    farcasterFid?: number;
+    farcasterUsername?: string;
+    farcasterDisplayName?: string;
+    farcasterPfp?: string;
 }
 
 export interface UsePrivyAuthReturn {
@@ -19,6 +24,9 @@ export interface UsePrivyAuthReturn {
     isLoading: boolean;
     user: PrivyAuthUser | null;
     walletAddress: string | undefined;
+
+    // Farcaster-specific
+    isFarcasterUser: boolean;
 
     // Actions
     login: () => void;
@@ -32,6 +40,7 @@ export interface UsePrivyAuthReturn {
 /**
  * Custom hook for Privy authentication with explore-first UX.
  * Users can browse the app without connecting; auth is triggered when needed.
+ * Supports all Privy login methods including Farcaster with profile data.
  */
 export function usePrivyAuth(): UsePrivyAuthReturn {
     const {
@@ -53,7 +62,12 @@ export function usePrivyAuth(): UsePrivyAuthReturn {
         return embedded?.address || wallets[0]?.address;
     }, [wallets]);
 
-    // Map Privy user to our user type
+    // Check if user logged in via Farcaster
+    const isFarcasterUser = useMemo(() => {
+        return !!user?.farcaster;
+    }, [user]);
+
+    // Map Privy user to our user type with enhanced Farcaster support
     const mappedUser = useMemo((): PrivyAuthUser | null => {
         if (!user) return null;
 
@@ -66,13 +80,24 @@ export function usePrivyAuth(): UsePrivyAuthReturn {
         else if (user.farcaster) loginMethod = "farcaster";
         else loginMethod = "wallet";
 
+        // Extract Farcaster-specific data if available
+        const farcasterData = user.farcaster ? {
+            farcasterFid: user.farcaster.fid ?? undefined,
+            farcasterUsername: user.farcaster.username || undefined,
+            farcasterDisplayName: user.farcaster.displayName || undefined,
+            farcasterPfp: user.farcaster.pfp || undefined,
+        } : {};
+
         return {
             id: user.id,
             email: user.email?.address,
-            name: user.google?.name || user.twitter?.name || user.farcaster?.displayName || undefined,
-            avatar: user.twitter?.profilePictureUrl || user.farcaster?.pfp || undefined,
+            // Prefer Farcaster display name, then Twitter, then Google
+            name: user.farcaster?.displayName || user.farcaster?.username || user.twitter?.name || user.google?.name || undefined,
+            // Prefer Farcaster pfp, then Twitter
+            avatar: user.farcaster?.pfp || user.twitter?.profilePictureUrl || undefined,
             walletAddress,
             loginMethod,
+            ...farcasterData,
         };
     }, [user, walletAddress]);
 
@@ -94,9 +119,11 @@ export function usePrivyAuth(): UsePrivyAuthReturn {
         isLoading: !ready,
         user: mappedUser,
         walletAddress,
+        isFarcasterUser,
         login,
         logout,
         connectWallet,
         requireAuth,
     };
 }
+
