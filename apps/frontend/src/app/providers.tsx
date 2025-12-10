@@ -1,7 +1,8 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { WagmiProvider, useAccount, useConnect } from "wagmi";
+import { WagmiProvider } from "@privy-io/wagmi";
+import { useAccount, useConnect } from "wagmi";
 import { config } from "@/lib/wagmi";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { ThemeProvider } from "@/lib/ThemeContext";

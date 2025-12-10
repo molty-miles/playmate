@@ -1,23 +1,14 @@
-import { createConfig, http } from "wagmi";
+import { createConfig, http } from "@privy-io/wagmi";
 import { base, baseSepolia } from "wagmi/chains";
-import { injected } from "wagmi/connectors";
 
 const chainId = Number(process.env.NEXT_PUBLIC_CHAIN_ID) || 84532;
 const chain = chainId === 8453 ? base : baseSepolia;
 
+// Using @privy-io/wagmi createConfig to properly sync Privy embedded wallets with wagmi
+// This ensures social login users (Google, Twitter, etc.) have their embedded wallet
+// properly recognized by wagmi's useAccount() hook
 export const config = createConfig({
   chains: [base, baseSepolia],
-  connectors: [
-    injected({
-      target() {
-        return {
-          id: 'farcaster',
-          name: 'Farcaster Wallet',
-          provider: typeof window !== 'undefined' ? window.ethereum : undefined,
-        };
-      },
-    }),
-  ],
   transports: {
     [base.id]: http(process.env.NEXT_PUBLIC_RPC_URL, {
       // Increase timeout for transaction receipt polling
@@ -30,3 +21,4 @@ export const config = createConfig({
   },
   ssr: true, // Enable SSR support to prevent hydration errors
 });
+
