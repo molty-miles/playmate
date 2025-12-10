@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import sdk from "@farcaster/miniapp-sdk";
 
-// Import type from miniapp-sdk
+// Type definitions for miniapp-sdk (imported dynamically to avoid SSR issues)
 type MiniAppContext = {
   client: {
     platformType?: string;
@@ -34,6 +33,18 @@ type MiniAppContext = {
   };
 };
 
+// Lazy-loaded SDK reference
+let sdkModule: typeof import("@farcaster/miniapp-sdk") | null = null;
+
+// Helper to get SDK (only call client-side)
+async function getSDK() {
+  if (typeof window === "undefined") return null;
+  if (!sdkModule) {
+    sdkModule = await import("@farcaster/miniapp-sdk");
+  }
+  return sdkModule.default;
+}
+
 export function useFarcasterContext() {
   const [context, setContext] = useState<MiniAppContext | null>(null);
   const [isReady, setIsReady] = useState(false);
@@ -45,16 +56,6 @@ export function useFarcasterContext() {
     let isActive = true;
     let readySignaled = false;
 
-    const signalReady = () => {
-      if (readySignaled) return;
-      try {
-        sdk.actions.ready();
-      } catch (error) {
-        console.warn("Failed to signal Farcaster ready state:", error);
-      }
-      readySignaled = true;
-    };
-
     const initFarcaster = async () => {
       if (typeof window === "undefined") {
         if (isActive) {
@@ -62,6 +63,23 @@ export function useFarcasterContext() {
         }
         return;
       }
+
+      // Dynamically import the SDK only on client-side
+      const sdk = await getSDK();
+      if (!sdk || !isActive) {
+        if (isActive) setIsReady(true);
+        return;
+      }
+
+      const signalReady = () => {
+        if (readySignaled) return;
+        try {
+          sdk.actions.ready();
+        } catch (error) {
+          console.warn("Failed to signal Farcaster ready state:", error);
+        }
+        readySignaled = true;
+      };
 
       const userAgent = window.navigator.userAgent ?? "";
       const isEmbedded = (() => {
@@ -204,16 +222,22 @@ export function useFarcasterContext() {
   };
 }
 
-export function openUrl(url: string) {
-  if (typeof window !== "undefined" && sdk) {
+export async function openUrl(url: string) {
+  if (typeof window === "undefined") return;
+
+  const sdk = await getSDK();
+  if (sdk) {
     sdk.actions.openUrl(url);
   } else {
     window.open(url, "_blank");
   }
 }
 
-export function close() {
-  if (typeof window !== "undefined" && sdk) {
+export async function close() {
+  if (typeof window === "undefined") return;
+
+  const sdk = await getSDK();
+  if (sdk) {
     sdk.actions.close();
   }
 }
