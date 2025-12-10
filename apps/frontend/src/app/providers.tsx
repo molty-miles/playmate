@@ -255,8 +255,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
         supportedChains: [base, baseSepolia],
       }}
     >
-      <WagmiProvider config={config}>
-        <QueryClientProvider client={queryClient}>
+      <QueryClientProvider client={queryClient}>
+        <WagmiProvider config={config}>
           <ThemeProvider>
             {isMounted ? (
               <SocketInitializer>
@@ -266,8 +266,8 @@ export function Providers({ children }: { children: React.ReactNode }) {
               children
             )}
           </ThemeProvider>
-        </QueryClientProvider>
-      </WagmiProvider>
+        </WagmiProvider>
+      </QueryClientProvider>
     </PrivyProvider>
   );
 }
