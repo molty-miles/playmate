@@ -1,4 +1,5 @@
-import { createConfig, http } from "@privy-io/wagmi";
+import { createConfig } from "@privy-io/wagmi";
+import { http } from "wagmi";
 import { base, baseSepolia } from "wagmi/chains";
 
 const chainId = Number(process.env.NEXT_PUBLIC_CHAIN_ID) || 84532;
