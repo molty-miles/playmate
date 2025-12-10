@@ -8,6 +8,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Trophy, Users, Clock, Coins, Loader2, ArrowLeft, Calendar, Target } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAccount } from "wagmi";
+import { usePrivy } from "@privy-io/react-auth";
 import { StandingsTable } from "./StandingsTable";
 import { PairingsView } from "./PairingsView";
 import { TournamentChessBoard } from "./TournamentChessBoard";
@@ -37,6 +38,7 @@ interface TournamentDetailsProps {
 
 export function TournamentDetails({ tournamentId, onBack, onMatchSelected }: TournamentDetailsProps) {
     const { address } = useAccount();
+    const { connectWallet } = usePrivy();
     const [tournament, setTournament] = useState<Tournament | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -72,7 +74,8 @@ export function TournamentDetails({ tournamentId, onBack, onMatchSelected }: Tou
 
     const handleRegister = async () => {
         if (!address) {
-            setError("Please connect your wallet to register");
+            // Trigger wallet connection for anonymous users
+            connectWallet();
             return;
         }
 
@@ -238,7 +241,7 @@ export function TournamentDetails({ tournamentId, onBack, onMatchSelected }: Tou
                             size="lg"
                             className="w-full mt-4 font-semibold bg-[color:var(--success)] hover:brightness-105"
                             onClick={handleRegister}
-                            disabled={registering || !address}
+                            disabled={registering}
                         >
                             {registering ? (
                                 <>

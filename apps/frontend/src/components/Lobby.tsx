@@ -45,7 +45,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
   const { socket, isConnected } = useExistingSocket();
   const socketRef = useRef(socket);
   const { address } = useAccount();
-  const { login } = usePrivy();
+  const { connectWallet } = usePrivy();
 
   const [ruleType, setRuleType] = useState<RuleType>(RuleType.INTERNATIONAL);
   const [stake, setStake] = useState("10");
@@ -198,8 +198,8 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
 
   const handleCreateGame = useCallback(async () => {
     if (!address) {
-      // Trigger login flow instead of showing error
-      login();
+      // Trigger wallet connection flow for anonymous users
+      connectWallet();
       return;
     }
 
@@ -236,12 +236,12 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
       console.error("Error creating game", err);
       setError(err instanceof Error ? err.message : "Failed to create game. Please try again.");
     }
-  }, [address, socket, isConnected, stake, ruleType, matchmakingType, createCompetitiveGame, login]);
+  }, [address, socket, isConnected, stake, ruleType, matchmakingType, createCompetitiveGame, connectWallet]);
 
   const handleJoinWithCode = useCallback(async () => {
     if (!address) {
-      // Trigger login flow instead of showing error
-      login();
+      // Trigger wallet connection flow for anonymous users
+      connectWallet();
       return;
     }
 
@@ -304,7 +304,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
       setError(err instanceof Error ? err.message : "Failed to join game. Please try again.");
       setGameToJoin(null);
     }
-  }, [address, socket, isConnected, inviteCode, joinCompetitiveGame, login]);
+  }, [address, socket, isConnected, inviteCode, joinCompetitiveGame, connectWallet]);
 
   const isCreating = isCreatingOnChain;
   const isJoining = isJoiningOnChain || isWaitingForJoinBackend;

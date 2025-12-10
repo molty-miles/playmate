@@ -11,6 +11,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Trophy, Users, Calendar, Coins, CheckCircle2, ArrowRight, ArrowLeft, Loader2, Crown, Disc } from "lucide-react";
 import { useWriteContract, useWaitForTransactionReceipt, useAccount } from "wagmi";
+import { usePrivy } from "@privy-io/react-auth";
 import { parseUnits } from "viem";
 import { cn } from "@/lib/utils";
 
@@ -80,10 +81,20 @@ export function CreateTournamentWizard() {
     });
 
     const { address } = useAccount();
+    const { connectWallet } = usePrivy();
     const { writeContract, data: hash, isPending } = useWriteContract();
     const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({
         hash,
     });
+
+    // Handle dialog open - require wallet connection for anonymous users
+    const handleOpenDialog = () => {
+        if (!address) {
+            connectWallet();
+            return;
+        }
+        setOpen(true);
+    };
 
     const handleNext = () => setStep(step + 1);
     const handleBack = () => setStep(step - 1);
@@ -139,269 +150,272 @@ export function CreateTournamentWizard() {
     };
 
     return (
-        <Dialog open={open} onOpenChange={setOpen}>
-            <DialogTrigger asChild>
-                <Button className="bg-[color:var(--primary)] text-white hover:brightness-110">
-                    Create Tournament
-                </Button>
-            </DialogTrigger>
-            <DialogContent className="sm:max-w-[600px] glass border-[color:var(--border)]">
-                <DialogHeader>
-                    <DialogTitle>Create Tournament</DialogTitle>
-                </DialogHeader>
+        <>
+            <Button
+                onClick={handleOpenDialog}
+                className="bg-[color:var(--primary)] text-white hover:brightness-110"
+            >
+                Create Tournament
+            </Button>
+            <Dialog open={open} onOpenChange={setOpen}>
+                <DialogContent className="sm:max-w-[600px] glass border-[color:var(--border)]">
+                    <DialogHeader>
+                        <DialogTitle>Create Tournament</DialogTitle>
+                    </DialogHeader>
 
-                <div className="py-4">
-                    {/* Progress Steps */}
-                    <div className="flex items-center justify-between mb-6 px-2">
-                        {[1, 2, 3, 4].map((i) => (
-                            <div key={i} className="flex flex-col items-center gap-1">
-                                <div className={cn(
-                                    "w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all",
-                                    step >= i ? "bg-[color:var(--primary)] text-white" : "bg-gray-800 text-gray-500"
-                                )}>
-                                    {i}
+                    <div className="py-4">
+                        {/* Progress Steps */}
+                        <div className="flex items-center justify-between mb-6 px-2">
+                            {[1, 2, 3, 4].map((i) => (
+                                <div key={i} className="flex flex-col items-center gap-1">
+                                    <div className={cn(
+                                        "w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all",
+                                        step >= i ? "bg-[color:var(--primary)] text-white" : "bg-gray-800 text-gray-500"
+                                    )}>
+                                        {i}
+                                    </div>
+                                    <span className="text-[10px] text-gray-400">
+                                        {i === 1 ? "Type" : i === 2 ? "Details" : i === 3 ? "Settings" : "Review"}
+                                    </span>
                                 </div>
-                                <span className="text-[10px] text-gray-400">
-                                    {i === 1 ? "Type" : i === 2 ? "Details" : i === 3 ? "Settings" : "Review"}
-                                </span>
-                            </div>
-                        ))}
-                    </div>
-
-                    {/* Step 1: Type & Game */}
-                    {step === 1 && (
-                        <div className="space-y-4">
-                            <div className="space-y-2">
-                                <Label>Tournament Format</Label>
-                                <div className="grid grid-cols-2 gap-3">
-                                    <Card
-                                        className={cn(
-                                            "cursor-pointer hover:border-[color:var(--primary)] transition-all",
-                                            formData.tournamentType === "0" ? "border-[color:var(--primary)] bg-[color:var(--primary)]/10" : "glass"
-                                        )}
-                                        onClick={() => setFormData({ ...formData, tournamentType: "0" })}
-                                    >
-                                        <CardContent className="flex flex-col items-center justify-center p-4 text-center">
-                                            <Trophy className="h-6 w-6 mb-2 text-yellow-500" />
-                                            <h3 className="text-sm font-bold">Swiss System</h3>
-                                            <p className="text-[10px] text-gray-400 mt-0.5">Non-elimination. Play all rounds.</p>
-                                        </CardContent>
-                                    </Card>
-                                    <Card
-                                        className={cn(
-                                            "cursor-pointer hover:border-[color:var(--primary)] transition-all",
-                                            formData.tournamentType === "1" ? "border-[color:var(--primary)] bg-[color:var(--primary)]/10" : "glass"
-                                        )}
-                                        onClick={() => setFormData({ ...formData, tournamentType: "1" })}
-                                    >
-                                        <CardContent className="flex flex-col items-center justify-center p-4 text-center">
-                                            <Users className="h-6 w-6 mb-2 text-blue-500" />
-                                            <h3 className="text-sm font-bold">Single Elim</h3>
-                                            <p className="text-[10px] text-gray-400 mt-0.5">Bracket style. Lose and go home.</p>
-                                        </CardContent>
-                                    </Card>
-                                </div>
-                            </div>
-
-                            <div className="space-y-2">
-                                <Label>Game</Label>
-                                <div className="grid grid-cols-2 gap-3">
-                                    <Card
-                                        className={cn(
-                                            "cursor-pointer hover:border-[color:var(--primary)] transition-all",
-                                            formData.gameType === "checkers" ? "border-[color:var(--primary)] bg-[color:var(--primary)]/10" : "glass"
-                                        )}
-                                        onClick={() => setFormData({ ...formData, gameType: "checkers" })}
-                                    >
-                                        <CardContent className="flex flex-col items-center justify-center p-4 text-center">
-                                            <Disc className="h-6 w-6 mb-2 text-red-500" />
-                                            <h3 className="text-sm font-bold">Checkers</h3>
-                                        </CardContent>
-                                    </Card>
-                                    <Card
-                                        className={cn(
-                                            "cursor-pointer hover:border-[color:var(--primary)] transition-all",
-                                            formData.gameType === "chess" ? "border-[color:var(--primary)] bg-[color:var(--primary)]/10" : "glass"
-                                        )}
-                                        onClick={() => setFormData({ ...formData, gameType: "chess" })}
-                                    >
-                                        <CardContent className="flex flex-col items-center justify-center p-4 text-center">
-                                            <Crown className="h-6 w-6 mb-2 text-blue-500" />
-                                            <h3 className="text-sm font-bold">Chess</h3>
-                                        </CardContent>
-                                    </Card>
-                                </div>
-                            </div>
+                            ))}
                         </div>
-                    )}
 
-                    {/* Step 2: Details */}
-                    {step === 2 && (
-                        <div className="space-y-4">
-                            <div className="space-y-2">
-                                <Label>Tournament Name</Label>
-                                <Input
-                                    placeholder="e.g. Saturday Checkers Clash"
-                                    value={formData.name}
-                                    onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <Label>Description</Label>
-                                <Textarea
-                                    placeholder="Describe your tournament..."
-                                    value={formData.description}
-                                    onChange={(e) => setFormData({ ...formData, description: e.target.value })}
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <Label>Start Time (Optional)</Label>
-                                <Input
-                                    type="datetime-local"
-                                    value={formData.startTime}
-                                    onChange={(e) => setFormData({ ...formData, startTime: e.target.value })}
-                                />
-                            </div>
-                        </div>
-                    )}
-
-                    {/* Step 3: Settings */}
-                    {step === 3 && (
-                        <div className="space-y-4">
-                            <div className="grid grid-cols-2 gap-4">
+                        {/* Step 1: Type & Game */}
+                        {step === 1 && (
+                            <div className="space-y-4">
                                 <div className="space-y-2">
-                                    <Label>Max Players</Label>
-                                    <Select
-                                        value={formData.maxPlayers}
-                                        onValueChange={(v) => setFormData({ ...formData, maxPlayers: v })}
-                                    >
-                                        <SelectTrigger>
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="4">4 Players</SelectItem>
-                                            <SelectItem value="8">8 Players</SelectItem>
-                                            <SelectItem value="16">16 Players</SelectItem>
-                                            <SelectItem value="32">32 Players</SelectItem>
-                                            <SelectItem value="64">64 Players</SelectItem>
-                                        </SelectContent>
-                                    </Select>
+                                    <Label>Tournament Format</Label>
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <Card
+                                            className={cn(
+                                                "cursor-pointer hover:border-[color:var(--primary)] transition-all",
+                                                formData.tournamentType === "0" ? "border-[color:var(--primary)] bg-[color:var(--primary)]/10" : "glass"
+                                            )}
+                                            onClick={() => setFormData({ ...formData, tournamentType: "0" })}
+                                        >
+                                            <CardContent className="flex flex-col items-center justify-center p-4 text-center">
+                                                <Trophy className="h-6 w-6 mb-2 text-yellow-500" />
+                                                <h3 className="text-sm font-bold">Swiss System</h3>
+                                                <p className="text-[10px] text-gray-400 mt-0.5">Non-elimination. Play all rounds.</p>
+                                            </CardContent>
+                                        </Card>
+                                        <Card
+                                            className={cn(
+                                                "cursor-pointer hover:border-[color:var(--primary)] transition-all",
+                                                formData.tournamentType === "1" ? "border-[color:var(--primary)] bg-[color:var(--primary)]/10" : "glass"
+                                            )}
+                                            onClick={() => setFormData({ ...formData, tournamentType: "1" })}
+                                        >
+                                            <CardContent className="flex flex-col items-center justify-center p-4 text-center">
+                                                <Users className="h-6 w-6 mb-2 text-blue-500" />
+                                                <h3 className="text-sm font-bold">Single Elim</h3>
+                                                <p className="text-[10px] text-gray-400 mt-0.5">Bracket style. Lose and go home.</p>
+                                            </CardContent>
+                                        </Card>
+                                    </div>
                                 </div>
+
                                 <div className="space-y-2">
-                                    <Label>Min Players</Label>
-                                    <Select
-                                        value={formData.minPlayers}
-                                        onValueChange={(v) => setFormData({ ...formData, minPlayers: v })}
-                                    >
-                                        <SelectTrigger>
-                                            <SelectValue />
-                                        </SelectTrigger>
-                                        <SelectContent>
-                                            <SelectItem value="2">2 Players</SelectItem>
-                                            <SelectItem value="4">4 Players</SelectItem>
-                                            <SelectItem value="8">8 Players</SelectItem>
-                                        </SelectContent>
-                                    </Select>
+                                    <Label>Game</Label>
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <Card
+                                            className={cn(
+                                                "cursor-pointer hover:border-[color:var(--primary)] transition-all",
+                                                formData.gameType === "checkers" ? "border-[color:var(--primary)] bg-[color:var(--primary)]/10" : "glass"
+                                            )}
+                                            onClick={() => setFormData({ ...formData, gameType: "checkers" })}
+                                        >
+                                            <CardContent className="flex flex-col items-center justify-center p-4 text-center">
+                                                <Disc className="h-6 w-6 mb-2 text-red-500" />
+                                                <h3 className="text-sm font-bold">Checkers</h3>
+                                            </CardContent>
+                                        </Card>
+                                        <Card
+                                            className={cn(
+                                                "cursor-pointer hover:border-[color:var(--primary)] transition-all",
+                                                formData.gameType === "chess" ? "border-[color:var(--primary)] bg-[color:var(--primary)]/10" : "glass"
+                                            )}
+                                            onClick={() => setFormData({ ...formData, gameType: "chess" })}
+                                        >
+                                            <CardContent className="flex flex-col items-center justify-center p-4 text-center">
+                                                <Crown className="h-6 w-6 mb-2 text-blue-500" />
+                                                <h3 className="text-sm font-bold">Chess</h3>
+                                            </CardContent>
+                                        </Card>
+                                    </div>
                                 </div>
                             </div>
+                        )}
 
-                            <div className="space-y-2">
-                                <Label>Registration Mode</Label>
-                                <div className="grid grid-cols-2 gap-4">
-                                    <Button
-                                        variant={formData.registrationMode === "0" ? "default" : "outline"}
-                                        onClick={() => setFormData({ ...formData, registrationMode: "0", entryFee: "0" })}
-                                        className="w-full"
-                                    >
-                                        Free Entry
-                                    </Button>
-                                    <Button
-                                        variant={formData.registrationMode === "1" ? "default" : "outline"}
-                                        onClick={() => setFormData({ ...formData, registrationMode: "1" })}
-                                        className="w-full"
-                                    >
-                                        Paid Entry
-                                    </Button>
-                                </div>
-                            </div>
-
-                            {formData.registrationMode === "1" && (
+                        {/* Step 2: Details */}
+                        {step === 2 && (
+                            <div className="space-y-4">
                                 <div className="space-y-2">
-                                    <Label>Entry Fee (USDC)</Label>
+                                    <Label>Tournament Name</Label>
                                     <Input
-                                        type="number"
-                                        step="0.001"
-                                        value={formData.entryFee}
-                                        onChange={(e) => setFormData({ ...formData, entryFee: e.target.value })}
+                                        placeholder="e.g. Saturday Checkers Clash"
+                                        value={formData.name}
+                                        onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                                     />
                                 </div>
-                            )}
-                        </div>
-                    )}
-
-                    {/* Step 4: Review */}
-                    {step === 4 && (
-                        <div className="space-y-4">
-                            <Card className="glass">
-                                <CardContent className="pt-6 space-y-2 text-sm">
-                                    <div className="flex justify-between">
-                                        <span className="text-gray-400">Name:</span>
-                                        <span className="font-bold">{formData.name}</span>
-                                    </div>
-                                    <div className="flex justify-between">
-                                        <span className="text-gray-400">Type:</span>
-                                        <span>{formData.tournamentType === "0" ? "Swiss System" : "Single Elimination"}</span>
-                                    </div>
-                                    <div className="flex justify-between">
-                                        <span className="text-gray-400">Players:</span>
-                                        <span>{formData.minPlayers} - {formData.maxPlayers}</span>
-                                    </div>
-                                    <div className="flex justify-between">
-                                        <span className="text-gray-400">Entry Fee:</span>
-                                        <span>{formData.entryFee} USDC</span>
-                                    </div>
-                                </CardContent>
-                            </Card>
-
-                            {isSuccess ? (
-                                <div className="text-center text-green-500 py-4">
-                                    <CheckCircle2 className="h-12 w-12 mx-auto mb-2" />
-                                    <p>Tournament Created Successfully!</p>
-                                    <Button onClick={() => setOpen(false)} className="mt-4">Close</Button>
+                                <div className="space-y-2">
+                                    <Label>Description</Label>
+                                    <Textarea
+                                        placeholder="Describe your tournament..."
+                                        value={formData.description}
+                                        onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+                                    />
                                 </div>
-                            ) : (
-                                <Button
-                                    className="w-full bg-[color:var(--success)] hover:brightness-110 mt-4"
-                                    onClick={handleDeploy}
-                                    disabled={isPending || isConfirming}
-                                >
-                                    {isPending || isConfirming ? (
-                                        <>
-                                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                            Creating...
-                                        </>
-                                    ) : (
-                                        "Create Tournament"
-                                    )}
-                                </Button>
-                            )}
-                        </div>
-                    )}
-                </div>
+                                <div className="space-y-2">
+                                    <Label>Start Time (Optional)</Label>
+                                    <Input
+                                        type="datetime-local"
+                                        value={formData.startTime}
+                                        onChange={(e) => setFormData({ ...formData, startTime: e.target.value })}
+                                    />
+                                </div>
+                            </div>
+                        )}
 
-                <DialogFooter className="flex justify-between sm:justify-between">
-                    {step > 1 && !isSuccess && (
-                        <Button variant="ghost" onClick={handleBack}>
-                            <ArrowLeft className="mr-2 h-4 w-4" /> Back
-                        </Button>
-                    )}
-                    {step < 4 && (
-                        <Button onClick={handleNext} disabled={!formData.name && step === 2}>
-                            Next <ArrowRight className="ml-2 h-4 w-4" />
-                        </Button>
-                    )}
-                </DialogFooter>
-            </DialogContent>
-        </Dialog>
+                        {/* Step 3: Settings */}
+                        {step === 3 && (
+                            <div className="space-y-4">
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div className="space-y-2">
+                                        <Label>Max Players</Label>
+                                        <Select
+                                            value={formData.maxPlayers}
+                                            onValueChange={(v) => setFormData({ ...formData, maxPlayers: v })}
+                                        >
+                                            <SelectTrigger>
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="4">4 Players</SelectItem>
+                                                <SelectItem value="8">8 Players</SelectItem>
+                                                <SelectItem value="16">16 Players</SelectItem>
+                                                <SelectItem value="32">32 Players</SelectItem>
+                                                <SelectItem value="64">64 Players</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <Label>Min Players</Label>
+                                        <Select
+                                            value={formData.minPlayers}
+                                            onValueChange={(v) => setFormData({ ...formData, minPlayers: v })}
+                                        >
+                                            <SelectTrigger>
+                                                <SelectValue />
+                                            </SelectTrigger>
+                                            <SelectContent>
+                                                <SelectItem value="2">2 Players</SelectItem>
+                                                <SelectItem value="4">4 Players</SelectItem>
+                                                <SelectItem value="8">8 Players</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                </div>
+
+                                <div className="space-y-2">
+                                    <Label>Registration Mode</Label>
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <Button
+                                            variant={formData.registrationMode === "0" ? "default" : "outline"}
+                                            onClick={() => setFormData({ ...formData, registrationMode: "0", entryFee: "0" })}
+                                            className="w-full"
+                                        >
+                                            Free Entry
+                                        </Button>
+                                        <Button
+                                            variant={formData.registrationMode === "1" ? "default" : "outline"}
+                                            onClick={() => setFormData({ ...formData, registrationMode: "1" })}
+                                            className="w-full"
+                                        >
+                                            Paid Entry
+                                        </Button>
+                                    </div>
+                                </div>
+
+                                {formData.registrationMode === "1" && (
+                                    <div className="space-y-2">
+                                        <Label>Entry Fee (USDC)</Label>
+                                        <Input
+                                            type="number"
+                                            step="0.001"
+                                            value={formData.entryFee}
+                                            onChange={(e) => setFormData({ ...formData, entryFee: e.target.value })}
+                                        />
+                                    </div>
+                                )}
+                            </div>
+                        )}
+
+                        {/* Step 4: Review */}
+                        {step === 4 && (
+                            <div className="space-y-4">
+                                <Card className="glass">
+                                    <CardContent className="pt-6 space-y-2 text-sm">
+                                        <div className="flex justify-between">
+                                            <span className="text-gray-400">Name:</span>
+                                            <span className="font-bold">{formData.name}</span>
+                                        </div>
+                                        <div className="flex justify-between">
+                                            <span className="text-gray-400">Type:</span>
+                                            <span>{formData.tournamentType === "0" ? "Swiss System" : "Single Elimination"}</span>
+                                        </div>
+                                        <div className="flex justify-between">
+                                            <span className="text-gray-400">Players:</span>
+                                            <span>{formData.minPlayers} - {formData.maxPlayers}</span>
+                                        </div>
+                                        <div className="flex justify-between">
+                                            <span className="text-gray-400">Entry Fee:</span>
+                                            <span>{formData.entryFee} USDC</span>
+                                        </div>
+                                    </CardContent>
+                                </Card>
+
+                                {isSuccess ? (
+                                    <div className="text-center text-green-500 py-4">
+                                        <CheckCircle2 className="h-12 w-12 mx-auto mb-2" />
+                                        <p>Tournament Created Successfully!</p>
+                                        <Button onClick={() => setOpen(false)} className="mt-4">Close</Button>
+                                    </div>
+                                ) : (
+                                    <Button
+                                        className="w-full bg-[color:var(--success)] hover:brightness-110 mt-4"
+                                        onClick={handleDeploy}
+                                        disabled={isPending || isConfirming}
+                                    >
+                                        {isPending || isConfirming ? (
+                                            <>
+                                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                                Creating...
+                                            </>
+                                        ) : (
+                                            "Create Tournament"
+                                        )}
+                                    </Button>
+                                )}
+                            </div>
+                        )}
+                    </div>
+
+                    <DialogFooter className="flex justify-between sm:justify-between">
+                        {step > 1 && !isSuccess && (
+                            <Button variant="ghost" onClick={handleBack}>
+                                <ArrowLeft className="mr-2 h-4 w-4" /> Back
+                            </Button>
+                        )}
+                        {step < 4 && (
+                            <Button onClick={handleNext} disabled={!formData.name && step === 2}>
+                                Next <ArrowRight className="ml-2 h-4 w-4" />
+                            </Button>
+                        )}
+                    </DialogFooter>
+                </DialogContent>
+            </Dialog>
+        </>
     );
 }
