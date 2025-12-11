@@ -88,8 +88,8 @@ export class TournamentManagerService {
         try {
             logger.info(`Preparing tournament config: ${params.name}`);
 
-            // Convert entry fee to wei (Standardizing on 18 decimals for consistency with frontend)
-            const entryFeeWei = parseUnits(params.entryFee, 18);
+            // Convert entry fee to wei (USDC has 6 decimals)
+            const entryFeeWei = parseUnits(params.entryFee, 6);
 
             // Use default prize distribution if not provided
             const prizes = params.prizes || {
@@ -138,6 +138,7 @@ export class TournamentManagerService {
     /**
      * Sync created tournament from chain
      * Uses getTournamentInfo() which has a reliable ABI instead of config() getter
+     * NOW: Also updates existing tournaments with fresh data from the chain
      */
     async syncTournamentFromChain(
         contractTournamentId: bigint,
@@ -148,17 +149,14 @@ export class TournamentManagerService {
         try {
             logger.info(`Syncing tournament ${contractTournamentId} from chain`);
 
-            // Check if already exists
+            // Check if already exists - we'll still fetch data and update if needed
             const existing = await db
                 .select()
                 .from(tournaments)
                 .where(eq(tournaments.contract_tournament_id, contractTournamentId))
                 .limit(1);
 
-            if (existing.length > 0) {
-                logger.info(`Tournament ${contractTournamentId} already exists`);
-                return existing[0];
-            }
+            const existingTournament = existing.length > 0 ? existing[0] : null;
 
             // Use getTournamentInfo() which returns a simpler tuple
             const INFO_ABI = [{
@@ -256,30 +254,49 @@ export class TournamentManagerService {
                 .where(eq(users.wallet_address, creatorAddress.toLowerCase()))
                 .limit(1);
 
-            // Insert into DB with available data
-            const [tournament] = await db
-                .insert(tournaments)
-                .values({
-                    contract_tournament_id: contractTournamentId,
-                    contract_address: contractAddress,
-                    name: tournamentName,
-                    description: "",
-                    game_type: "checkers",
-                    tournament_type: tournamentType,
-                    registration_mode: registrationMode,
-                    max_players: maxPlayers,
-                    entry_fee: entryFee,
-                    start_time: startTime,
-                    registration_period: 0,
-                    status: "registration",
-                    creator_id: creator?.id || null,
-                    pairing_submitter: creatorAddress, // Host is the default submitter
-                    backend_oracle: this.signatureService.getBackendOracleAddress(),
-                })
-                .returning();
+            // Either INSERT new tournament or UPDATE existing with fresh chain data
+            if (existingTournament) {
+                // UPDATE existing tournament with fresh chain data
+                const [updated] = await db
+                    .update(tournaments)
+                    .set({
+                        name: tournamentName,
+                        registration_mode: registrationMode,
+                        max_players: maxPlayers,
+                        entry_fee: entryFee,
+                        start_time: startTime,
+                    })
+                    .where(eq(tournaments.id, existingTournament.id))
+                    .returning();
 
-            logger.info(`Synced tournament ${contractTournamentId} to DB: ${tournament.id}`);
-            return tournament;
+                logger.info(`Updated existing tournament ${contractTournamentId} with fresh chain data: entryFee=${entryFee.toString()}, startTime=${startTime?.toISOString()}`);
+                return updated;
+            } else {
+                // INSERT new tournament
+                const [tournament] = await db
+                    .insert(tournaments)
+                    .values({
+                        contract_tournament_id: contractTournamentId,
+                        contract_address: contractAddress,
+                        name: tournamentName,
+                        description: "",
+                        game_type: "checkers",
+                        tournament_type: tournamentType,
+                        registration_mode: registrationMode,
+                        max_players: maxPlayers,
+                        entry_fee: entryFee,
+                        start_time: startTime,
+                        registration_period: 0,
+                        status: "registration",
+                        creator_id: creator?.id || null,
+                        pairing_submitter: creatorAddress, // Host is the default submitter
+                        backend_oracle: this.signatureService.getBackendOracleAddress(),
+                    })
+                    .returning();
+
+                logger.info(`Synced new tournament ${contractTournamentId} to DB: ${tournament.id}`);
+                return tournament;
+            }
 
         } catch (error) {
             logger.error("Error syncing tournament:", error);

@@ -2,20 +2,23 @@
  * High-level hook for tournament registration with USDC approval flow
  * Handles USDC approval and tournament registration in one flow
  * 
- * M-01 FIX: Updated to use new registerPlayer() and registerPlayerWithPasscode() methods
- * RACE CONDITION FIX: Uses pendingRegistration flag with useEffect for proper state sync
+ * FIXES APPLIED:
+ * - C-1: Uses useTournamentUSDCApproval to approve to vault (not escrow)
+ * - C-3: Passes raw passcode string for contract to hash
+ * - Uses pendingRegistration flag for proper state sync
  */
 
 import { useCallback, useState, useEffect } from 'react';
 import { useAccount } from 'wagmi';
-import { useUSDCApproval } from '../useUSDCApproval';
+import { useTournamentUSDCApproval } from '../useTournamentUSDCApproval';
 import { useSwissTournament } from './useSwissTournament';
 import { parseTransactionError, formatErrorMessage } from '../parseTransactionError';
+import { stringToBytes } from 'viem';
 
 interface TournamentRegistrationParams {
     tournamentAddress: `0x${string}`;
     entryFeeUSDC: number;
-    passcode?: string; // Optional passcode for private tournaments
+    passcode?: string; // Optional raw passcode for private tournaments (contract will hash it)
 }
 
 export function useTournamentRegistration() {
@@ -29,15 +32,19 @@ export function useTournamentRegistration() {
     // Flag to indicate we should proceed to registration when state is ready
     const [pendingRegistration, setPendingRegistration] = useState(false);
 
-    // USDC approval hook
+    // C-1 FIX: Use tournament-specific USDC approval (approves to vault, not escrow)
     const {
+        vaultAddress,
         approveAsync,
         isApproving,
         isConfirming: isApprovingConfirming,
         isApprovalConfirmed,
         approvalError,
         refetchAllowance,
-    } = useUSDCApproval(entryFee);
+    } = useTournamentUSDCApproval({
+        tournamentAddress,
+        amountUSDC: entryFee
+    });
 
     // Tournament hook - uses state value (will re-render when tournamentAddress changes)
     const {
@@ -93,7 +100,16 @@ export function useTournamentRegistration() {
                 let hash: `0x${string}` | null;
 
                 if (passcode) {
-                    hash = await registerPlayerWithPasscode(passcode);
+                    // C-3 FIX: Pass raw passcode as bytes32 (padded)
+                    // Contract will hash it with keccak256(abi.encodePacked(passcode))
+                    // We need to convert string to bytes32 (right-padded with zeros)
+                    const passcodeBytes = stringToBytes(passcode);
+                    // Pad to 32 bytes and convert to hex
+                    const padded = new Uint8Array(32);
+                    padded.set(passcodeBytes.slice(0, 32));
+                    const paddedPasscode = ('0x' + Array.from(padded).map(b => b.toString(16).padStart(2, '0')).join('')) as `0x${string}`;
+                    console.log('🔐 Registering with passcode (bytes32):', paddedPasscode);
+                    hash = await registerPlayerWithPasscode(paddedPasscode);
                 } else {
                     hash = await registerPlayer();
                 }
@@ -135,6 +151,7 @@ export function useTournamentRegistration() {
                 setPasscode(params.passcode);
 
                 console.log('🎯 Starting tournament registration flow for:', params.tournamentAddress);
+                console.log('💰 Entry fee:', params.entryFeeUSDC, 'USDC');
 
                 // For free tournaments, skip approval and set pending registration
                 // The useEffect will execute registration after state update
@@ -143,6 +160,9 @@ export function useTournamentRegistration() {
                     setPendingRegistration(true);
                     return;
                 }
+
+                // Wait a tick for vault address to be fetched
+                await new Promise(resolve => setTimeout(resolve, 500));
 
                 // Refetch allowance to check if approval is needed
                 const allowanceResult = await refetchAllowance();
@@ -157,7 +177,7 @@ export function useTournamentRegistration() {
                 });
 
                 if (actuallyNeedsApproval) {
-                    console.log('📝 Approval needed, requesting approval');
+                    console.log('📝 Approval needed, requesting approval to vault');
                     setStep('approving');
 
                     await approveAsync();
@@ -196,5 +216,6 @@ export function useTournamentRegistration() {
         isComplete: step === 'complete',
         error,
         step,
+        vaultAddress, // Expose for debugging
     };
 }

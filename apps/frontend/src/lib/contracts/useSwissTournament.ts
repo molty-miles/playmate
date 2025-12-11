@@ -304,8 +304,9 @@ export function useSwissTournament(tournamentAddress: `0x${string}` | undefined)
     );
 
     // Register player with passcode (private tournament)
+    // C-3 FIX: Accept raw bytes32 passcode directly (contract will hash it)
     const registerPlayerWithPasscode = useCallback(
-        async (passcode: string) => {
+        async (passcodeBytes: `0x${string}`) => {
             if (!tournamentAddress) {
                 setError('Tournament address not provided');
                 return null;
@@ -319,14 +320,12 @@ export function useSwissTournament(tournamentAddress: `0x${string}` | undefined)
             try {
                 setError(null);
 
-                // Hash the passcode to bytes32
-                const passcodeHash = keccak256(toBytes(passcode));
-
+                // Pass the raw bytes32 directly - contract will hash with keccak256(abi.encodePacked(passcode))
                 const hash = await writeContractAsync({
                     address: tournamentAddress,
                     abi: SWISS_TOURNAMENT_ABI,
                     functionName: 'registerPlayer',
-                    args: [passcodeHash],
+                    args: [passcodeBytes],
                 });
 
                 console.log('Player registration (with passcode) transaction sent:', hash);
