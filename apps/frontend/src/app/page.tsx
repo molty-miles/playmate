@@ -119,7 +119,7 @@ export default function Home() {
   const { disconnect } = useDisconnect();
   const { theme, toggleTheme } = useTheme();
   const { socket } = useExistingSocket();
-  const { user, isReady: isPrivyReady, isFarcasterUser, login: privyLogin } = usePrivyAuth();
+  const { user, isReady: isPrivyReady, isFarcasterUser, login: privyLogin, logout: privyLogout } = usePrivyAuth();
   const [currentView, setCurrentView] = useState<View>("play");
   const [currentGameId, setCurrentGameId] = useState<string | null>(null);
   const [copyState, setCopyState] = useState<"idle" | "copied">("idle");
@@ -233,11 +233,17 @@ export default function Home() {
     setPendingNavigation(null);
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
     setCurrentGameId(null);
     setCurrentView("play");
-    disconnect();
     disconnectSocket();
+    try {
+      await privyLogout(); // This also disconnects wagmi wallet
+      disconnect(); // Fallback disconnect in case Privy doesn't fully disconnect wagmi
+    } catch (error) {
+      console.error("Logout error:", error);
+      disconnect(); // Fallback
+    }
   };
 
   const handleCopyAddress = async () => {
