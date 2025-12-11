@@ -129,9 +129,13 @@ export function TournamentDetails({ tournamentId, onBack, onMatchSelected }: Tou
             return;
         }
 
+        // Handle both camelCase and snake_case field names for entry fee
+        const feeValue = tournament.entryFee || (tournament as any).entry_fee || "0";
+        const entryFeeValue = parseFloat(feeValue);
+
         await registerForTournament({
             tournamentAddress: contractAddr as `0x${string}`,
-            entryFeeUSDC: parseFloat(tournament.entryFee),
+            entryFeeUSDC: isNaN(entryFeeValue) ? 0 : entryFeeValue,
             passcode: passcodeInput || undefined
         });
     };

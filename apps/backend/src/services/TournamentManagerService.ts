@@ -208,6 +208,8 @@ export class TournamentManagerService {
             let tournamentName = `Tournament #${contractTournamentId}`;
             let entryFee = BigInt(0);
             let maxPlayers = 16;
+            let startTime: Date | null = null;
+            let registrationMode = 0;
 
             try {
                 const info = await this.publicClient.readContract({
@@ -228,15 +230,21 @@ export class TournamentManagerService {
                     functionName: "config",
                 });
                 // configData is a tuple matching the outputs order
-                // [0] = tournamentType, [1] = name, [2] = description, [3] = maxPlayers, [4] = registrationMode, [5] = entryFee, ...
+                // [0] = tournamentType, [1] = name, [2] = description, [3] = maxPlayers, [4] = registrationMode, [5] = entryFee, [6] = startTime, ...
                 if (configData && Array.isArray(configData)) {
                     maxPlayers = Number(configData[3]) || 16;
+                    registrationMode = Number(configData[4]) || 0;
                     entryFee = BigInt(configData[5] || 0);
+                    // configData[6] is startTime as unix timestamp
+                    const startTimestamp = Number(configData[6]);
+                    if (startTimestamp > 0) {
+                        startTime = new Date(startTimestamp * 1000);
+                    }
                     if (configData[1]) {
                         tournamentName = configData[1] as string; // Use name from config if available
                     }
                 }
-                logger.info(`Read config from contract: maxPlayers=${maxPlayers}, entryFee=${entryFee.toString()}`);
+                logger.info(`Read config from contract: maxPlayers=${maxPlayers}, entryFee=${entryFee.toString()}, startTime=${startTime?.toISOString() || 'null'}, registrationMode=${registrationMode}`);
             } catch (err) {
                 logger.warn(`Could not fetch config, using defaults`, { error: err });
             }
@@ -258,10 +266,10 @@ export class TournamentManagerService {
                     description: "",
                     game_type: "checkers",
                     tournament_type: tournamentType,
-                    registration_mode: 0,
+                    registration_mode: registrationMode,
                     max_players: maxPlayers,
                     entry_fee: entryFee,
-                    start_time: null,
+                    start_time: startTime,
                     registration_period: 0,
                     status: "registration",
                     creator_id: creator?.id || null,

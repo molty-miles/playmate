@@ -12,8 +12,9 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Trophy, Users, Calendar, Coins, CheckCircle2, ArrowRight, ArrowLeft, Loader2, Crown, Disc } from "lucide-react";
 import { useWriteContract, useWaitForTransactionReceipt, useAccount } from "wagmi";
 import { usePrivyAuth } from "@/lib/usePrivyAuth";
-import { parseUnits } from "viem";
+import { parseUnits, keccak256, toBytes } from "viem";
 import { cn } from "@/lib/utils";
+import { Lock, Unlock, RefreshCw } from "lucide-react";
 
 // Minimal ABI for TournamentFactory
 const FACTORY_ABI = [
@@ -78,7 +79,19 @@ export function CreateTournamentWizard() {
         startTime: "",
         minPlayers: "4",
         autoStart: false,
+        isPrivate: false,
+        passcode: "",
     });
+
+    // Generate a random 8-character passcode
+    const generatePasscode = () => {
+        const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+        let code = "";
+        for (let i = 0; i < 8; i++) {
+            code += chars[Math.floor(Math.random() * chars.length)];
+        }
+        return code;
+    };
 
     const { address } = useAccount();
     const { ensureWalletConnected } = usePrivyAuth();
@@ -127,7 +140,9 @@ export function CreateTournamentWizard() {
                 : process.env.NEXT_PUBLIC_CHESS_GAME_ADDRESS) as `0x${string}` || "0x0000000000000000000000000000000000000000",
             seedingMode: 0,
             whitelist: [],
-            passcodeHash: "0x0000000000000000000000000000000000000000000000000000000000000000" as `0x${string}`,
+            passcodeHash: formData.isPrivate && formData.passcode
+                ? keccak256(toBytes(formData.passcode))
+                : "0x0000000000000000000000000000000000000000000000000000000000000000" as `0x${string}`,
             prizes: {
                 firstPlaceBps: 5000n,
                 secondPlaceBps: 2500n,
@@ -349,6 +364,53 @@ export function CreateTournamentWizard() {
                                         />
                                     </div>
                                 )}
+
+                                {/* Tournament Access */}
+                                <div className="space-y-2">
+                                    <Label>Tournament Access</Label>
+                                    <div className="grid grid-cols-2 gap-4">
+                                        <Button
+                                            variant={!formData.isPrivate ? "default" : "outline"}
+                                            onClick={() => setFormData({ ...formData, isPrivate: false, passcode: "" })}
+                                            className="w-full gap-2"
+                                        >
+                                            <Unlock className="h-4 w-4" />
+                                            Public
+                                        </Button>
+                                        <Button
+                                            variant={formData.isPrivate ? "default" : "outline"}
+                                            onClick={() => setFormData({ ...formData, isPrivate: true })}
+                                            className="w-full gap-2"
+                                        >
+                                            <Lock className="h-4 w-4" />
+                                            Private
+                                        </Button>
+                                    </div>
+                                </div>
+
+                                {formData.isPrivate && (
+                                    <div className="space-y-2">
+                                        <Label>Access Passcode</Label>
+                                        <div className="flex gap-2">
+                                            <Input
+                                                placeholder="Enter or generate passcode"
+                                                value={formData.passcode}
+                                                onChange={(e) => setFormData({ ...formData, passcode: e.target.value.toUpperCase() })}
+                                                className="font-mono tracking-widest"
+                                            />
+                                            <Button
+                                                type="button"
+                                                variant="outline"
+                                                size="icon"
+                                                onClick={() => setFormData({ ...formData, passcode: generatePasscode() })}
+                                                title="Generate passcode"
+                                            >
+                                                <RefreshCw className="h-4 w-4" />
+                                            </Button>
+                                        </div>
+                                        <p className="text-xs text-gray-400">Share this passcode with invited players only.</p>
+                                    </div>
+                                )}
                             </div>
                         )}
 
@@ -371,8 +433,24 @@ export function CreateTournamentWizard() {
                                         </div>
                                         <div className="flex justify-between">
                                             <span className="text-gray-400">Entry Fee:</span>
-                                            <span>{formData.entryFee} USDC</span>
+                                            <span>{formData.registrationMode === "0" ? "Free" : `${formData.entryFee} USDC`}</span>
                                         </div>
+                                        <div className="flex justify-between">
+                                            <span className="text-gray-400">Access:</span>
+                                            <span className="flex items-center gap-1">
+                                                {formData.isPrivate ? (
+                                                    <><Lock className="h-3 w-3" /> Private</>
+                                                ) : (
+                                                    <><Unlock className="h-3 w-3" /> Public</>
+                                                )}
+                                            </span>
+                                        </div>
+                                        {formData.isPrivate && formData.passcode && (
+                                            <div className="flex justify-between">
+                                                <span className="text-gray-400">Passcode:</span>
+                                                <span className="font-mono tracking-widest text-[color:var(--primary)]">{formData.passcode}</span>
+                                            </div>
+                                        )}
                                     </CardContent>
                                 </Card>
 

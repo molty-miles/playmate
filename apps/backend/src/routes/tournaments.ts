@@ -30,6 +30,46 @@ function serializeBigInts(obj: any): any {
     return obj;
 }
 
+/**
+ * Transform tournament data for frontend (snake_case to camelCase)
+ * Also formats BigInt values to human-readable form
+ */
+function transformTournamentForFrontend(tournament: any): any {
+    if (!tournament) return tournament;
+
+    // Convert entry_fee from wei (assuming 6 decimals for USDC) to string
+    const entryFeeWei = BigInt(tournament.entry_fee || 0);
+    const entryFee = Number(entryFeeWei) / 1_000_000; // USDC has 6 decimals
+
+    const prizePoolWei = BigInt(tournament.prize_pool || 0);
+    const prizePool = Number(prizePoolWei) / 1_000_000;
+
+    return {
+        ...tournament,
+        // Add camelCase aliases for frontend compatibility
+        entryFee: entryFee.toString(),
+        maxPlayers: tournament.max_players,
+        startTime: tournament.start_time,
+        prizePool: prizePool.toString(),
+        contractAddress: tournament.contract_address,
+        tournamentType: tournament.tournament_type,
+        currentRound: tournament.current_round,
+        totalRounds: tournament.total_rounds,
+        createdAt: tournament.created_at,
+        registrationMode: tournament.registration_mode,
+        // Keep host from backend if available, or use pairing_submitter as fallback
+        host: tournament.host || tournament.pairing_submitter,
+    };
+}
+
+/**
+ * Transform array of tournaments for frontend
+ */
+function transformTournamentsForFrontend(tournaments: any[]): any[] {
+    return tournaments.map(transformTournamentForFrontend);
+}
+
+
 // ============ PUBLIC ENDPOINTS ============
 
 /**
@@ -48,7 +88,7 @@ tournamentRouter.get("/", async (req: Request, res: Response, next: NextFunction
 
         res.json({
             success: true,
-            data: serializeBigInts(tournamentList),
+            data: transformTournamentsForFrontend(serializeBigInts(tournamentList)),
             pagination: {
                 limit: parseInt(limit as string),
                 offset: parseInt(offset as string),
@@ -75,7 +115,7 @@ tournamentRouter.get("/:id", async (req: Request, res: Response, next: NextFunct
 
         res.json({
             success: true,
-            data: serializeBigInts(tournament),
+            data: transformTournamentForFrontend(serializeBigInts(tournament)),
         });
     } catch (error) {
         next(error);
