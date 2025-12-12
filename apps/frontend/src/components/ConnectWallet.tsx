@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useConnect, useAccount } from "wagmi";
-import { usePrivy } from "@privy-io/react-auth";
+import { usePrivyAuth } from "@/lib/usePrivyAuth";
 import { AlertCircle, Mail, Chrome, Twitter, MessageCircle, User, Wallet } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { cn } from "@/lib/utils";
 export function ConnectWallet() {
   const { connectors, connectAsync } = useConnect();
   const { isConnecting } = useAccount();
-  const { login, ready } = usePrivy();
+  const { isReady, isAuthenticated, ensureWalletConnected, logout } = usePrivyAuth();
   const [error, setError] = useState<string | null>(null);
   const [showWalletConnect, setShowWalletConnect] = useState(false);
 
@@ -47,11 +47,15 @@ export function ConnectWallet() {
     }
   };
 
-  // Use Privy login modal
+  // Use Privy login modal - handles both unauthenticated and authenticated (no wallet) cases
   const handlePrivyLogin = () => {
     setError(null);
-    if (ready) {
-      login();
+    if (isReady) {
+      // ensureWalletConnected will:
+      // - Call login() if not authenticated
+      // - Call connectWallet() if authenticated but no wallet
+      // - Do nothing if authenticated with wallet
+      ensureWalletConnected();
     }
   };
 
@@ -85,11 +89,11 @@ export function ConnectWallet() {
       {/* Primary Privy Login Button */}
       <Button
         onClick={handlePrivyLogin}
-        disabled={!ready}
+        disabled={!isReady}
         size="lg"
         className="w-full gap-2"
       >
-        {!ready ? (
+        {!isReady ? (
           "Loading..."
         ) : (
           <>
@@ -105,10 +109,10 @@ export function ConnectWallet() {
           Login with
         </p>
         <div className="flex justify-center gap-3">
-          <SocialButton icon={<Chrome className="h-5 w-5" />} label="Google" onClick={handlePrivyLogin} disabled={!ready} />
-          <SocialButton icon={<Twitter className="h-5 w-5" />} label="Twitter" onClick={handlePrivyLogin} disabled={!ready} />
-          <SocialButton icon={<MessageCircle className="h-5 w-5" />} label="Discord" onClick={handlePrivyLogin} disabled={!ready} />
-          <SocialButton icon={<Mail className="h-5 w-5" />} label="Email" onClick={handlePrivyLogin} disabled={!ready} />
+          <SocialButton icon={<Chrome className="h-5 w-5" />} label="Google" onClick={handlePrivyLogin} disabled={!isReady} />
+          <SocialButton icon={<Twitter className="h-5 w-5" />} label="Twitter" onClick={handlePrivyLogin} disabled={!isReady} />
+          <SocialButton icon={<MessageCircle className="h-5 w-5" />} label="Discord" onClick={handlePrivyLogin} disabled={!isReady} />
+          <SocialButton icon={<Mail className="h-5 w-5" />} label="Email" onClick={handlePrivyLogin} disabled={!isReady} />
         </div>
       </div>
 
