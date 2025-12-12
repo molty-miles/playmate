@@ -138,6 +138,34 @@ const SWISS_TOURNAMENT_ABI = [
         stateMutability: 'view',
         type: 'function',
     },
+    // Config getter (returns TournamentParams struct)
+    {
+        inputs: [],
+        name: 'config',
+        outputs: [
+            { name: 'tournamentType', type: 'uint8' },
+            { name: 'name', type: 'string' },
+            { name: 'description', type: 'string' },
+            { name: 'maxPlayers', type: 'uint256' },
+            { name: 'registrationMode', type: 'uint8' },
+            { name: 'entryFee', type: 'uint256' },
+            { name: 'startTime', type: 'uint256' },
+            { name: 'endTime', type: 'uint256' },
+            { name: 'host', type: 'address' },
+            { name: 'gameAddress', type: 'address' },
+            { name: 'seedingMode', type: 'uint8' },
+            // whitelist is address[] - not directly returned by public getter
+            // passcodeHash is bytes32
+            { name: 'passcodeHash', type: 'bytes32' },
+            // prizes is a nested struct - handled separately
+            { name: 'autoStart', type: 'bool' },
+            { name: 'minPlayers', type: 'uint256' },
+            // seedList is address[] - not directly returned
+            { name: 'bracketSize', type: 'uint256' },
+        ],
+        stateMutability: 'view',
+        type: 'function',
+    },
     // Events
     {
         anonymous: false,
@@ -204,6 +232,12 @@ interface TournamentInfo {
     registeredCount: number;
     currentRound: number;
     vaultAddress: `0x${string}`;
+    // Added from config
+    entryFee: bigint;
+    startTime: bigint;
+    maxPlayers: bigint;
+    registrationMode: number;
+    host: `0x${string}`;
 }
 
 interface PlayerInfo {
@@ -232,6 +266,16 @@ export function useSwissTournament(tournamentAddress: `0x${string}` | undefined)
         address: tournamentAddress,
         abi: SWISS_TOURNAMENT_ABI,
         functionName: 'getTournamentInfo',
+        query: {
+            enabled: !!tournamentAddress,
+        },
+    });
+
+    // Read config (contains entryFee, startTime, maxPlayers, etc.)
+    const { data: configRaw, refetch: refetchConfig } = useReadContract({
+        address: tournamentAddress,
+        abi: SWISS_TOURNAMENT_ABI,
+        functionName: 'config',
         query: {
             enabled: !!tournamentAddress,
         },
@@ -370,7 +414,7 @@ export function useSwissTournament(tournamentAddress: `0x${string}` | undefined)
         [tournamentAddress, writeContractAsync]
     );
 
-    // Parse tournament info
+    // Parse tournament info (merging with config data)
     const tournamentInfo: TournamentInfo | null = tournamentInfoRaw
         ? {
             name: tournamentInfoRaw[0],
@@ -378,6 +422,13 @@ export function useSwissTournament(tournamentAddress: `0x${string}` | undefined)
             registeredCount: Number(tournamentInfoRaw[2]),
             currentRound: Number(tournamentInfoRaw[3]),
             vaultAddress: tournamentInfoRaw[4] as `0x${string}`,
+            // Merge config data (array indices based on ABI order)
+            // configRaw: [tournamentType, name, description, maxPlayers, registrationMode, entryFee, startTime, endTime, host, gameAddress, seedingMode, passcodeHash, autoStart, minPlayers, bracketSize]
+            entryFee: configRaw ? configRaw[5] as bigint : 0n,
+            startTime: configRaw ? configRaw[6] as bigint : 0n,
+            maxPlayers: configRaw ? configRaw[3] as bigint : 0n,
+            registrationMode: configRaw ? Number(configRaw[4]) : 0,
+            host: configRaw ? configRaw[8] as `0x${string}` : '0x0000000000000000000000000000000000000000',
         }
         : null;
 
@@ -405,6 +456,7 @@ export function useSwissTournament(tournamentAddress: `0x${string}` | undefined)
 
         // Refetch functions
         refetchTournamentInfo,
+        refetchConfig,
         refetchPlayerInfo,
         refetchPlayerCount,
         refetchMatchCount,
@@ -416,3 +468,4 @@ export function useSwissTournament(tournamentAddress: `0x${string}` | undefined)
 
 // Export the ABI for use in other components
 export { SWISS_TOURNAMENT_ABI };
+

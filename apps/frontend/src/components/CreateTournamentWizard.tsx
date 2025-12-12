@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,9 +10,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Trophy, Users, Calendar, Coins, CheckCircle2, ArrowRight, ArrowLeft, Loader2, Crown, Disc } from "lucide-react";
-import { useWriteContract, useWaitForTransactionReceipt, useAccount } from "wagmi";
+import { useWriteContract, useWaitForTransactionReceipt, useAccount, usePublicClient } from "wagmi";
 import { usePrivyAuth } from "@/lib/usePrivyAuth";
-import { parseUnits, keccak256, toBytes } from "viem";
+import { parseUnits, keccak256, toBytes, decodeEventLog } from "viem";
 import { cn } from "@/lib/utils";
 import { Lock, Unlock, RefreshCw } from "lucide-react";
 
@@ -95,10 +95,88 @@ export function CreateTournamentWizard() {
 
     const { address } = useAccount();
     const { ensureWalletConnected } = usePrivyAuth();
+    const publicClient = usePublicClient();
     const { writeContract, data: hash, isPending } = useWriteContract();
     const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({
         hash,
     });
+
+    // TournamentCreated event ABI for decoding
+    const TOURNAMENT_CREATED_EVENT = {
+        type: 'event' as const,
+        name: 'TournamentCreated',
+        inputs: [
+            { name: 'tournamentId', type: 'uint256', indexed: true },
+            { name: 'tournamentAddress', type: 'address', indexed: true },
+            { name: 'vaultAddress', type: 'address', indexed: true },
+            { name: 'tournamentType', type: 'uint8', indexed: false },
+            { name: 'creator', type: 'address', indexed: false },
+        ],
+    };
+
+    // Sync with backend after tournament creation is confirmed
+    useEffect(() => {
+        if (!isSuccess || !hash || !publicClient) return;
+
+        const syncTournament = async () => {
+            try {
+                console.log('🔄 Tournament created, syncing with backend...');
+
+                // Get transaction receipt to decode event
+                const receipt = await publicClient.getTransactionReceipt({ hash });
+
+                // Find TournamentCreated event in logs
+                for (const log of receipt.logs) {
+                    try {
+                        const decoded = decodeEventLog({
+                            abi: [TOURNAMENT_CREATED_EVENT],
+                            data: log.data,
+                            topics: log.topics,
+                        });
+
+                        if (decoded.eventName === 'TournamentCreated') {
+                            const args = decoded.args as {
+                                tournamentId: bigint;
+                                tournamentAddress: `0x${string}`;
+                                vaultAddress: `0x${string}`;
+                                tournamentType: number;
+                                creator: `0x${string}`;
+                            };
+
+                            console.log('📋 Decoded TournamentCreated event:', args);
+
+                            // Call backend sync endpoint
+                            const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
+                            const response = await fetch(`${apiUrl}/api/tournaments/sync`, {
+                                method: 'POST',
+                                headers: { 'Content-Type': 'application/json' },
+                                body: JSON.stringify({
+                                    contractTournamentId: args.tournamentId.toString(),
+                                    contractAddress: args.tournamentAddress,
+                                    creatorAddress: args.creator,
+                                    tournamentType: args.tournamentType,
+                                }),
+                            });
+
+                            if (response.ok) {
+                                console.log('✅ Tournament synced with backend');
+                            } else {
+                                console.error('❌ Failed to sync with backend:', await response.text());
+                            }
+                            break;
+                        }
+                    } catch {
+                        // Not the event we're looking for, continue
+                    }
+                }
+            } catch (err) {
+                console.error('❌ Error syncing tournament:', err);
+            }
+        };
+
+        syncTournament();
+    }, [isSuccess, hash, publicClient]);
+
 
     // Handle dialog open - require wallet connection for anonymous users
     const handleOpenDialog = () => {
