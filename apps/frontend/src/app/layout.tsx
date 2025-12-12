@@ -45,6 +45,7 @@ export const metadata: Metadata = {
     apple: iconUrl,
   },
   other: {
+    "base:app_id": "693b8ccee6be54f5ed71d70c",
     // Farcaster Mini App embed meta tag (3:2 aspect ratio image)
     "fc:miniapp": JSON.stringify({
       version: "1",
