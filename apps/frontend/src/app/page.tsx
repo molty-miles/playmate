@@ -119,7 +119,7 @@ export default function Home() {
   const { disconnect } = useDisconnect();
   const { theme, toggleTheme } = useTheme();
   const { socket } = useExistingSocket();
-  const { user, isReady: isPrivyReady, isFarcasterUser, login: privyLogin, logout: privyLogout } = usePrivyAuth();
+  const { user, isReady: isPrivyReady, isFarcasterUser, ensureWalletConnected: privyLogin, logout: privyLogout } = usePrivyAuth();
   const [currentView, setCurrentView] = useState<View>("play");
   const [currentGameId, setCurrentGameId] = useState<string | null>(null);
   const [copyState, setCopyState] = useState<"idle" | "copied">("idle");
