@@ -61,6 +61,16 @@ const tournamentSchema = z.object({
             path: ["passcode"],
         });
     }
+    // P3 FIX: Validate minPlayers <= maxPlayers
+    const minPlayers = parseInt(data.minPlayers);
+    const maxPlayers = parseInt(data.maxPlayers);
+    if (!isNaN(minPlayers) && !isNaN(maxPlayers) && minPlayers > maxPlayers) {
+        ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: "Minimum players cannot exceed maximum players",
+            path: ["minPlayers"],
+        });
+    }
 });
 
 // Minimal ABI for TournamentFactory

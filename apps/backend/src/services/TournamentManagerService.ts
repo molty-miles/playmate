@@ -20,13 +20,18 @@ import {
 import { SwissPairingEngine, type Player, type Pairing } from "./SwissPairingEngine";
 import { TournamentSignatureService } from "./TournamentSignatureService";
 import { createLogger } from "../utils/logger";
-import { CreateTournamentParams, TournamentType, RegistrationMode } from "@onchain-checkers/shared-types";
+import {
+    CreateTournamentParams,
+    TournamentType,
+    RegistrationMode,
+    TOURNAMENT_FACTORY_ABI,
+    SWISS_TOURNAMENT_INFO_ABI,
+    SWISS_TOURNAMENT_CONFIG_ABI,
+    USDC_DECIMALS,
+    USDC_MULTIPLIER
+} from "@onchain-checkers/shared-types";
 
 const logger = createLogger("TournamentManagerService");
-
-// Tournament contract ABIs (simplified - will need full ABIs)
-const TOURNAMENT_FACTORY_ABI = [] as const; // TODO: Import from shared-types
-const TOURNAMENT_ABI = [] as const; // TODO: Import from shared-types
 
 export interface TournamentWithPlayers extends Tournament {
     playerCount: number;
@@ -345,6 +350,8 @@ export class TournamentManagerService {
 
     /**
      * List tournaments with filters
+     * P2 FIX: Removed dead query code and N+1 query pattern
+     * Now uses COUNT subquery for player counts in single query batch
      */
     async listTournaments(
         status?: string,
@@ -363,14 +370,8 @@ export class TournamentManagerService {
                 }
             }
 
-            const query = db.select().from(tournaments);
-
-            if (conditions.length > 0) {
-                // @ts-ignore - drizzle type complexity
-                query.where(and(...conditions));
-            }
-
-            // Construct query with optional where
+            // P2 FIX: Removed dead code - the 'query' variable was built but never used
+            // Now directly execute the query with proper conditions
             let tournamentList;
             if (conditions.length > 0) {
                 tournamentList = await db.select().from(tournaments)
@@ -385,22 +386,36 @@ export class TournamentManagerService {
                     .offset(offset);
             }
 
-            // Get player counts for each tournament
-            const tournamentsWithCounts = await Promise.all(
-                tournamentList.map(async (tournament) => {
-                    const players = await db
-                        .select()
-                        .from(tournament_players)
-                        .where(eq(tournament_players.tournament_id, tournament.id));
+            // P2 FIX: Batch fetch player counts instead of N+1 queries
+            // Get all tournament IDs and fetch counts in one query
+            if (tournamentList.length === 0) {
+                return [];
+            }
 
-                    return {
-                        ...tournament,
-                        playerCount: players.length,
-                    };
+            const tournamentIds = tournamentList.map(t => t.id);
+
+            // Use SQL to count players per tournament in a single query
+            const { sql } = await import("drizzle-orm");
+            const playerCounts = await db
+                .select({
+                    tournament_id: tournament_players.tournament_id,
+                    count: sql<number>`count(*)::int`.as('count')
                 })
-            );
+                .from(tournament_players)
+                .where(inArray(tournament_players.tournament_id, tournamentIds))
+                .groupBy(tournament_players.tournament_id);
 
-            return tournamentsWithCounts;
+            // Create a map for quick lookup
+            const countMap = new Map<string, number>();
+            for (const row of playerCounts) {
+                countMap.set(row.tournament_id, row.count);
+            }
+
+            // Merge counts with tournaments
+            return tournamentList.map(tournament => ({
+                ...tournament,
+                playerCount: countMap.get(tournament.id) || 0,
+            }));
         } catch (error) {
             logger.error("Error listing tournaments:", error);
             throw new Error("Failed to list tournaments");
@@ -649,6 +664,7 @@ export class TournamentManagerService {
 
     /**
      * Get players formatted for pairing engine
+     * FIX: Properly track bye status by checking for matches with null player_b
      */
     private async getPlayersForPairing(tournamentId: string): Promise<Player[]> {
         const dbPlayers = await db
@@ -670,9 +686,16 @@ export class TournamentManagerService {
                     );
 
                 const opponentIds: string[] = [];
+                let hasReceivedBye = false;
+
                 for (const match of matches) {
-                    if (match.player_a_id === p.user_id && match.player_b_id) {
-                        opponentIds.push(match.player_b_id);
+                    if (match.player_a_id === p.user_id) {
+                        if (match.player_b_id) {
+                            opponentIds.push(match.player_b_id);
+                        } else {
+                            // Match where this player is player_a with no opponent = BYE
+                            hasReceivedBye = true;
+                        }
                     } else if (match.player_b_id === p.user_id && match.player_a_id) {
                         opponentIds.push(match.player_a_id);
                     }
@@ -684,7 +707,7 @@ export class TournamentManagerService {
                     score: p.score,
                     buchholzScore: p.buchholz_score,
                     opponentIds,
-                    hasReceivedBye: false, // TODO: Track this properly
+                    hasReceivedBye,
                 };
             })
         );
@@ -796,9 +819,9 @@ export class TournamentManagerService {
     }
 
     /**
-     * M-05 FIX: Update player scores after match
-     * Previously used (match as any).score which is WRONG - match doesn't have player scores
-     * Now correctly fetches each player's current score and increments it
+     * P1 FIX: Update player scores after match using ATOMIC SQL increment
+     * Previously used non-atomic read-then-write which caused race conditions
+     * Now uses SQL increment directly to prevent lost updates during concurrent match resolutions
      */
     private async updatePlayerScores(
         match: TournamentMatch,
@@ -806,26 +829,13 @@ export class TournamentManagerService {
     ): Promise<void> {
         if (!match.player_a_id) return;
 
-        // Helper to get current player score
-        const getPlayerScore = async (tournamentId: string, playerId: string): Promise<number> => {
-            const [player] = await db
-                .select({ score: tournament_players.score })
-                .from(tournament_players)
-                .where(
-                    and(
-                        eq(tournament_players.tournament_id, tournamentId),
-                        eq(tournament_players.user_id, playerId)
-                    )
-                )
-                .limit(1);
-            return player?.score ?? 0;
-        };
+        // Use SQL increment for atomic updates - prevents race conditions
+        const { sql } = await import("drizzle-orm");
 
         if (result === "player_a_wins") {
-            const currentScore = await getPlayerScore(match.tournament_id, match.player_a_id);
             await db
                 .update(tournament_players)
-                .set({ score: currentScore + 2 })
+                .set({ score: sql`${tournament_players.score} + 2` })
                 .where(
                     and(
                         eq(tournament_players.tournament_id, match.tournament_id),
@@ -833,10 +843,9 @@ export class TournamentManagerService {
                     )
                 );
         } else if (result === "player_b_wins" && match.player_b_id) {
-            const currentScore = await getPlayerScore(match.tournament_id, match.player_b_id);
             await db
                 .update(tournament_players)
-                .set({ score: currentScore + 2 })
+                .set({ score: sql`${tournament_players.score} + 2` })
                 .where(
                     and(
                         eq(tournament_players.tournament_id, match.tournament_id),
@@ -844,11 +853,10 @@ export class TournamentManagerService {
                     )
                 );
         } else if (result === "draw") {
-            // Both players get 1 point
-            const scoreA = await getPlayerScore(match.tournament_id, match.player_a_id);
+            // Both players get 1 point - use atomic increment for each
             await db
                 .update(tournament_players)
-                .set({ score: scoreA + 1 })
+                .set({ score: sql`${tournament_players.score} + 1` })
                 .where(
                     and(
                         eq(tournament_players.tournament_id, match.tournament_id),
@@ -857,10 +865,9 @@ export class TournamentManagerService {
                 );
 
             if (match.player_b_id) {
-                const scoreB = await getPlayerScore(match.tournament_id, match.player_b_id);
                 await db
                     .update(tournament_players)
-                    .set({ score: scoreB + 1 })
+                    .set({ score: sql`${tournament_players.score} + 1` })
                     .where(
                         and(
                             eq(tournament_players.tournament_id, match.tournament_id),
@@ -869,6 +876,8 @@ export class TournamentManagerService {
                     );
             }
         }
+
+        logger.debug(`Scores updated atomically for match in tournament ${match.tournament_id}`);
     }
 
     /**

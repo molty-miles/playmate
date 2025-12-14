@@ -208,6 +208,7 @@ export class TournamentGameEngine {
 
     /**
      * Start periodic timeout monitoring
+     * P2 FIX: Use proper signal handlers instead of beforeExit, and prevent duplicate registrations
      */
     private startTimeoutMonitoring(): void {
         // Check for timeouts every 30 seconds
@@ -215,12 +216,18 @@ export class TournamentGameEngine {
             this.monitorTimeouts();
         }, 30 * 1000);
 
-        // Cleanup on process exit
-        process.on("beforeExit", () => {
-            if (this.timeoutCheckInterval) {
-                clearInterval(this.timeoutCheckInterval);
-            }
-        });
+        // P2 FIX: Use SIGTERM/SIGINT which fire reliably on process termination
+        // Also use once() to prevent multiple handler registrations
+        const cleanupHandler = () => {
+            this.cleanup();
+        };
+
+        // Use 'once' to prevent memory leaks from multiple engine instances
+        process.once("SIGTERM", cleanupHandler);
+        process.once("SIGINT", cleanupHandler);
+
+        // Also handle graceful shutdown via beforeExit as a fallback
+        process.once("beforeExit", cleanupHandler);
     }
 
     /**

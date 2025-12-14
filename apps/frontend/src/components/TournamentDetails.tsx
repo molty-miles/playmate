@@ -39,6 +39,7 @@ interface Tournament {
     currentRound: number;
     totalRounds: number;
     tournamentType: number;
+    registrationMode?: number; // 0=Free, 1=Paid
     startTime: string | null;
     createdAt: string;
     host: string;
