@@ -1,5 +1,5 @@
 import { pgTable, uuid, varchar, bigint, integer, timestamp, json, text, pgEnum, index, uniqueIndex } from "drizzle-orm/pg-core";
-import { relations } from "drizzle-orm";
+import { relations, sql } from "drizzle-orm";
 
 // Enums
 export const gameStatusEnum = pgEnum("game_status", [
@@ -80,7 +80,7 @@ export const users = pgTable("users", {
   pfp_url: text("pfp_url"),
   total_games: integer("total_games").default(0).notNull(),
   total_wins: integer("total_wins").default(0).notNull(),
-  total_earned: bigint("total_earned", { mode: "bigint" }).$defaultFn(() => 0).notNull(),
+  total_earned: bigint("total_earned", { mode: "bigint" }).default(sql`0`).notNull(),
   created_at: timestamp("created_at").defaultNow().notNull(),
   updated_at: timestamp("updated_at").defaultNow().notNull(),
 }, (table) => ({
@@ -193,9 +193,9 @@ export const tournaments = pgTable("tournaments", {
   total_rounds: integer("total_rounds"),
   bracket_size: integer("bracket_size"), // For Single Elimination
   status: tournamentStatusEnum("status").default("registration").notNull(),
-  prize_pool: bigint("prize_pool", { mode: "bigint" }).default(0).notNull(),
-  platform_fee: bigint("platform_fee", { mode: "bigint" }).default(0).notNull(),
-  rebate_pool: bigint("rebate_pool", { mode: "bigint" }).default(0).notNull(),
+  prize_pool: bigint("prize_pool", { mode: "bigint" }).default(sql`0`).notNull(),
+  platform_fee: bigint("platform_fee", { mode: "bigint" }).default(sql`0`).notNull(),
+  rebate_pool: bigint("rebate_pool", { mode: "bigint" }).default(sql`0`).notNull(),
   creator_id: uuid("creator_id").references(() => users.id),
   host_wallet: varchar("host_wallet", { length: 42 }).notNull().references(() => users.wallet_address),
 
@@ -230,7 +230,7 @@ export const tournament_players = pgTable("tournament_players", {
   has_withdrawn: integer("has_withdrawn").default(0).notNull(), // 0 = active, 1 = withdrawn
   claimed_prize: integer("claimed_prize").default(0).notNull(), // 0 = not claimed, 1 = claimed
   claimed_rebate: integer("claimed_rebate").default(0).notNull(), // 0 = not claimed, 1 = claimed
-  total_claimed: bigint("total_claimed", { mode: "bigint" }).default(0).notNull(),
+  total_claimed: bigint("total_claimed", { mode: "bigint" }).default(sql`0`).notNull(),
   registered_at: timestamp("registered_at").defaultNow().notNull(),
 }, (table) => ({
   tournamentIdIdx: index("tournament_players_tournament_id_idx").on(table.tournament_id),
