@@ -40,14 +40,13 @@ interface Tournament {
     totalRounds: number;
     tournamentType: number;
     registrationMode?: number; // 0=Free, 1=Paid
+    registration_mode?: number; // snake_case from backend
     startTime: string | null;
     createdAt: string;
     host: string;
     contract_address?: string;
     contractAddress?: string;
-    registrationMode?: number;
-    registration_mode?: number;
-    entry_fee?: string;
+    entry_fee?: string; // snake_case from backend
 }
 
 interface TournamentDetailsProps {
