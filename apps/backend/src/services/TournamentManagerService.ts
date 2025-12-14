@@ -227,6 +227,7 @@ export class TournamentManagerService {
             let startTime: Date | null = null;
             let registrationMode = 0;
             let passcodeHash = "0x0000000000000000000000000000000000000000000000000000000000000000";
+            let gameAddress = ""; // Will be extracted from contract config
 
             try {
                 const info = await this.publicClient.readContract({
@@ -266,8 +267,12 @@ export class TournamentManagerService {
                     if (configData[11]) {
                         passcodeHash = configData[11] as string;
                     }
+                    // Extract gameAddress (index 9) to determine game type
+                    if (configData[9]) {
+                        gameAddress = (configData[9] as string).toLowerCase();
+                    }
                 }
-                logger.info(`Read config from contract: maxPlayers=${maxPlayers}, entryFee=${entryFee.toString()}, startTime=${startTime?.toISOString() || 'null'}, registrationMode=${registrationMode}, passcodeHash=${passcodeHash.slice(0, 10)}...`);
+                logger.info(`Read config from contract: maxPlayers=${maxPlayers}, entryFee=${entryFee.toString()}, startTime=${startTime?.toISOString() || 'null'}, registrationMode=${registrationMode}, gameAddress=${gameAddress}, passcodeHash=${passcodeHash.slice(0, 10)}...`);
 
                 // VALIDATION: Check for Paid vs Free mismatch
                 if (registrationMode === 1 && entryFee === BigInt(0)) {
@@ -275,6 +280,22 @@ export class TournamentManagerService {
                 }
             } catch (err) {
                 logger.warn(`Could not fetch config, using defaults`, { error: err });
+            }
+
+            // Determine game type from gameAddress
+            const chessGameAddress = (process.env.CHESS_GAME_ADDRESS || "").toLowerCase();
+            const checkersGameAddress = (process.env.CHECKERS_GAME_ADDRESS || "").toLowerCase();
+            let gameType: "chess" | "checkers" = "checkers"; // Default to checkers
+
+            if (gameAddress && chessGameAddress && gameAddress === chessGameAddress) {
+                gameType = "chess";
+                logger.info(`Detected game type: chess (gameAddress=${gameAddress})`);
+            } else if (gameAddress && checkersGameAddress && gameAddress === checkersGameAddress) {
+                gameType = "checkers";
+                logger.info(`Detected game type: checkers (gameAddress=${gameAddress})`);
+            } else if (gameAddress) {
+                // If we have a gameAddress but don't recognize it, log a warning
+                logger.warn(`Unknown game address ${gameAddress}, defaulting to checkers`);
             }
 
             // Find creator user ID if possible
@@ -296,6 +317,7 @@ export class TournamentManagerService {
                         entry_fee: entryFee,
                         start_time: startTime,
                         passcode_hash: passcodeHash,
+                        game_type: gameType, // Update game type from contract
                     })
                     .where(eq(tournaments.id, existingTournament.id))
                     .returning();
@@ -311,7 +333,7 @@ export class TournamentManagerService {
                         contract_address: contractAddress,
                         name: tournamentName,
                         description: "",
-                        game_type: "checkers",
+                        game_type: gameType, // Detected from contract gameAddress
                         tournament_type: tournamentType,
                         registration_mode: registrationMode,
                         max_players: maxPlayers,
