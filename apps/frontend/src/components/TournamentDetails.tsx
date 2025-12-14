@@ -44,6 +44,9 @@ interface Tournament {
     host: string;
     contract_address?: string;
     contractAddress?: string;
+    registrationMode?: number;
+    registration_mode?: number;
+    entry_fee?: string;
 }
 
 interface TournamentDetailsProps {
