@@ -656,3 +656,123 @@ tournamentRouter.post("/submit-result", requireApiKey, async (req: Request, res:
         next(error);
     }
 });
+
+// ============ ADMIN ENDPOINTS ============
+
+/**
+ * POST /api/tournaments/admin/resync-all
+ * Re-sync all existing tournaments from chain
+ * Protected by API key - for admin use only
+ * 
+ * This will update entry_fee, start_time, passcode_hash, game_type, etc.
+ * from the on-chain contract data
+ */
+tournamentRouter.post("/admin/resync-all", requireApiKey, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        console.log("[ADMIN] Starting re-sync of all tournaments from chain...");
+
+        // Get all tournaments that have a contract address
+        const allTournaments = await db
+            .select()
+            .from(tournaments)
+            .where(
+                // Only sync tournaments that have been deployed to chain
+                and(
+                    eq(tournaments.contract_address, tournaments.contract_address) // not null check
+                )
+            );
+
+        const results = {
+            total: allTournaments.length,
+            success: 0,
+            failed: 0,
+            errors: [] as { id: string; name: string; error: string }[]
+        };
+
+        for (const tournament of allTournaments) {
+            if (!tournament.contract_address || !tournament.contract_tournament_id) {
+                console.log(`[ADMIN] Skipping ${tournament.name} - no contract address`);
+                continue;
+            }
+
+            try {
+                console.log(`[ADMIN] Re-syncing tournament: ${tournament.name} (${tournament.id})`);
+
+                await tournamentManager.syncTournamentFromChain(
+                    tournament.contract_tournament_id,
+                    tournament.contract_address,
+                    tournament.host_wallet || "0x0000000000000000000000000000000000000000",
+                    tournament.tournament_type,
+                    tournament.game_type as "chess" | "checkers" || "checkers"
+                );
+
+                results.success++;
+                console.log(`[ADMIN] ✅ Re-synced: ${tournament.name}`);
+            } catch (error: any) {
+                results.failed++;
+                results.errors.push({
+                    id: tournament.id,
+                    name: tournament.name,
+                    error: error?.message || "Unknown error"
+                });
+                console.error(`[ADMIN] ❌ Failed to re-sync ${tournament.name}:`, error?.message);
+            }
+        }
+
+        console.log(`[ADMIN] Re-sync complete: ${results.success} success, ${results.failed} failed`);
+
+        res.json({
+            success: true,
+            message: `Re-synced ${results.success}/${results.total} tournaments`,
+            data: results
+        });
+    } catch (error) {
+        next(error);
+    }
+});
+
+/**
+ * POST /api/tournaments/admin/resync/:id
+ * Re-sync a single tournament from chain
+ * Protected by API key - for admin use only
+ */
+tournamentRouter.post("/admin/resync/:id", requireApiKey, async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        const { id } = req.params;
+        const { gameType } = req.body; // Optional override
+
+        console.log(`[ADMIN] Re-syncing single tournament: ${id}`);
+
+        const [tournament] = await db
+            .select()
+            .from(tournaments)
+            .where(eq(tournaments.id, id))
+            .limit(1);
+
+        if (!tournament) {
+            throw new AppError(404, "Tournament not found");
+        }
+
+        if (!tournament.contract_address || !tournament.contract_tournament_id) {
+            throw new AppError(400, "Tournament has no contract address - cannot sync from chain");
+        }
+
+        const updated = await tournamentManager.syncTournamentFromChain(
+            tournament.contract_tournament_id,
+            tournament.contract_address,
+            tournament.host_wallet || "0x0000000000000000000000000000000000000000",
+            tournament.tournament_type,
+            gameType || tournament.game_type as "chess" | "checkers" || "checkers"
+        );
+
+        console.log(`[ADMIN] ✅ Re-synced tournament: ${tournament.name}`);
+
+        res.json({
+            success: true,
+            message: `Tournament "${tournament.name}" re-synced successfully`,
+            data: serializeBigInts(updated)
+        });
+    } catch (error) {
+        next(error);
+    }
+});
