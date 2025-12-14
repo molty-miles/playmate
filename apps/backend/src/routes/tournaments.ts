@@ -63,6 +63,11 @@ function transformTournamentForFrontend(tournament: any): any {
         registrationMode: tournament.registration_mode,
         // Keep host from backend if available, or use pairing_submitter as fallback
         host: tournament.host || tournament.pairing_submitter,
+        // Include passcode_hash for private tournament detection
+        passcode_hash: tournament.passcode_hash,
+        // Computed field: tournament is private if passcode_hash is set and non-zero
+        is_private: tournament.passcode_hash &&
+            tournament.passcode_hash !== "0x0000000000000000000000000000000000000000000000000000000000000000",
     };
 }
 

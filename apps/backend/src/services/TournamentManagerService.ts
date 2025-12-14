@@ -179,30 +179,43 @@ export class TournamentManagerService {
             }] as const;
 
             // ABI for reading config (TournamentParams struct)
-            // The config() getter returns individual struct fields
+            // NOTE: Solidity public struct getters skip dynamic arrays (whitelist, seedList)
+            // but DO include nested structs (prizes). The indices must match:
+            // [0]=tournamentType, [1]=name, [2]=description, [3]=maxPlayers, [4]=registrationMode,
+            // [5]=entryFee, [6]=startTime, [7]=endTime, [8]=host, [9]=gameAddress, [10]=seedingMode,
+            // [11]=passcodeHash, [12]=prizes (tuple), [13]=autoStart, [14]=minPlayers, [15]=bracketSize
             const CONFIG_ABI = [{
                 inputs: [],
                 name: "config",
                 outputs: [
-                    { name: "tournamentType", type: "uint8" },
-                    { name: "name", type: "string" },
-                    { name: "description", type: "string" },
-                    { name: "maxPlayers", type: "uint256" },
-                    { name: "registrationMode", type: "uint8" },
-                    { name: "entryFee", type: "uint256" },
-                    { name: "startTime", type: "uint256" },
-                    { name: "endTime", type: "uint256" },
-                    { name: "host", type: "address" },
-                    { name: "gameAddress", type: "address" },
-                    { name: "seedingMode", type: "uint8" },
-                    // whitelist and seedList are arrays, handled separately
-                    // { name: "whitelist", type: "address[]" },
-                    { name: "passcodeHash", type: "bytes32" },
-                    // prizes is a nested struct, may not be returned correctly
-                    { name: "autoStart", type: "bool" },
-                    { name: "minPlayers", type: "uint256" },
-                    // { name: "seedList", type: "address[]" },
-                    { name: "bracketSize", type: "uint256" }
+                    { name: "tournamentType", type: "uint8" },       // [0]
+                    { name: "name", type: "string" },                 // [1]
+                    { name: "description", type: "string" },          // [2]
+                    { name: "maxPlayers", type: "uint256" },          // [3]
+                    { name: "registrationMode", type: "uint8" },      // [4]
+                    { name: "entryFee", type: "uint256" },            // [5] ← THIS IS CORRECT
+                    { name: "startTime", type: "uint256" },           // [6] ← THIS IS CORRECT
+                    { name: "endTime", type: "uint256" },             // [7]
+                    { name: "host", type: "address" },                // [8]
+                    { name: "gameAddress", type: "address" },         // [9]
+                    { name: "seedingMode", type: "uint8" },           // [10]
+                    // NOTE: whitelist (address[]) is skipped by Solidity
+                    { name: "passcodeHash", type: "bytes32" },        // [11]
+                    {
+                        name: "prizes",
+                        type: "tuple",
+                        components: [
+                            { name: "firstPlaceBps", type: "uint256" },
+                            { name: "secondPlaceBps", type: "uint256" },
+                            { name: "thirdPlaceBps", type: "uint256" },
+                            { name: "fourthPlaceBps", type: "uint256" },
+                            { name: "platformFeeBps", type: "uint256" }
+                        ]
+                    },                                                  // [12]
+                    { name: "autoStart", type: "bool" },              // [13]
+                    { name: "minPlayers", type: "uint256" },          // [14]
+                    // NOTE: seedList (address[]) is skipped by Solidity
+                    { name: "bracketSize", type: "uint256" }          // [15]
                 ],
                 stateMutability: "view",
                 type: "function"
@@ -213,6 +226,7 @@ export class TournamentManagerService {
             let maxPlayers = 16;
             let startTime: Date | null = null;
             let registrationMode = 0;
+            let passcodeHash = "0x0000000000000000000000000000000000000000000000000000000000000000";
 
             try {
                 const info = await this.publicClient.readContract({
@@ -225,15 +239,17 @@ export class TournamentManagerService {
                 logger.warn(`Could not fetch tournament info, using default name`, { error: err });
             }
 
-            // Try to read config for entryFee and maxPlayers
+            // Try to read config for entryFee, maxPlayers, and passcode_hash
             try {
                 const configData = await this.publicClient.readContract({
                     address: contractAddress as `0x${string}`,
                     abi: CONFIG_ABI,
                     functionName: "config",
                 });
-                // configData is a tuple matching the outputs order
-                // [0] = tournamentType, [1] = name, [2] = description, [3] = maxPlayers, [4] = registrationMode, [5] = entryFee, [6] = startTime, ...
+                // configData is a tuple matching the outputs order (see CONFIG_ABI comments above)
+                // [0]=tournamentType, [1]=name, [2]=description, [3]=maxPlayers, [4]=registrationMode,
+                // [5]=entryFee, [6]=startTime, [7]=endTime, [8]=host, [9]=gameAddress, [10]=seedingMode,
+                // [11]=passcodeHash, [12]=prizes, [13]=autoStart, [14]=minPlayers, [15]=bracketSize
                 if (configData && Array.isArray(configData)) {
                     maxPlayers = Number(configData[3]) || 16;
                     registrationMode = Number(configData[4]) || 0;
@@ -246,8 +262,12 @@ export class TournamentManagerService {
                     if (configData[1]) {
                         tournamentName = configData[1] as string; // Use name from config if available
                     }
+                    // Extract passcode_hash (index 11) for private tournament detection
+                    if (configData[11]) {
+                        passcodeHash = configData[11] as string;
+                    }
                 }
-                logger.info(`Read config from contract: maxPlayers=${maxPlayers}, entryFee=${entryFee.toString()}, startTime=${startTime?.toISOString() || 'null'}, registrationMode=${registrationMode}`);
+                logger.info(`Read config from contract: maxPlayers=${maxPlayers}, entryFee=${entryFee.toString()}, startTime=${startTime?.toISOString() || 'null'}, registrationMode=${registrationMode}, passcodeHash=${passcodeHash.slice(0, 10)}...`);
 
                 // VALIDATION: Check for Paid vs Free mismatch
                 if (registrationMode === 1 && entryFee === BigInt(0)) {
@@ -275,6 +295,7 @@ export class TournamentManagerService {
                         max_players: maxPlayers,
                         entry_fee: entryFee,
                         start_time: startTime,
+                        passcode_hash: passcodeHash,
                     })
                     .where(eq(tournaments.id, existingTournament.id))
                     .returning();
@@ -302,6 +323,7 @@ export class TournamentManagerService {
                         host_wallet: creatorAddress,
                         pairing_submitter: creatorAddress, // Host is the default submitter
                         backend_oracle: this.signatureService.getBackendOracleAddress(),
+                        passcode_hash: passcodeHash,
                     })
                     .returning();
 

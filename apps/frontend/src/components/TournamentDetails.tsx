@@ -47,6 +47,8 @@ interface Tournament {
     contract_address?: string;
     contractAddress?: string;
     entry_fee?: string; // snake_case from backend
+    is_private?: boolean; // Whether tournament requires passcode
+    passcode_hash?: string; // Passcode hash from contract (non-zero = private)
 }
 
 interface TournamentDetailsProps {
@@ -324,18 +326,23 @@ export function TournamentDetails({ tournamentId, onBack, onMatchSelected }: Tou
                                         </div>
                                     </div>
 
-                                    <div className="flex flex-col gap-2">
-                                        <Label htmlFor="passcode" className="text-sm font-medium">
-                                            Passcode <span className="text-[color:var(--text-muted)] font-normal">(Optional)</span>
-                                        </Label>
-                                        <Input
-                                            id="passcode"
-                                            placeholder="Enter passcode if private..."
-                                            value={passcodeInput}
-                                            onChange={(e) => setPasscodeInput(e.target.value)}
-                                            className="bg-black/20 border-[color:var(--border)]"
-                                        />
-                                    </div>
+                                    {/* Only show passcode field for private tournaments */}
+                                    {((tournament as any).is_private ||
+                                        ((tournament as any).passcode_hash &&
+                                            (tournament as any).passcode_hash !== "0x0000000000000000000000000000000000000000000000000000000000000000")) && (
+                                            <div className="flex flex-col gap-2">
+                                                <Label htmlFor="passcode" className="text-sm font-medium">
+                                                    Passcode <span className="text-red-400">(Required)</span>
+                                                </Label>
+                                                <Input
+                                                    id="passcode"
+                                                    placeholder="Enter passcode for private tournament"
+                                                    value={passcodeInput}
+                                                    onChange={(e) => setPasscodeInput(e.target.value)}
+                                                    className="bg-black/20 border-[color:var(--border)]"
+                                                />
+                                            </div>
+                                        )}
                                 </div>
 
                                 <DialogFooter>
