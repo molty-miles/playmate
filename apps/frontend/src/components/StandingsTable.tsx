@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Loader2, Trophy, Medal } from "lucide-react";
@@ -23,11 +23,7 @@ export function StandingsTable({ tournamentId }: StandingsTableProps) {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
 
-    useEffect(() => {
-        loadStandings();
-    }, [tournamentId]);
-
-    const loadStandings = async () => {
+    const loadStandings = useCallback(async () => {
         try {
             setLoading(true);
             setError("");
@@ -46,7 +42,11 @@ export function StandingsTable({ tournamentId }: StandingsTableProps) {
         } finally {
             setLoading(false);
         }
-    };
+    }, [tournamentId]);
+
+    useEffect(() => {
+        loadStandings();
+    }, [loadStandings]);
 
     const getRankBadge = (rank: number) => {
         if (rank === 1) {

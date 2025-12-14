@@ -5,6 +5,9 @@ const withBundleAnalyzer = require('@next/bundle-analyzer')({
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: false, // Disable to prevent double effects during development
+  compress: true, // Enable gzip compression
+  poweredByHeader: false, // Remove X-Powered-By header for security
+  generateEtags: true, // Enable ETag generation for caching
   transpilePackages: ['@onchain-checkers/shared-types', '@onchain-checkers/game-engine'],
   images: {
     formats: ['image/avif', 'image/webp'],
@@ -38,6 +41,16 @@ const nextConfig = {
           {
             key: 'Content-Security-Policy',
             value: "frame-ancestors *",
+          },
+        ],
+      },
+      // Cache Next.js static assets for 1 year
+      {
+        source: '/_next/static/:path*',
+        headers: [
+          {
+            key: 'Cache-Control',
+            value: 'public, max-age=31536000, immutable',
           },
         ],
       },

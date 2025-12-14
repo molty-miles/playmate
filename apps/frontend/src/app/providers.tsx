@@ -119,7 +119,21 @@ function SocketInitializer({ children }: { children: React.ReactNode }) {
 }
 
 export function Providers({ children }: { children: React.ReactNode }) {
-  const [queryClient] = useState(() => new QueryClient());
+  const [queryClient] = useState(() => new QueryClient({
+    defaultOptions: {
+      queries: {
+        staleTime: 30 * 1000, // 30 seconds - reduce unnecessary refetches
+        gcTime: 5 * 60 * 1000, // 5 minutes garbage collection
+        retry: 2,
+        retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30000),
+        refetchOnWindowFocus: false, // Prevent refetch when switching tabs
+        refetchOnReconnect: 'always', // Always refetch on reconnect for data freshness
+      },
+      mutations: {
+        retry: 1,
+      },
+    },
+  }));
   const [isMounted, setIsMounted] = useState(false);
 
   useEffect(() => {

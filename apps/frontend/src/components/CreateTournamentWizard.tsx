@@ -236,7 +236,8 @@ export function CreateTournamentWizard() {
         };
 
         syncTournament();
-    }, [isSuccess, hash, publicClient]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [isSuccess, hash, publicClient, formData.gameType]);
 
 
     // Handle dialog open - require wallet connection for anonymous users

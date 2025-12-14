@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState, memo, useMemo } from "react";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -57,7 +57,7 @@ interface TournamentDetailsProps {
     onMatchSelected: (matchId: string) => void;
 }
 
-export function TournamentDetails({ tournamentId, onBack, onMatchSelected }: TournamentDetailsProps) {
+export const TournamentDetails = memo(function TournamentDetails({ tournamentId, onBack, onMatchSelected }: TournamentDetailsProps) {
     const { address } = useAccount();
     const { ensureWalletConnected } = usePrivyAuth();
     const [tournament, setTournament] = useState<Tournament | null>(null);
@@ -81,20 +81,7 @@ export function TournamentDetails({ tournamentId, onBack, onMatchSelected }: Tou
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [passcodeInput, setPasscodeInput] = useState("");
 
-    useEffect(() => {
-        loadTournamentDetails();
-    }, [tournamentId]);
-
-    // Reload when registration completes
-    useEffect(() => {
-        if (isComplete) {
-            loadTournamentDetails();
-            setIsDialogOpen(false);
-            resetRegistration();
-        }
-    }, [isComplete]);
-
-    const loadTournamentDetails = async () => {
+    const loadTournamentDetails = useCallback(async () => {
         try {
             setLoading(true);
             setViewError("");
@@ -113,7 +100,20 @@ export function TournamentDetails({ tournamentId, onBack, onMatchSelected }: Tou
         } finally {
             setLoading(false);
         }
-    };
+    }, [tournamentId]);
+
+    useEffect(() => {
+        loadTournamentDetails();
+    }, [loadTournamentDetails]);
+
+    // Reload when registration completes
+    useEffect(() => {
+        if (isComplete) {
+            loadTournamentDetails();
+            setIsDialogOpen(false);
+            resetRegistration();
+        }
+    }, [isComplete, loadTournamentDetails, resetRegistration]);
 
     const handleRegisterClick = () => {
         if (!address) {
@@ -152,22 +152,23 @@ export function TournamentDetails({ tournamentId, onBack, onMatchSelected }: Tou
         });
     };
 
-    const getStatusBadge = (status: Tournament["status"]) => {
-        const variants: Record<Tournament["status"], { label: string; className: string }> = {
-            registration: { label: "Open", className: "bg-green-500/20 text-green-400 border-green-500/30" },
-            running: { label: "Live", className: "bg-blue-500/20 text-blue-400 border-blue-500/30" },
-            finalized: { label: "Ended", className: "bg-gray-500/20 text-gray-400 border-gray-500/30" },
-            completed: { label: "Completed", className: "bg-purple-500/20 text-purple-400 border-purple-500/30" },
-            cancelled: { label: "Cancelled", className: "bg-red-500/20 text-red-400 border-red-500/30" },
-        };
+    // Memoize status badge variants to prevent recreation on each render
+    const statusVariants = useMemo(() => ({
+        registration: { label: "Open", className: "bg-green-500/20 text-green-400 border-green-500/30" },
+        running: { label: "Live", className: "bg-blue-500/20 text-blue-400 border-blue-500/30" },
+        finalized: { label: "Ended", className: "bg-gray-500/20 text-gray-400 border-gray-500/30" },
+        completed: { label: "Completed", className: "bg-purple-500/20 text-purple-400 border-purple-500/30" },
+        cancelled: { label: "Cancelled", className: "bg-red-500/20 text-red-400 border-red-500/30" },
+    }), []);
 
-        const variant = variants[status];
+    const getStatusBadge = useCallback((status: Tournament["status"]) => {
+        const variant = statusVariants[status];
         return (
             <Badge variant="outline" className={cn("text-xs font-semibold", variant.className)}>
                 {variant.label}
             </Badge>
         );
-    };
+    }, [statusVariants]);
 
     if (loading) {
         return (
@@ -404,4 +405,4 @@ export function TournamentDetails({ tournamentId, onBack, onMatchSelected }: Tou
             </Tabs>
         </div>
     );
-}
+});

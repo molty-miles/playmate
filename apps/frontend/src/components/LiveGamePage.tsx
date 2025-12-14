@@ -355,7 +355,7 @@ export function LiveGamePage({ onGameJoined, onTournamentSelected }: LiveGamePag
                                 <span className="text-xs">Entry</span>
                             </div>
                             <p className="mt-1 text-sm font-semibold text-[color:var(--text-primary)]">
-                                ${(Number(tournament.entryFee) / 1_000_000).toFixed(0)}
+                                {Number(tournament.entryFee) > 0 ? `$${tournament.entryFee}` : "Free"}
                             </p>
                         </div>
 
@@ -365,7 +365,7 @@ export function LiveGamePage({ onGameJoined, onTournamentSelected }: LiveGamePag
                                 <span className="text-xs">Prize Pool</span>
                             </div>
                             <p className="mt-1 text-sm font-semibold text-[color:var(--text-primary)]">
-                                ${(Number(tournament.prizePool) / 1_000_000).toFixed(0)}
+                                ${tournament.prizePool}
                             </p>
                         </div>
 

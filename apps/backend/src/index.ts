@@ -7,6 +7,7 @@ import express from "express";
 import { createServer } from "http";
 import { Server } from "socket.io";
 import cors from "cors";
+import helmet from "helmet";
 import path from "path";
 import postgres from "postgres";
 import { drizzle as drizzleMigrate } from "drizzle-orm/postgres-js";
@@ -118,6 +119,26 @@ app.use(
 
 // PRODUCTION: Parse JSON with size limit to prevent payload attacks
 app.use(express.json({ limit: '1mb' }));
+
+// PERFORMANCE: Response time tracking header for monitoring
+app.use((req, res, next) => {
+  const start = Date.now();
+  res.on('finish', () => {
+    const duration = Date.now() - start;
+    res.setHeader('X-Response-Time', `${duration}ms`);
+    // Log slow requests for debugging
+    if (duration > 500) {
+      logger.warn(`Slow request: ${req.method} ${req.path} took ${duration}ms`);
+    }
+  });
+  next();
+});
+
+// SECURITY: Add helmet for security headers (with relaxed CSP for iframe embedding)
+app.use(helmet({
+  contentSecurityPolicy: false, // Disabled to allow embedding in Farcaster frames
+  crossOriginEmbedderPolicy: false,
+}));
 
 // PRODUCTION: Rate limiting (DISABLED - CAUSING TIMEOUT ISSUES)
 // app.use('/api/metrics', healthRateLimitMiddleware);

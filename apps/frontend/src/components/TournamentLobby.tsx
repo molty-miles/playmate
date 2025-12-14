@@ -181,7 +181,7 @@ export function TournamentLobby({ onTournamentSelected }: TournamentLobbyProps) 
                                         </div>
                                         <div className="flex items-center gap-1.5 text-[color:var(--text-muted)]">
                                             <Coins className="h-3.5 w-3.5" />
-                                            <span>${tournament.entryFee} entry</span>
+                                            <span>{Number(tournament.entryFee) > 0 ? `$${tournament.entryFee} entry` : "Free entry"}</span>
                                         </div>
                                         <div className="flex items-center gap-1.5 text-[color:var(--text-muted)]">
                                             <Trophy className="h-3.5 w-3.5 text-yellow-500" />

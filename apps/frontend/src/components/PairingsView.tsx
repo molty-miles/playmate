@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -29,11 +29,7 @@ export function PairingsView({ tournamentId, onMatchSelected }: PairingsViewProp
     const [selectedRound, setSelectedRound] = useState<number>(1);
     const [maxRound, setMaxRound] = useState<number>(1);
 
-    useEffect(() => {
-        loadMatches();
-    }, [tournamentId, selectedRound]);
-
-    const loadMatches = async () => {
+    const loadMatches = useCallback(async () => {
         try {
             setLoading(true);
             setError("");
@@ -61,7 +57,11 @@ export function PairingsView({ tournamentId, onMatchSelected }: PairingsViewProp
         } finally {
             setLoading(false);
         }
-    };
+    }, [tournamentId, selectedRound]);
+
+    useEffect(() => {
+        loadMatches();
+    }, [loadMatches]);
 
     const getResultBadge = (result: Match["result"]) => {
         const variants: Record<Match["result"], { label: string; className: string }> = {

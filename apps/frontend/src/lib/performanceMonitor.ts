@@ -124,9 +124,65 @@ class PerformanceMonitor {
       this.metrics.shift();
     }
 
-    // Log to console in development
-    if (!this.isProduction) {
+    // Report to analytics in production (if beacon URL is configured)
+    if (this.isProduction && typeof window !== 'undefined' && (window as any).__PERF_BEACON_URL__) {
+      this.queueBeacon(name, value, rating);
+    } else if (!this.isProduction) {
       console.log(`[Perf] ${name}: ${value.toFixed(2)}ms (${rating})`);
+    }
+  }
+
+  private beaconQueue: Array<{ name: string; value: number; rating: string; timestamp: number }> = [];
+  private beaconTimeout: NodeJS.Timeout | null = null;
+
+  /**
+   * Queue metrics for batched beacon reporting
+   * Batches metrics to reduce network requests (sends every 5 seconds max)
+   */
+  private queueBeacon(name: string, value: number, rating: string) {
+    this.beaconQueue.push({ name, value, rating, timestamp: Date.now() });
+
+    // Debounce beacon sending to batch multiple metrics
+    if (!this.beaconTimeout) {
+      this.beaconTimeout = setTimeout(() => {
+        this.flushBeaconQueue();
+      }, 5000); // Send after 5 seconds
+    }
+
+    // Flush immediately if queue gets too large
+    if (this.beaconQueue.length >= 10) {
+      this.flushBeaconQueue();
+    }
+  }
+
+  /**
+   * Send queued metrics to beacon endpoint
+   */
+  private flushBeaconQueue() {
+    if (this.beaconTimeout) {
+      clearTimeout(this.beaconTimeout);
+      this.beaconTimeout = null;
+    }
+
+    if (this.beaconQueue.length === 0) return;
+
+    const metricsToSend = [...this.beaconQueue];
+    this.beaconQueue = [];
+
+    try {
+      const beaconUrl = (window as any).__PERF_BEACON_URL__;
+      if (beaconUrl && navigator.sendBeacon) {
+        navigator.sendBeacon(
+          beaconUrl,
+          JSON.stringify({
+            metrics: metricsToSend,
+            userAgent: navigator.userAgent,
+            url: window.location.pathname,
+          })
+        );
+      }
+    } catch (e) {
+      // Silently fail - performance reporting should never break the app
     }
   }
 

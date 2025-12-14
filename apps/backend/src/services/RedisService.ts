@@ -253,6 +253,64 @@ export class RedisService {
   }
 
   /**
+   * Batch get multiple keys at once
+   * PERFORMANCE: Reduces round-trips when fetching multiple cache entries
+   */
+  async getMany<T>(keys: string[]): Promise<(T | null)[]> {
+    if (!this.isEnabled || !this.client || keys.length === 0) {
+      return keys.map(() => null);
+    }
+
+    try {
+      // Use mget for batch retrieval
+      const results = await this.client.mget<(T | null)[]>(...keys);
+      logger.debug(`Cache batch get: ${keys.length} keys`);
+      return results;
+    } catch (error) {
+      logger.error("Redis getMany error:", error);
+      return keys.map(() => null);
+    }
+  }
+
+  /**
+   * Batch set multiple keys at once
+   * PERFORMANCE: Reduces round-trips when setting multiple cache entries
+   */
+  async setMany<T>(entries: { key: string; value: T; ttl: number }[]): Promise<void> {
+    if (!this.isEnabled || !this.client || entries.length === 0) return;
+
+    try {
+      // Set entries sequentially (Upstash REST doesn't support pipeline)
+      await Promise.all(
+        entries.map(({ key, value, ttl }) =>
+          this.client!.setex(key, ttl, JSON.stringify(value))
+        )
+      );
+      logger.debug(`Cache batch set: ${entries.length} keys`);
+    } catch (error) {
+      logger.error("Redis setMany error:", error);
+    }
+  }
+
+  /**
+   * Get cache statistics for monitoring
+   */
+  async getCacheStats(): Promise<{ enabled: boolean; keysEstimate?: number }> {
+    if (!this.isEnabled || !this.client) {
+      return { enabled: false };
+    }
+
+    try {
+      // Upstash Redis REST API provides dbsize command
+      const dbSize = await this.client.dbsize();
+      return { enabled: true, keysEstimate: dbSize };
+    } catch (error) {
+      logger.error("Redis getCacheStats error:", error);
+      return { enabled: true };
+    }
+  }
+
+  /**
    * Check if Redis is enabled
    */
   isReady(): boolean {
