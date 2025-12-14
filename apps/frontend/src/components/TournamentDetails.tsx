@@ -129,9 +129,16 @@ export function TournamentDetails({ tournamentId, onBack, onMatchSelected }: Tou
             return;
         }
 
+        const regMode = tournament.registrationMode ?? (tournament as any).registration_mode ?? 0;
         // Handle both camelCase and snake_case field names for entry fee
         const feeValue = tournament.entryFee || (tournament as any).entry_fee || "0";
         const entryFeeValue = parseFloat(feeValue);
+
+        // Validate: if registration mode is Paid (1), entry fee must be > 0
+        if (regMode === 1 && entryFeeValue <= 0) {
+            setViewError("Invalid tournament configuration: Paid tournament must have entry fee > 0");
+            return;
+        }
 
         await registerForTournament({
             tournamentAddress: contractAddr as `0x${string}`,
@@ -242,7 +249,7 @@ export function TournamentDetails({ tournamentId, onBack, onMatchSelected }: Tou
                             <span className="text-[color:var(--text-muted)] text-xs">Entry Fee</span>
                             <div className="flex items-center gap-1.5 font-semibold">
                                 <Coins className="h-4 w-4 text-yellow-500" />
-                                <span>${tournament.entryFee}</span>
+                                <span>{Number(tournament.entryFee) > 0 ? `$${tournament.entryFee}` : "Free"}</span>
                             </div>
                         </div>
                         <div className="flex flex-col gap-1">
@@ -273,17 +280,17 @@ export function TournamentDetails({ tournamentId, onBack, onMatchSelected }: Tou
                             <DialogTrigger asChild>
                                 <Button
                                     size="lg"
-                                    className="w-full mt-4 font-semibold bg-[color:var(--success)] hover:brightness-105"
+                                    className="w-full mt-4 font-bold text-base bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white shadow-lg hover:shadow-xl border border-green-500/50 transition-all duration-200"
                                     disabled={isRegistering || isApproving}
                                     onClick={handleRegisterClick}
                                 >
                                     Register for Tournament
                                 </Button>
                             </DialogTrigger>
-                            <DialogContent className="glass border-[color:var(--border)] text-white sm:max-w-[425px]">
-                                <DialogHeader>
-                                    <DialogTitle>Tournament Registration</DialogTitle>
-                                    <DialogDescription className="text-[color:var(--text-muted)]">
+                            <DialogContent className="bg-[color:var(--card-bg)] border-2 border-[color:var(--border)] shadow-2xl text-[color:var(--text-primary)] sm:max-w-[425px]">
+                                <DialogHeader className="border-b border-[color:var(--border)] pb-4">
+                                    <DialogTitle className="text-2xl font-bold">Tournament Registration</DialogTitle>
+                                    <DialogDescription className="text-base text-[color:var(--text-muted)] mt-1">
                                         Join {tournament.name}
                                     </DialogDescription>
                                 </DialogHeader>
@@ -303,7 +310,14 @@ export function TournamentDetails({ tournamentId, onBack, onMatchSelected }: Tou
                                         <Label className="text-sm font-medium">Entry Fee</Label>
                                         <div className="text-2xl font-bold flex items-center gap-2">
                                             <Coins className="h-6 w-6 text-yellow-500" />
-                                            {Number(tournament.entryFee) > 0 ? `$${tournament.entryFee} USDC` : "Free"}
+                                            {Number(tournament.entryFee) > 0 ? (
+                                                <div className="flex flex-col">
+                                                    <span>${tournament.entryFee} USDC</span>
+                                                    <span className="text-xs font-normal text-[color:var(--text-muted)]">USDC approval required</span>
+                                                </div>
+                                            ) : (
+                                                <span>Free</span>
+                                            )}
                                         </div>
                                     </div>
 
@@ -325,7 +339,7 @@ export function TournamentDetails({ tournamentId, onBack, onMatchSelected }: Tou
                                     <Button
                                         onClick={confirmRegistration}
                                         disabled={isRegistering || isApproving || isSubmittingRegistration}
-                                        className="w-full bg-[color:var(--primary)] hover:bg-[color:var(--primary)]/90"
+                                        className="w-full bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white shadow-lg hover:shadow-xl border border-blue-500/50 transition-all duration-200 font-bold text-base py-5"
                                     >
                                         {isApproving ? (
                                             <>

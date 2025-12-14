@@ -156,8 +156,14 @@ export function useTournamentRegistration() {
                 // For free tournaments, skip approval and set pending registration
                 // The useEffect will execute registration after state update
                 if (params.entryFeeUSDC === 0) {
-                    console.log('✅ Free tournament, setting pending registration');
+                    console.log('✅ Free tournament (entry fee = 0), skipping USDC approval');
                     setPendingRegistration(true);
+                    return;
+                }
+
+                // Validate paid tournament
+                if (params.entryFeeUSDC < 0) {
+                    setError('Invalid entry fee: must be non-negative');
                     return;
                 }
 
@@ -177,14 +183,14 @@ export function useTournamentRegistration() {
                 });
 
                 if (actuallyNeedsApproval) {
-                    console.log('📝 Approval needed, requesting approval to vault');
+                    console.log('📝 Approval needed, requesting approval to vault:', vaultAddress);
                     setStep('approving');
 
                     await approveAsync();
                     console.log('✅ Approval transaction submitted, waiting for confirmation...');
                     // Auto-proceed will happen in useEffect when isApprovalConfirmed becomes true
                 } else {
-                    console.log('✅ Already approved, setting pending registration');
+                    console.log('✅ Already approved (allowance sufficient), setting pending registration');
                     setPendingRegistration(true);
                 }
             } catch (err: unknown) {

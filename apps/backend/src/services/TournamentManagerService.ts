@@ -243,6 +243,11 @@ export class TournamentManagerService {
                     }
                 }
                 logger.info(`Read config from contract: maxPlayers=${maxPlayers}, entryFee=${entryFee.toString()}, startTime=${startTime?.toISOString() || 'null'}, registrationMode=${registrationMode}`);
+
+                // VALIDATION: Check for Paid vs Free mismatch
+                if (registrationMode === 1 && entryFee === BigInt(0)) {
+                    logger.warn(`CONFIGURATION MISMATCH: Tournament ${contractAddress} is set to Paid (mode 1) but has Entry Fee of 0. Treating as Free effectively.`);
+                }
             } catch (err) {
                 logger.warn(`Could not fetch config, using defaults`, { error: err });
             }

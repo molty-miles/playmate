@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Trophy, ArrowLeft } from "lucide-react";
 import { ChessBoard } from "./ChessBoard";
 import { TournamentMoveTimer } from "./TournamentMoveTimer";
-import { useToast } from "@/components/ui/use-toast";
+import { toast } from "sonner";
 
 interface TournamentChessBoardProps {
     matchId: string;
@@ -72,7 +72,7 @@ const getInitialBoardState = (): ChessBoardState => ({
 
 export function TournamentChessBoard({ matchId, onBack, onGameEnd }: TournamentChessBoardProps) {
     const { socket, isConnected } = useExistingSocket();
-    const { toast } = useToast();
+    // const { toast } = useToast();
 
     // Game state
     const [boardState, setBoardState] = useState<ChessBoardState>(getInitialBoardState());
@@ -127,11 +127,7 @@ export function TournamentChessBoard({ matchId, onBack, onGameEnd }: TournamentC
         socket.on("tournament_invalid_move", (data: { matchId: string; reason: string }) => {
             if (data.matchId !== matchId) return;
 
-            toast({
-                title: "Invalid Move",
-                description: data.reason,
-                variant: "destructive",
-            });
+            toast.error(data.reason || "Invalid Move");
         });
 
         // Match completed
@@ -142,11 +138,7 @@ export function TournamentChessBoard({ matchId, onBack, onGameEnd }: TournamentC
             setWinner(data.winner);
             if (onGameEnd) onGameEnd(data.winner);
 
-            toast({
-                title: "Game Over",
-                description: `Winner: ${data.winner === PlayerColor.RED ? "White" : "Black"}`,
-                variant: "default",
-            });
+            toast.success(`Game Over. Winner: ${data.winner === PlayerColor.RED ? "White" : "Black"}`);
         });
 
         // Timeout
@@ -157,11 +149,7 @@ export function TournamentChessBoard({ matchId, onBack, onGameEnd }: TournamentC
             setWinner(data.winner);
             if (onGameEnd) onGameEnd(data.winner);
 
-            toast({
-                title: "Timeout!",
-                description: `${data.timedOutPlayer === PlayerColor.RED ? "White" : "Black"} ran out of time. Winner: ${data.winner === PlayerColor.RED ? "White" : "Black"}`,
-                variant: "destructive",
-            });
+            toast.error(`Timeout! ${data.timedOutPlayer === PlayerColor.RED ? "White" : "Black"} ran out of time. Winner: ${data.winner === PlayerColor.RED ? "White" : "Black"}`);
         });
 
         return () => {
@@ -170,7 +158,7 @@ export function TournamentChessBoard({ matchId, onBack, onGameEnd }: TournamentC
             socket.off("tournament_match_completed");
             socket.off("tournament_match_timeout");
         };
-    }, [socket, matchId, onGameEnd, toast]);
+    }, [socket, matchId, onGameEnd]);
 
     // Handle move selection
     const handleMoveSelected = useCallback((move: ChessMove | null) => {

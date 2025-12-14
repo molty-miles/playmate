@@ -1,20 +1,67 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Card, CardContent } from "@/components/ui/card";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import { Trophy, Users, Calendar, Coins, CheckCircle2, ArrowRight, ArrowLeft, Loader2, Crown, Disc } from "lucide-react";
+import { Trophy, Users, CheckCircle2, ArrowRight, ArrowLeft, Loader2, Crown, Disc, Lock, Unlock, RefreshCw } from "lucide-react";
 import { useWriteContract, useWaitForTransactionReceipt, useAccount, usePublicClient } from "wagmi";
 import { usePrivyAuth } from "@/lib/usePrivyAuth";
 import { parseUnits, keccak256, toBytes, decodeEventLog } from "viem";
 import { cn } from "@/lib/utils";
-import { Lock, Unlock, RefreshCw } from "lucide-react";
+import { toast } from "sonner";
+import { z } from "zod";
+
+// Zod Schema Definition
+const tournamentSchema = z.object({
+    name: z.string().min(1, "Tournament name is required"),
+    description: z.string().optional(),
+    tournamentType: z.enum(["0", "1"]), // 0=Swiss, 1=SingleElimination
+    gameType: z.enum(["checkers", "chess"]),
+    maxPlayers: z.string(),
+    minPlayers: z.string(),
+    registrationMode: z.enum(["0", "1"]), // 0=Free, 1=Paid
+    entryFee: z.string().superRefine((val, ctx) => {
+        // Parent context validation will handle the "if paid" logic, 
+        // but here we ensure it's a valid number if present
+        if (val === "" || val === "0") return;
+        const parsed = parseFloat(val);
+        if (isNaN(parsed) || parsed < 0) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: "Entry fee must be a valid positive number",
+            });
+        }
+    }),
+    startTime: z.string().optional(),
+    autoStart: z.boolean(),
+    isPrivate: z.boolean(),
+    passcode: z.string().optional(), // Validated conditionally
+}).superRefine((data, ctx) => {
+    // Paid tournament validation
+    if (data.registrationMode === "1") {
+        const fee = parseFloat(data.entryFee);
+        if (isNaN(fee) || fee <= 0) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: "Paid tournaments must have an entry fee greater than 0 USDC",
+                path: ["entryFee"],
+            });
+        }
+    }
+    // Private tournament validation
+    if (data.isPrivate && (!data.passcode || data.passcode.length < 4)) {
+        ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            message: "Private tournaments must have a passcode (min 4 chars)",
+            path: ["passcode"],
+        });
+    }
+});
 
 // Minimal ABI for TournamentFactory
 const FACTORY_ABI = [
@@ -71,13 +118,13 @@ export function CreateTournamentWizard() {
     const [formData, setFormData] = useState({
         name: "",
         description: "",
-        tournamentType: "0", // 0=Swiss, 1=SingleElimination
-        gameType: "checkers",
+        tournamentType: "0" as "0" | "1",
+        gameType: "checkers" as "checkers" | "chess",
         maxPlayers: "16",
-        registrationMode: "0", // 0=Free, 1=Paid
+        minPlayers: "4",
+        registrationMode: "0" as "0" | "1",
         entryFee: "0",
         startTime: "",
-        minPlayers: "4",
         autoStart: false,
         isPrivate: false,
         passcode: "",
@@ -160,8 +207,10 @@ export function CreateTournamentWizard() {
 
                             if (response.ok) {
                                 console.log('✅ Tournament synced with backend');
+                                toast.success("Tournament created and synced successfully!");
                             } else {
                                 console.error('❌ Failed to sync with backend:', await response.text());
+                                toast.warning("Tournament created but sync with backend failed.");
                             }
                             break;
                         }
@@ -171,6 +220,7 @@ export function CreateTournamentWizard() {
                 }
             } catch (err) {
                 console.error('❌ Error syncing tournament:', err);
+                toast.error("Error syncing tournament details.");
             }
         };
 
@@ -187,91 +237,142 @@ export function CreateTournamentWizard() {
         setOpen(true);
     };
 
-    const handleNext = () => setStep(step + 1);
+    const handleNext = () => {
+        // Step specific validation
+        try {
+            if (step === 2) {
+                // Validate Basic Info
+                if (!formData.name) {
+                    toast.error("Please enter a tournament name");
+                    return;
+                }
+            } else if (step === 3) {
+                // Validate Settings (Paid/Free, Private/Public)
+                // Use Zod specific refinement for just this data chunk if complex
+                // Or just basic checks here since Zod runs fully on deploy
+                if (formData.registrationMode === "1") {
+                    const fee = parseFloat(formData.entryFee);
+                    if (isNaN(fee) || fee <= 0) {
+                        toast.error("Paid tournaments must have an entry fee greater than 0 USDC");
+                        return;
+                    }
+                }
+                if (formData.isPrivate && !formData.passcode) {
+                    toast.error("Private tournaments require a passcode");
+                    return;
+                }
+            }
+
+            setStep(step + 1);
+        } catch (error) {
+            console.error("Validation error:", error);
+            toast.error("Please check your inputs.");
+        }
+    };
     const handleBack = () => setStep(step - 1);
 
     const handleDeploy = () => {
         if (!FACTORY_ADDRESS) {
             console.error("Factory address not set");
+            toast.error("System error: Factory address not configured");
             return;
         }
 
-        const entryFeeWei = parseUnits(formData.entryFee, 6); // Assuming USDC 6 decimals, but if ETH use 18. Let's assume USDC for now as per backend.
-        // Actually, if it's ETH/Native, it's 18. If it's ERC20, it depends.
-        // For this MVP, let's assume Native ETH for simplicity or 18 decimals.
-        // Wait, backend said USDC (6). Let's stick to 18 for native if "Free" or "Paid" implies native?
-        // The contract takes `entryFee` as uint256.
-        // Let's assume 18 decimals for now to be safe with ETH.
+        // Validate entire form with Zod
+        const validationResult = tournamentSchema.safeParse(formData);
 
-        const config = {
-            tournamentType: parseInt(formData.tournamentType),
-            name: formData.name,
-            description: formData.description,
-            maxPlayers: BigInt(formData.maxPlayers),
-            registrationMode: parseInt(formData.registrationMode),
-            entryFee: parseUnits(formData.entryFee, 6), // USDC uses 6 decimals
-            startTime: formData.startTime ? BigInt(Math.floor(new Date(formData.startTime).getTime() / 1000)) : 0n,
-            endTime: 0n, // Optional
-            host: address || "0x0000000000000000000000000000000000000000", // Set host to current user
-            gameAddress: (formData.gameType === "checkers"
-                ? process.env.NEXT_PUBLIC_CHECKERS_GAME_ADDRESS
-                : process.env.NEXT_PUBLIC_CHESS_GAME_ADDRESS) as `0x${string}` || "0x0000000000000000000000000000000000000000",
-            seedingMode: 0,
-            whitelist: [],
-            passcodeHash: formData.isPrivate && formData.passcode
-                ? keccak256(toBytes(formData.passcode))
-                : "0x0000000000000000000000000000000000000000000000000000000000000000" as `0x${string}`,
-            prizes: {
-                firstPlaceBps: 5000n,
-                secondPlaceBps: 2500n,
-                thirdPlaceBps: 1500n,
-                fourthPlaceBps: 0n,
-                platformFeeBps: 1000n
-            },
-            autoStart: formData.autoStart,
-            minPlayers: BigInt(formData.minPlayers),
-            seedList: [],
-            bracketSize: BigInt(formData.maxPlayers)
-        };
+        if (!validationResult.success) {
+            // Show first error error to user
+            const firstError = validationResult.error.issues[0];
+            toast.error(firstError.message);
+            return;
+        }
 
-        writeContract({
-            address: FACTORY_ADDRESS,
-            abi: FACTORY_ABI,
-            functionName: "createTournament",
-            args: [config, 0n], // 0 initial prize pool for now
-        });
+        const data = validationResult.data;
+
+        try {
+            const entryFeeWei = parseUnits(data.entryFee, 6); // USDC uses 6 decimals
+
+            const config = {
+                tournamentType: parseInt(data.tournamentType),
+                name: data.name,
+                description: data.description || "",
+                maxPlayers: BigInt(data.maxPlayers),
+                registrationMode: parseInt(data.registrationMode),
+                entryFee: entryFeeWei,
+                startTime: data.startTime ? BigInt(Math.floor(new Date(data.startTime).getTime() / 1000)) : 0n,
+                endTime: 0n, // Optional
+                host: address || "0x0000000000000000000000000000000000000000",
+                gameAddress: (data.gameType === "checkers"
+                    ? process.env.NEXT_PUBLIC_CHECKERS_GAME_ADDRESS
+                    : process.env.NEXT_PUBLIC_CHESS_GAME_ADDRESS) as `0x${string}` || "0x0000000000000000000000000000000000000000",
+                seedingMode: 0,
+                whitelist: [],
+                passcodeHash: data.isPrivate && data.passcode
+                    ? keccak256(toBytes(data.passcode))
+                    : "0x0000000000000000000000000000000000000000000000000000000000000000" as `0x${string}`,
+                prizes: {
+                    firstPlaceBps: 5000n,
+                    secondPlaceBps: 2500n,
+                    thirdPlaceBps: 1500n,
+                    fourthPlaceBps: 0n,
+                    platformFeeBps: 1000n
+                },
+                autoStart: data.autoStart,
+                minPlayers: BigInt(data.minPlayers),
+                seedList: [],
+                bracketSize: BigInt(data.maxPlayers)
+            };
+
+            writeContract({
+                address: FACTORY_ADDRESS,
+                abi: FACTORY_ABI,
+                functionName: "createTournament",
+                args: [config, 0n], // 0 initial prize pool for now
+            });
+        } catch (error) {
+            console.error("Error preparing transaction:", error);
+            toast.error("Failed to prepare transaction. Check console for details.");
+        }
     };
 
     return (
         <>
             <Button
                 onClick={handleOpenDialog}
-                className="bg-[color:var(--primary)] text-white hover:brightness-110"
+                className="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white shadow-lg hover:shadow-xl border border-blue-500/50 transition-all duration-200 font-semibold"
             >
                 Create Tournament
             </Button>
             <Dialog open={open} onOpenChange={setOpen}>
-                <DialogContent className="sm:max-w-[600px] glass border-[color:var(--border)]">
-                    <DialogHeader>
-                        <DialogTitle>Create Tournament</DialogTitle>
+                <DialogContent className="sm:max-w-[600px] bg-[color:var(--card-bg)] border-2 border-[color:var(--border)] shadow-2xl">
+                    <DialogHeader className="border-b border-[color:var(--border)] pb-4">
+                        <DialogTitle className="text-2xl font-bold text-[color:var(--text-primary)]">Create Tournament</DialogTitle>
                     </DialogHeader>
 
                     <div className="py-4">
                         {/* Progress Steps */}
-                        <div className="flex items-center justify-between mb-6 px-2">
+                        <div className="flex items-center justify-between mb-8 px-2">
                             {[1, 2, 3, 4].map((i) => (
-                                <div key={i} className="flex flex-col items-center gap-1">
+                                <div key={i} className="flex flex-col items-center gap-2 relative z-10">
                                     <div className={cn(
-                                        "w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold transition-all",
-                                        step >= i ? "bg-[color:var(--primary)] text-white" : "bg-gray-800 text-gray-500"
+                                        "w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold transition-all duration-200 border-2 shadow-sm",
+                                        step >= i
+                                            ? "bg-blue-600 border-blue-500 text-white shadow-blue-500/20"
+                                            : "bg-[color:var(--surface-muted)] border-[color:var(--border)] text-[color:var(--text-muted)]"
                                     )}>
-                                        {i}
+                                        {step > i ? <CheckCircle2 className="h-5 w-5" /> : i}
                                     </div>
-                                    <span className="text-[10px] text-gray-400">
-                                        {i === 1 ? "Type" : i === 2 ? "Details" : i === 3 ? "Settings" : "Review"}
+                                    <span className={cn(
+                                        "text-xs font-medium transition-colors duration-200",
+                                        step >= i ? "text-blue-500" : "text-[color:var(--text-muted)]"
+                                    )}>
+                                        {i === 1 ? "Format" : i === 2 ? "Details" : i === 3 ? "Settings" : "Review"}
                                     </span>
                                 </div>
                             ))}
+                            {/* Connecting Line - simplified for now */}
+                            <div className="absolute left-0 right-0 top-6 h-0.5 bg-[color:var(--border)] -z-0 mx-6 hidden" />
                         </div>
 
                         {/* Step 1: Type & Game */}
@@ -282,8 +383,10 @@ export function CreateTournamentWizard() {
                                     <div className="grid grid-cols-2 gap-3">
                                         <Card
                                             className={cn(
-                                                "cursor-pointer hover:border-[color:var(--primary)] transition-all",
-                                                formData.tournamentType === "0" ? "border-[color:var(--primary)] bg-[color:var(--primary)]/10" : "glass"
+                                                "cursor-pointer transition-all duration-200 border-2",
+                                                formData.tournamentType === "0"
+                                                    ? "border-blue-500 bg-blue-500/20 shadow-md"
+                                                    : "border-[color:var(--border)] bg-[color:var(--card-bg)] hover:border-blue-400/50"
                                             )}
                                             onClick={() => setFormData({ ...formData, tournamentType: "0" })}
                                         >
@@ -295,8 +398,10 @@ export function CreateTournamentWizard() {
                                         </Card>
                                         <Card
                                             className={cn(
-                                                "cursor-pointer hover:border-[color:var(--primary)] transition-all",
-                                                formData.tournamentType === "1" ? "border-[color:var(--primary)] bg-[color:var(--primary)]/10" : "glass"
+                                                "cursor-pointer transition-all duration-200 border-2",
+                                                formData.tournamentType === "1"
+                                                    ? "border-blue-500 bg-blue-500/20 shadow-md"
+                                                    : "border-[color:var(--border)] bg-[color:var(--card-bg)] hover:border-blue-400/50"
                                             )}
                                             onClick={() => setFormData({ ...formData, tournamentType: "1" })}
                                         >
@@ -314,8 +419,10 @@ export function CreateTournamentWizard() {
                                     <div className="grid grid-cols-2 gap-3">
                                         <Card
                                             className={cn(
-                                                "cursor-pointer hover:border-[color:var(--primary)] transition-all",
-                                                formData.gameType === "checkers" ? "border-[color:var(--primary)] bg-[color:var(--primary)]/10" : "glass"
+                                                "cursor-pointer transition-all duration-200 border-2",
+                                                formData.gameType === "checkers"
+                                                    ? "border-blue-500 bg-blue-500/20 shadow-md"
+                                                    : "border-[color:var(--border)] bg-[color:var(--card-bg)] hover:border-blue-400/50"
                                             )}
                                             onClick={() => setFormData({ ...formData, gameType: "checkers" })}
                                         >
@@ -326,8 +433,10 @@ export function CreateTournamentWizard() {
                                         </Card>
                                         <Card
                                             className={cn(
-                                                "cursor-pointer hover:border-[color:var(--primary)] transition-all",
-                                                formData.gameType === "chess" ? "border-[color:var(--primary)] bg-[color:var(--primary)]/10" : "glass"
+                                                "cursor-pointer transition-all duration-200 border-2",
+                                                formData.gameType === "chess"
+                                                    ? "border-blue-500 bg-blue-500/20 shadow-md"
+                                                    : "border-[color:var(--border)] bg-[color:var(--card-bg)] hover:border-blue-400/50"
                                             )}
                                             onClick={() => setFormData({ ...formData, gameType: "chess" })}
                                         >
@@ -417,14 +526,14 @@ export function CreateTournamentWizard() {
                                         <Button
                                             variant={formData.registrationMode === "0" ? "default" : "outline"}
                                             onClick={() => setFormData({ ...formData, registrationMode: "0", entryFee: "0" })}
-                                            className="w-full"
+                                            className={cn("w-full transition-all duration-200", formData.registrationMode === "0" ? "bg-blue-600 hover:bg-blue-700 text-white shadow-md" : "hover:border-blue-500 hover:text-blue-500")}
                                         >
                                             Free Entry
                                         </Button>
                                         <Button
                                             variant={formData.registrationMode === "1" ? "default" : "outline"}
-                                            onClick={() => setFormData({ ...formData, registrationMode: "1" })}
-                                            className="w-full"
+                                            onClick={() => setFormData({ ...formData, registrationMode: "1", entryFee: formData.entryFee === "0" ? "" : formData.entryFee })}
+                                            className={cn("w-full transition-all duration-200", formData.registrationMode === "1" ? "bg-blue-600 hover:bg-blue-700 text-white shadow-md" : "hover:border-blue-500 hover:text-blue-500")}
                                         >
                                             Paid Entry
                                         </Button>
@@ -439,7 +548,15 @@ export function CreateTournamentWizard() {
                                             step="0.001"
                                             value={formData.entryFee}
                                             onChange={(e) => setFormData({ ...formData, entryFee: e.target.value })}
+                                            className={cn(
+                                                (formData.entryFee === "" || formData.entryFee === "0" || parseFloat(formData.entryFee) <= 0)
+                                                    ? "border-red-500 focus-visible:ring-red-500"
+                                                    : ""
+                                            )}
                                         />
+                                        {(formData.entryFee === "" || formData.entryFee === "0" || parseFloat(formData.entryFee) <= 0) && (
+                                            <p className="text-xs text-red-500">Paid tournaments must have an entry fee greater than 0.</p>
+                                        )}
                                     </div>
                                 )}
 
@@ -450,7 +567,7 @@ export function CreateTournamentWizard() {
                                         <Button
                                             variant={!formData.isPrivate ? "default" : "outline"}
                                             onClick={() => setFormData({ ...formData, isPrivate: false, passcode: "" })}
-                                            className="w-full gap-2"
+                                            className={cn("w-full gap-2 transition-all duration-200", !formData.isPrivate ? "bg-blue-600 hover:bg-blue-700 text-white shadow-md" : "hover:border-blue-500 hover:text-blue-500")}
                                         >
                                             <Unlock className="h-4 w-4" />
                                             Public
@@ -458,7 +575,7 @@ export function CreateTournamentWizard() {
                                         <Button
                                             variant={formData.isPrivate ? "default" : "outline"}
                                             onClick={() => setFormData({ ...formData, isPrivate: true })}
-                                            className="w-full gap-2"
+                                            className={cn("w-full gap-2 transition-all duration-200", formData.isPrivate ? "bg-blue-600 hover:bg-blue-700 text-white shadow-md" : "hover:border-blue-500 hover:text-blue-500")}
                                         >
                                             <Lock className="h-4 w-4" />
                                             Private
@@ -495,7 +612,7 @@ export function CreateTournamentWizard() {
                         {/* Step 4: Review */}
                         {step === 4 && (
                             <div className="space-y-4">
-                                <Card className="glass">
+                                <Card className="bg-[color:var(--card-bg)] border-2 border-[color:var(--border)] shadow-lg">
                                     <CardContent className="pt-6 space-y-2 text-sm">
                                         <div className="flex justify-between">
                                             <span className="text-gray-400">Name:</span>
@@ -540,7 +657,7 @@ export function CreateTournamentWizard() {
                                     </div>
                                 ) : (
                                     <Button
-                                        className="w-full bg-[color:var(--success)] hover:brightness-110 mt-4"
+                                        className="w-full bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white shadow-lg hover:shadow-xl border border-green-500/50 transition-all duration-200 mt-4 font-semibold text-lg py-6"
                                         onClick={handleDeploy}
                                         disabled={isPending || isConfirming}
                                     >
@@ -565,7 +682,9 @@ export function CreateTournamentWizard() {
                             </Button>
                         )}
                         {step < 4 && (
-                            <Button onClick={handleNext} disabled={!formData.name && step === 2}>
+                            <Button onClick={handleNext}
+                                className="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white shadow-md hover:shadow-lg transition-all duration-200"
+                                disabled={(!formData.name && step === 2) || (step === 3 && formData.registrationMode === "1" && (formData.entryFee === "" || formData.entryFee === "0" || parseFloat(formData.entryFee) <= 0))}>
                                 Next <ArrowRight className="ml-2 h-4 w-4" />
                             </Button>
                         )}

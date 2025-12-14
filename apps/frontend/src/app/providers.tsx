@@ -11,6 +11,7 @@ import { BackgroundMusic } from "@/components/BackgroundMusic";
 import { usePrivyAuth } from "@/lib/usePrivyAuth";
 import { PrivyProvider } from "@privy-io/react-auth";
 import { base, baseSepolia } from "wagmi/chains";
+import { Toaster } from "sonner";
 
 // Determine the chain based on environment
 const chainId = Number(process.env.NEXT_PUBLIC_CHAIN_ID) || 84532;
@@ -155,6 +156,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
             {isMounted ? (
               <SocketInitializer>
                 {children}
+                <Toaster position="top-center" richColors />
               </SocketInitializer>
             ) : (
               children
