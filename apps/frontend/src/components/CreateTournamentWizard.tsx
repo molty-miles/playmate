@@ -212,6 +212,7 @@ export function CreateTournamentWizard() {
                                     contractAddress: args.tournamentAddress,
                                     creatorAddress: args.creator,
                                     tournamentType: args.tournamentType,
+                                    gameType: formData.gameType, // Pass chess/checkers from form
                                 }),
                             });
 

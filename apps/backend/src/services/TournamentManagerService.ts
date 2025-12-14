@@ -149,7 +149,8 @@ export class TournamentManagerService {
         contractTournamentId: bigint,
         contractAddress: string,
         creatorAddress: string,
-        tournamentType: number
+        tournamentType: number,
+        gameType: "chess" | "checkers" = "checkers" // Game type passed from frontend
     ): Promise<Tournament> {
         try {
             logger.info(`Syncing tournament ${contractTournamentId} from chain`);
@@ -282,21 +283,9 @@ export class TournamentManagerService {
                 logger.warn(`Could not fetch config, using defaults`, { error: err });
             }
 
-            // Determine game type from gameAddress
-            const chessGameAddress = (process.env.CHESS_GAME_ADDRESS || "").toLowerCase();
-            const checkersGameAddress = (process.env.CHECKERS_GAME_ADDRESS || "").toLowerCase();
-            let gameType: "chess" | "checkers" = "checkers"; // Default to checkers
-
-            if (gameAddress && chessGameAddress && gameAddress === chessGameAddress) {
-                gameType = "chess";
-                logger.info(`Detected game type: chess (gameAddress=${gameAddress})`);
-            } else if (gameAddress && checkersGameAddress && gameAddress === checkersGameAddress) {
-                gameType = "checkers";
-                logger.info(`Detected game type: checkers (gameAddress=${gameAddress})`);
-            } else if (gameAddress) {
-                // If we have a gameAddress but don't recognize it, log a warning
-                logger.warn(`Unknown game address ${gameAddress}, defaulting to checkers`);
-            }
+            // Game type is now passed from frontend - no need to detect from gameAddress
+            // The gameAddress field in the contract is used for GAME_ORACLE_ROLE, not to identify chess vs checkers
+            logger.info(`Using game type: ${gameType} (passed from frontend)`);
 
             // Find creator user ID if possible
             const [creator] = await db

@@ -287,9 +287,9 @@ tournamentRouter.post("/:id/register", async (req: Request, res: Response, next:
  */
 tournamentRouter.post("/sync", async (req: Request, res: Response, next: NextFunction) => {
     try {
-        const { contractTournamentId, contractAddress, creatorAddress, tournamentType } = req.body;
+        const { contractTournamentId, contractAddress, creatorAddress, tournamentType, gameType } = req.body;
 
-        console.log("[SYNC DEBUG] Received sync request:", { contractTournamentId, contractAddress, creatorAddress, tournamentType });
+        console.log("[SYNC DEBUG] Received sync request:", { contractTournamentId, contractAddress, creatorAddress, tournamentType, gameType });
 
         if (!contractTournamentId || !contractAddress) {
             throw new AppError(400, "contractTournamentId and contractAddress required");
@@ -301,7 +301,8 @@ tournamentRouter.post("/sync", async (req: Request, res: Response, next: NextFun
             BigInt(contractTournamentId),
             contractAddress,
             creatorAddress || "0x0000000000000000000000000000000000000000",
-            tournamentType || 0
+            tournamentType || 0,
+            gameType || "checkers" // Default to checkers if not provided
         );
 
         console.log("[SYNC DEBUG] Sync successful, tournament:", tournament?.id);
