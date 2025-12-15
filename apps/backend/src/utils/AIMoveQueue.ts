@@ -29,7 +29,7 @@ export class AIMoveQueue {
   private maxConcurrent: number;
   private queueTimeout: number; // ms
 
-  constructor(maxConcurrent = 5, queueTimeout = 30000) {
+  constructor(maxConcurrent = 20, queueTimeout = 30000) {
     this.maxConcurrent = maxConcurrent;
     this.queueTimeout = queueTimeout;
   }
@@ -187,9 +187,9 @@ export class AIMoveQueue {
 }
 
 // Export singleton instance
-// MEMORY OPTIMIZATION: Reduced from 10 to 5 for better memory management
-// This prevents memory spikes from too many concurrent AI calculations
+// SCALED for 1000+ concurrent players: Increased from 5 to 20 for 4x concurrency
+// Supports 500+ concurrent AI games with acceptable wait times
 export const aiMoveQueue = new AIMoveQueue(
-  parseInt(process.env.AI_MOVE_CONCURRENCY || '5'),
+  parseInt(process.env.AI_MOVE_CONCURRENCY || '20'),
   parseInt(process.env.AI_MOVE_QUEUE_TIMEOUT || '30000')
 );

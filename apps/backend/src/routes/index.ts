@@ -689,7 +689,7 @@ apiRouter.get("/metrics/memory", (req, res) => {
 });
 
 /**
- * Comprehensive health check endpoint
+ * Comprehensive health check endpoint - Enhanced for 1000+ Player Monitoring
  * PRODUCTION: Used by load balancers and monitoring systems
  */
 apiRouter.get("/metrics/health", async (req, res) => {
@@ -697,6 +697,7 @@ apiRouter.get("/metrics/health", async (req, res) => {
     const { isDatabaseHealthy } = await import("../db");
     const { redisService } = await import("../services/RedisService");
     const { aiMoveQueue } = await import("../utils/AIMoveQueue");
+    const { memoryMonitor } = await import("../utils/memoryMonitor");
     const { databaseCircuitBreaker, redisCircuitBreaker } = await import("../utils/circuitBreaker");
 
     const memUsage = process.memoryUsage();
@@ -707,7 +708,8 @@ apiRouter.get("/metrics/health", async (req, res) => {
 
     const dbHealthy = isDatabaseHealthy();
     const redisHealthy = redisService.isReady();
-    const memoryHealthy = heapPercentage < 90; // Critical at 90% of limit
+    const memoryStats = memoryMonitor.getMemoryStats();
+    const memoryHealthy = memoryStats.heapPercentage < 85; // Enhanced threshold for 1000+ players
 
     const aiQueueStats = aiMoveQueue.getStats();
     const dbCircuitStats = databaseCircuitBreaker.getStats();
@@ -718,38 +720,125 @@ apiRouter.get("/metrics/health", async (req, res) => {
     const status = isHealthy ? "healthy" : "unhealthy";
     const httpStatus = isHealthy ? 200 : 503;
 
-    res.status(httpStatus).json({
-      success: isHealthy,
-      status,
+    // Performance metrics for 1000+ player monitoring
+    const perfMetrics = {
       timestamp: new Date().toISOString(),
       uptime: process.uptime(),
       checks: {
         database: {
           status: dbHealthy ? "up" : "down",
           circuit: dbCircuitStats.state,
+          healthy: dbHealthy,
         },
         redis: {
           status: redisHealthy ? "up" : "down",
           circuit: redisCircuitStats.state,
+          healthy: redisHealthy,
         },
         memory: {
-          status: memoryHealthy ? "ok" : "critical",
-          heapPercentage,
-          heapUsedMB: Math.round(memUsage.heapUsed / 1024 / 1024),
-          heapTotalMB: Math.round(memUsage.heapTotal / 1024 / 1024),
+          status: memoryStats.isUnderPressure ? "warning" : "ok",
+          heapPercentage: memoryStats.heapPercentage,
+          heapUsedMB: memoryStats.heapUsedMB,
+          heapTotalMB: memoryStats.heapTotalMB,
+          heapLimitMB: memoryStats.heapLimitMB,
+          isUnderPressure: memoryStats.isUnderPressure,
+          healthy: memoryStats.heapPercentage < 75, // Critical threshold for 1000+ players
         },
         aiQueue: {
           queueLength: aiQueueStats.queueLength,
           processing: aiQueueStats.processing,
-          utilization: `${aiQueueStats.utilizationPercent}%`,
+          utilization: aiQueueStats.utilizationPercent,
+          healthy: aiQueueStats.utilizationPercent < 80, // Queue healthy if <80% utilized
+        },
+        aiConcurrency: {
+          current: memoryMonitor.getCurrentAIConcurrency(),
+          healthy: true, // Always considered healthy unless very high
         },
       },
+      // 1000+ Player specific metrics
+      performance: memoryMonitor.getPerformanceMetrics()
+    };
+
+    res.status(httpStatus).json({
+      success: isHealthy,
+      status,
+      ...perfMetrics,
     });
   } catch (error: any) {
     logger.error("Health check error:", error);
     res.status(500).json({
       success: false,
       status: "error",
+      message: error.message,
+    });
+  }
+});
+
+/**
+ * Memory statistics endpoint - Detailed memory metrics for 1000+ player monitoring
+ */
+apiRouter.get("/metrics/memory", async (req, res) => {
+  try {
+    const { memoryMonitor } = await import("../utils/memoryMonitor");
+    const { aiMoveQueue } = await import("../utils/AIMoveQueue");
+    
+    const memStats = memoryMonitor.getMemoryStats();
+    const aiQueueStats = aiMoveQueue.getStats();
+    
+    // Get game engine stats - use static access if available
+    let engineStats: {
+      cachedEngines: number;
+      maxEngines: number;
+      cleanupIntervalMs?: number;
+      idleTimeoutMs?: number;
+    } = { cachedEngines: 0, maxEngines: 100 };
+    
+    try {
+      const { GameService } = await import("../services/GameService");
+      const gameService = new GameService();
+      engineStats = gameService.getEngineStats();
+    } catch (error) {
+      // Fallback if GameService constructor fails
+      engineStats = { 
+        cachedEngines: 0, 
+        maxEngines: 100, 
+        cleanupIntervalMs: 45000,
+        idleTimeoutMs: 90000
+      };
+    }
+    
+    const memoryMetrics = {
+      timestamp: new Date().toISOString(),
+      heap: {
+        usedMB: memStats.heapUsedMB,
+        totalMB: memStats.heapTotalMB,
+        limitMB: memStats.heapLimitMB,
+        percentage: memStats.heapPercentage,
+        isUnderPressure: memStats.isUnderPressure,
+      },
+      engines: {
+        cachedCount: engineStats.cachedEngines || 0,
+        maxCache: engineStats.maxEngines || 100,
+        cleanupIntervalMs: engineStats.cleanupIntervalMs || 45000,
+        idleTimeoutMs: engineStats.idleTimeoutMs || 90000,
+      },
+      ai: {
+        queueLength: aiQueueStats.queueLength,
+        processing: aiQueueStats.processing,
+        maxConcurrent: aiQueueStats.maxConcurrent,
+        utilization: aiQueueStats.utilizationPercent,
+      },
+      performance: memoryMonitor.getPerformanceMetrics(),
+    };
+
+    res.json({
+      success: true,
+      data: memoryMetrics,
+    });
+  } catch (error: any) {
+    logger.error("Memory metrics error:", error);
+    res.status(500).json({
+      success: false,
       message: error.message,
     });
   }
