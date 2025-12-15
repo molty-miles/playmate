@@ -187,8 +187,9 @@ export class AIMoveQueue {
 }
 
 // Export singleton instance
-// PERFORMANCE: Default increased from 2 to 10 for 8 vCPU deployment
+// MEMORY OPTIMIZATION: Reduced from 10 to 5 for better memory management
+// This prevents memory spikes from too many concurrent AI calculations
 export const aiMoveQueue = new AIMoveQueue(
-  parseInt(process.env.AI_MOVE_CONCURRENCY || '10'),
+  parseInt(process.env.AI_MOVE_CONCURRENCY || '5'),
   parseInt(process.env.AI_MOVE_QUEUE_TIMEOUT || '30000')
 );

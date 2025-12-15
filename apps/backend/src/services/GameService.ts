@@ -67,10 +67,10 @@ export class GameService {
   private cleanupInterval: NodeJS.Timeout | null = null;
 
   // Memory management configuration
-  // OPTIMIZED FOR 8GB RAM: Balanced limits for 1000 concurrent players
-  private readonly ENGINE_CLEANUP_INTERVAL_MS = 2 * 60 * 1000; // 2 minutes
-  private readonly ENGINE_IDLE_TIMEOUT_MS = 3 * 60 * 1000; // 3 minutes
-  private readonly MAX_ENGINES_IN_MEMORY = 50; // 50 cached engines for free-play games (~100MB)
+  // OPTIMIZED: Aggressive cleanup for memory efficiency
+  private readonly ENGINE_CLEANUP_INTERVAL_MS = 60 * 1000; // 1 minute (reduced from 2)
+  private readonly ENGINE_IDLE_TIMEOUT_MS = 2 * 60 * 1000; // 2 minutes (reduced from 3)
+  private readonly MAX_ENGINES_IN_MEMORY = 20; // 20 cached engines (~40MB, reduced from 50)
 
   constructor() {
     // Start periodic cleanup to prevent memory leaks
@@ -81,7 +81,7 @@ export class GameService {
    * Start periodic cleanup of idle game engines to prevent memory leaks
    */
   private startEngineCleanup(): void {
-    // Clean up idle engines every 5 minutes
+    // Clean up idle engines every minute for aggressive memory management
     this.cleanupInterval = setInterval(() => {
       this.cleanupIdleEngines();
     }, this.ENGINE_CLEANUP_INTERVAL_MS);
@@ -103,7 +103,7 @@ export class GameService {
     const beforeCount = this.gameEngines.size;
     let removedCount = 0;
 
-    // Remove engines idle for more than 10 minutes
+    // Remove engines idle for more than 2 minutes (aggressive cleanup)
     for (const [gameId, entry] of this.gameEngines.entries()) {
       const idleTime = now - entry.lastAccessed;
       if (idleTime > this.ENGINE_IDLE_TIMEOUT_MS) {
@@ -144,8 +144,8 @@ export class GameService {
 
     logger.info(`💾 Memory: ${heapUsedMB}MB / ${heapLimitMB}MB (${heapPercentage}%) [Allocated: ${heapTotalMB}MB] | Engines: ${this.gameEngines.size}`);
 
-    // WARNING: If heap usage is above 85% of the LIMIT, trigger aggressive cleanup
-    if (heapPercentage > 85) {
+    // WARNING: If heap usage is above 75% of the LIMIT, trigger aggressive cleanup (reduced from 85%)
+    if (heapPercentage > 75) {
       logger.warn(`⚠️ HIGH MEMORY USAGE (${heapPercentage}%) - Triggering aggressive cleanup`);
 
       // Force garbage collection if available

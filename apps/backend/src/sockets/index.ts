@@ -9,6 +9,7 @@ import { setupTournamentSocketHandlers } from "./tournamentHandlers";
 import { GameEngine } from "@onchain-checkers/game-engine";
 import { ChessEngine } from "@onchain-checkers/chess-engine";
 import { aiMoveQueue } from "../utils/AIMoveQueue";
+import { memoryMonitor } from "../utils/memoryMonitor";
 import type {
   CreateGameRequest,
   JoinGameRequest,
@@ -59,6 +60,21 @@ async function makeAIMove(io: Server, gameId: string) {
   logger.info(`🤖 Queueing AI move for game ${gameId}`);
   const movePromise = (async () => {
     try {
+      // MEMORY OPTIMIZATION: Check memory pressure before accepting AI work
+      if (memoryMonitor.isMemoryPressureHigh()) {
+        const stats = memoryMonitor.getMemoryStats();
+        logger.warn(`⚠️ High memory pressure (${stats.heapPercentage}%) - delaying AI move for game ${gameId}`);
+        // Wait 2 seconds and check again
+        await new Promise(resolve => setTimeout(resolve, 2000));
+        
+        // If still under pressure, reject the move
+        if (memoryMonitor.isMemoryPressureHigh()) {
+          logger.error(`🚨 Memory pressure still high - rejecting AI move for game ${gameId}`);
+          activeAIMoves.delete(gameId);
+          return;
+        }
+      }
+
       // PRODUCTION OPTIMIZATION: Queue AI moves to prevent server overload
       // Wait for queue slot before computing AI move
       await aiMoveQueue.enqueue(gameId, 0);
