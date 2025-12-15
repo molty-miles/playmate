@@ -67,10 +67,10 @@ export class GameService {
   private cleanupInterval: NodeJS.Timeout | null = null;
 
   // Memory management configuration
-  // OPTIMIZED: Aggressive cleanup for memory efficiency
-  private readonly ENGINE_CLEANUP_INTERVAL_MS = 60 * 1000; // 1 minute (reduced from 2)
-  private readonly ENGINE_IDLE_TIMEOUT_MS = 2 * 60 * 1000; // 2 minutes (reduced from 3)
-  private readonly MAX_ENGINES_IN_MEMORY = 20; // 20 cached engines (~40MB, reduced from 50)
+  // SCALED for 1000+ concurrent players on 8GB RAM server
+  private readonly ENGINE_CLEANUP_INTERVAL_MS = 45 * 1000; // 45 seconds (more frequent cleanup)
+  private readonly ENGINE_IDLE_TIMEOUT_MS = 90 * 1000; // 1.5 minutes (shorter idle timeout)
+  private readonly MAX_ENGINES_IN_MEMORY = 100; // 100 cached engines (~200MB baseline, 5x increase)
 
   constructor() {
     // Start periodic cleanup to prevent memory leaks
@@ -1633,5 +1633,22 @@ export class GameService {
       code += chars.charAt(randomBytes[i] % chars.length);
     }
     return code;
+  }
+
+  /**
+   * Get engine statistics for monitoring (1000+ player support)
+   */
+  public getEngineStats(): { 
+    cachedEngines: number;
+    maxEngines: number;
+    cleanupIntervalMs: number;
+    idleTimeoutMs: number;
+  } {
+    return {
+      cachedEngines: this.gameEngines.size,
+      maxEngines: this.MAX_ENGINES_IN_MEMORY,
+      cleanupIntervalMs: this.ENGINE_CLEANUP_INTERVAL_MS,
+      idleTimeoutMs: this.ENGINE_IDLE_TIMEOUT_MS,
+    };
   }
 }

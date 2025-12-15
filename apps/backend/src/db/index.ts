@@ -16,14 +16,14 @@ const RECONNECTION_DELAY_MS = 2000;
 const HEALTH_CHECK_INTERVAL_MS = 30000; // Check every 30 seconds
 
 // Configure postgres client with connection pooling
-// OPTIMIZED FOR 8 vCPU: Connection pool sized for high concurrency
-// Rule of thumb: (2 * vCPU cores) + effective_spindle_count
-// For 8 vCPU with SSD: 20 connections is optimal
+// SCALED FOR 1000+ CONCURRENT PLAYERS: Optimized for 8 vCPU, 8GB RAM
+// Rule of thumb: (2 * vCPU cores) + effective_spindle_count + buffer
+// For 8 vCPU with high-concurrency games: 30 connections (was 20)
 const queryClient = postgres(process.env.DATABASE_URL, {
-  max: 20,                           // OPTIMIZED: 20 connections for 8 vCPU (was 10)
-  idle_timeout: 30,                  // 30s - aggressive cleanup for high turnover
+  max: 30,                           // SCALED: 30 connections for 1000+ players (was 20)
+  idle_timeout: 25,                  // 25s - more aggressive cleanup for high throughput
   connect_timeout: 5,                // 5s - fail fast in production
-  max_lifetime: 60 * 10,             // 10min - prevent stale connections in long-lived games
+  max_lifetime: 60 * 8,              // 8min - shorter lifetime for games (was 10min)
 
   // Connection health and monitoring
   fetch_types: false,                // Disable automatic type fetching for performance

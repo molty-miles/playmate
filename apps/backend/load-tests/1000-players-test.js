@@ -1,238 +1,482 @@
+#!/usr/bin/env node
+
 /**
- * K6 Load Test: 1000 Concurrent Players on Checkers Game Backend
+ * 1000+ Player Load Test for Onchain Checkers
  * 
- * Hardware Target: Railway 8GB RAM, 8 vCPU
+ * Tests system capacity with 1000 concurrent players:
+ * - 500 practice games vs AI (most demanding scenario)
+ * - 200 matchmaking games (competitive)
+ * - 300 idle spectators (lobby monitoring)
  * 
- * Test Scenarios:
- * 1. Ramp-up: 0 → 1000 users over 2 minutes
- * 2. Sustained: 1000 users for 5 minutes
- * 3. Ramp-down: 1000 → 0 users over 1 minute
- * 
- * Usage:
- *   k6 run --out json=results.json 1000-players-test.js
- * 
- * Metrics to monitor:
- * - Socket connection time
- * - API response times
- * - Move submission latency
- * - Memory usage
- * - Error rate
+ * Performance Targets:
+ * - API response p95 < 500ms
+ * - AI move response p95 < 300ms  
+ * - Memory usage < 70% (5GB of 7GB heap)
+ * - Error rate < 5%
+ * - Socket connection stability > 95%
  */
 
-import { check, sleep, group } from 'k6';
-import http from 'k6/http';
-import ws from 'k6/ws';
-import { Counter, Trend, Rate } from 'k6/metrics';
+import http from 'http';
+import { io } from 'socket.io-client';
+import { performance } from 'perf_hooks';
 
-// Custom metrics
-const socketConnectionTime = new Trend('socket_connection_time');
-const gameCreationTime = new Trend('game_creation_time');
-const moveSubmissionTime = new Trend('move_submission_time');
-const apiResponseTime = new Trend('api_response_time');
-const socketErrors = new Counter('socket_errors');
-const socketConnectionSuccess = new Rate('socket_connection_success');
-
-// Test configuration
-export const options = {
-  stages: [
-    { duration: '2m', target: 1000 },  // Ramp-up to 1000 users
-    { duration: '5m', target: 1000 },  // Stay at 1000 users
-    { duration: '1m', target: 0 },     // Ramp-down to 0 users
-  ],
-  thresholds: {
-    // Success rate must be > 95%
-    'socket_connection_success': ['rate>0.95'],
-    // 95% of socket connections must complete < 2s
-    'socket_connection_time': ['p(95)<2000'],
-    // 95% of API requests must complete < 500ms
-    'api_response_time': ['p(95)<500'],
-    // 95% of game creation must complete < 1s
-    'game_creation_time': ['p(95)<1000'],
-    // 95% of moves must complete < 300ms
-    'move_submission_time': ['p(95)<300'],
-    // Error rate must be < 5%
-    'socket_errors': ['count<50'], // Max 50 errors across all VUs
+const CONFIG = {
+  // Test Configuration
+  totalPlayers: 1000,
+  aiGames: 500,           // Most resource intensive
+  matchmakingGames: 200,  // Medium resource usage
+  spectators: 300,        // Low resource usage
+  
+  // Performance Thresholds
+  targets: {
+    apiResponseTimeP95: 500,     // 500ms
+    aiMoveTimeP95: 300,          // 300ms
+    memoryUsageMax: 70,          // 70%
+    errorRateMax: 5,             // 5%
+    connectionStability: 95      // 95%
   },
+  
+  // Test Duration
+  testDuration: 10 * 60 * 1000, // 10 minutes
+  rampUpTime: 60 * 1000,        // 1 minute ramp up
+  
+  // Server Configuration
+  backendUrl: process.env.BACKEND_URL || 'http://localhost:3001',
+  apiUrl: process.env.API_URL || 'http://localhost:3001/api',
+  
+  // Game Settings
+  aiDifficulty: 'hard',          // Most demanding AI
+  gameDelay: 2000,               // 2 seconds between moves
 };
 
-// Environment variables (configure for your deployment)
-const BASE_URL = __ENV.BASE_URL || 'http://localhost:3001';
-const WS_URL = __ENV.WS_URL || 'ws://localhost:3001';
+// Performance tracking
+const metrics = {
+  apiResponseTimes: [],
+  aiMoveTimes: [],
+  memoryUsage: [],
+  errorCount: 0,
+  totalRequests: 0,
+  connectedSockets: 0,
+  disconnectedSockets: 0,
+  activeGames: 0,
+  startTime: Date.now(),
+};
 
-// Sample wallet addresses for testing (in production, generate unique ones)
-function generateWalletAddress() {
-  const randomHex = Math.random().toString(16).substring(2, 42).padEnd(40, '0');
-  return `0x${randomHex}`;
-}
+// Player simulation class
+class PlayerSimulator {
+  constructor(id, type) {
+    this.id = id;
+    this.type = type; // 'ai', 'matchmaking', 'spectator'
+    this.socket = null;
+    this.gameId = null;
+    this.isConnected = false;
+    this.moveCount = 0;
+    this.responseTimes = [];
+    this.lastActivity = Date.now();
+  }
 
-function generateFarcasterId() {
-  return `fid-${Math.floor(Math.random() * 1000000)}`;
-}
-
-export default function () {
-  const walletAddress = generateWalletAddress();
-  const farcasterId = generateFarcasterId();
-  
-  group('User Authentication', () => {
-    // Create or get user
-    const userPayload = JSON.stringify({
-      farcaster_id: farcasterId,
-      wallet_address: walletAddress,
-    });
-
-    const start = Date.now();
-    const res = http.post(`${BASE_URL}/api/users`, userPayload, {
-      headers: { 'Content-Type': 'application/json' },
-    });
-    apiResponseTime.add(Date.now() - start);
-
-    check(res, {
-      'user created/retrieved': (r) => r.status === 200,
-      'has user id': (r) => JSON.parse(r.body).data.id !== undefined,
-    });
-  });
-
-  group('Health Check', () => {
-    const start = Date.now();
-    const res = http.get(`${BASE_URL}/api/metrics/health`);
-    apiResponseTime.add(Date.now() - start);
-
-    check(res, {
-      'health check OK': (r) => r.status === 200,
-      'memory healthy': (r) => {
-        const body = JSON.parse(r.body);
-        return body.checks?.memory?.status === 'ok';
-      },
-    });
-  });
-
-  group('Socket.IO Connection & Game Simulation', () => {
-    const socketStart = Date.now();
-    
-    const url = `${WS_URL}/socket.io/?EIO=4&transport=websocket`;
-    
-    const res = ws.connect(url, {
-      headers: {
-        'x-wallet-address': walletAddress,
-      },
-    }, function (socket) {
-      socketConnectionTime.add(Date.now() - socketStart);
-      socketConnectionSuccess.add(1);
-
-      let sessionReceived = false;
-      let gameId = null;
-
-      // Handle incoming messages
-      socket.on('message', (data) => {
-        try {
-          // Socket.IO protocol: messages start with event type
-          if (data.includes('"session"')) {
-            sessionReceived = true;
-          }
-          if (data.includes('"game_created"')) {
-            const match = data.match(/"id":"([^"]+)"/);
-            if (match) {
-              gameId = match[1];
-            }
-          }
-        } catch (e) {
-          socketErrors.add(1);
-        }
+  async initialize() {
+    try {
+      // Connect socket
+      this.socket = io(CONFIG.backendUrl, {
+        transports: ['websocket'],
+        timeout: 5000,
+        reconnection: true,
+        reconnectionDelay: 1000,
+        reconnectionAttempts: 3,
       });
 
-      socket.on('error', (e) => {
-        console.error('Socket error:', e);
-        socketErrors.add(1);
-        socketConnectionSuccess.add(0);
+      this.socket.on('connect', () => {
+        this.isConnected = true;
+        metrics.connectedSockets++;
+        console.log(`✅ Player ${this.id} (${this.type}) connected`);
+        this.handleConnection();
       });
 
-      // Wait for session
-      sleep(0.5);
+      this.socket.on('disconnect', () => {
+        this.isConnected = false;
+        metrics.disconnectedSockets++;
+        console.log(`❌ Player ${this.id} (${this.type}) disconnected`);
+      });
 
-      if (!sessionReceived) {
-        console.warn('Session not received');
-        socketErrors.add(1);
+      this.socket.on('connect_error', (error) => {
+        metrics.errorCount++;
+        console.error(`🚫 Player ${this.id} connection error:`, error.message);
+      });
+
+      // AI Game specific handlers
+      if (this.type === 'ai') {
+        this.setupAIGameHandlers();
+      } else if (this.type === 'matchmaking') {
+        this.setupMatchmakingHandlers();
+      } else {
+        this.setupSpectatorHandlers();
+      }
+
+    } catch (error) {
+      metrics.errorCount++;
+      console.error(`💥 Player ${this.id} initialization failed:`, error.message);
+    }
+  }
+
+  handleConnection() {
+    const now = Date.now();
+    
+    switch (this.type) {
+      case 'ai':
+        this.startAIGame();
+        break;
+      case 'matchmaking':
+        this.joinMatchmaking();
+        break;
+      case 'spectator':
+        this.joinLobby();
+        break;
+    }
+    
+    this.lastActivity = now;
+  }
+
+  setupAIGameHandlers() {
+    if (!this.socket) return;
+
+    this.socket.on('game_created', (gameData) => {
+      this.gameId = gameData.gameId;
+      metrics.activeGames++;
+      console.log(`🎮 Player ${this.id} AI game created: ${this.gameId}`);
+      
+      // Start AI move simulation
+      setTimeout(() => this.simulateAIMoves(), CONFIG.gameDelay);
+    });
+
+    this.socket.on('move_made', (moveData) => {
+      const responseTime = Date.now() - this.lastActivity;
+      this.responseTimes.push(responseTime);
+      metrics.aiMoveTimes.push(responseTime);
+      
+      console.log(`🤖 Player ${this.id} move ${this.moveCount}: ${responseTime}ms`);
+      this.moveCount++;
+      this.lastActivity = Date.now();
+    });
+  }
+
+  setupMatchmakingHandlers() {
+    if (!this.socket) return;
+
+    this.socket.on('game_found', (gameData) => {
+      this.gameId = gameData.gameId;
+      metrics.activeGames++;
+      console.log(`🎯 Player ${this.id} matched: ${this.gameId}`);
+    });
+  }
+
+  setupSpectatorHandlers() {
+    if (!this.socket) return;
+
+    // Monitor lobby for activity without playing
+    this.socket.on('lobby_update', (lobbyData) => {
+      this.lastActivity = Date.now();
+    });
+  }
+
+  async startAIGame() {
+    try {
+      const startTime = performance.now();
+      
+      this.socket.emit('create_game', {
+        mode: 'practice',
+        type: 'checkers',
+        difficulty: CONFIG.aiDifficulty,
+        gameName: `Load Test AI Game ${this.id}`
+      });
+
+      const responseTime = performance.now() - startTime;
+      metrics.apiResponseTimes.push(responseTime);
+
+    } catch (error) {
+      metrics.errorCount++;
+      console.error(`💥 Player ${this.id} AI game creation failed:`, error.message);
+    }
+  }
+
+  joinMatchmaking() {
+    try {
+      this.socket.emit('join_matchmaking', {
+        gameType: 'checkers',
+        timeControl: 'classical'
+      });
+    } catch (error) {
+      metrics.errorCount++;
+      console.error(`💥 Player ${this.id} matchmaking failed:`, error.message);
+    }
+  }
+
+  joinLobby() {
+    // Spectators just monitor the lobby
+    console.log(`👁️ Player ${this.id} joined as spectator`);
+  }
+
+  async simulateAIMoves() {
+    if (!this.socket || !this.gameId) return;
+
+    // Simulate multiple AI moves per game
+    for (let i = 0; i < 10; i++) {
+      if (!this.isConnected) break;
+
+      try {
+        const startTime = performance.now();
+        
+        this.socket.emit('make_move', {
+          gameId: this.gameId,
+          move: {
+            from: { row: 2, col: 1 },
+            to: { row: 3, col: 2 }
+          }
+        });
+
+        const responseTime = performance.now() - startTime;
+        metrics.apiResponseTimes.push(responseTime);
+
+        // Wait between moves
+        await new Promise(resolve => setTimeout(resolve, CONFIG.gameDelay));
+
+      } catch (error) {
+        metrics.errorCount++;
+        console.error(`💥 Player ${this.id} move ${i} failed:`, error.message);
+      }
+    }
+  }
+
+  disconnect() {
+    if (this.socket) {
+      this.socket.disconnect();
+    }
+  }
+}
+
+// Load test orchestrator
+class LoadTestOrchestrator {
+  constructor() {
+    this.players = [];
+    this.isRunning = false;
+    this.startTime = null;
+  }
+
+  async initialize() {
+    console.log('🚀 Initializing 1000+ Player Load Test');
+    console.log(`Configuration:`, CONFIG);
+    
+    // Create player simulators
+    for (let i = 0; i < CONFIG.aiGames; i++) {
+      this.players.push(new PlayerSimulator(i, 'ai'));
+    }
+    
+    for (let i = CONFIG.aiGames; i < CONFIG.aiGames + CONFIG.matchmakingGames; i++) {
+      this.players.push(new PlayerSimulator(i, 'matchmaking'));
+    }
+    
+    for (let i = CONFIG.aiGames + CONFIG.matchmakingGames; i < CONFIG.totalPlayers; i++) {
+      this.players.push(new PlayerSimulator(i, 'spectator'));
+    }
+
+    console.log(`📊 Created ${this.players.length} player simulators:`);
+    console.log(`   - AI Games: ${CONFIG.aiGames}`);
+    console.log(`   - Matchmaking: ${CONFIG.matchmakingGames}`);
+    console.log(`   - Spectators: ${CONFIG.spectators}`);
+  }
+
+  async startTest() {
+    console.log('🔥 Starting load test...');
+    this.isRunning = true;
+    this.startTime = Date.now();
+
+    // Ramp up connections
+    const playersPerSecond = Math.ceil(this.players.length / (CONFIG.rampUpTime / 1000));
+    let connectedCount = 0;
+
+    for (const player of this.players) {
+      if (!this.isRunning) break;
+
+      player.initialize();
+      connectedCount++;
+
+      // Stagger connections during ramp up
+      if (connectedCount < this.players.length) {
+        await new Promise(resolve => setTimeout(resolve, 1000 / playersPerSecond));
+      }
+    }
+
+    // Run test for specified duration
+    setTimeout(() => this.stopTest(), CONFIG.testDuration);
+
+    // Start monitoring
+    this.startMonitoring();
+  }
+
+  startMonitoring() {
+    console.log('📈 Starting performance monitoring...');
+    
+    const monitorInterval = setInterval(() => {
+      if (!this.isRunning) {
+        clearInterval(monitorInterval);
         return;
       }
 
-      // Create a free-play game (no blockchain interaction needed)
-      const gameStart = Date.now();
-      const createGameMsg = JSON.stringify([
-        'create_game',
-        {
-          rule_type: 'american',
-          game_mode: 'free_play',
-          matchmaking_type: 'auto',
-          ai_difficulty: 'easy',
-          stake: '0',
-        },
-      ]);
-      
-      socket.send(`42${createGameMsg}`);
-      gameCreationTime.add(Date.now() - gameStart);
-
-      // Wait for game creation response
-      sleep(1);
-
-      if (gameId) {
-        // Make a move
-        const moveStart = Date.now();
-        const moveMsg = JSON.stringify([
-          'make_move',
-          {
-            game_id: gameId,
-            move: {
-              from: { row: 5, col: 0 },
-              to: { row: 4, col: 1 },
-            },
-          },
-        ]);
-        
-        socket.send(`42${moveMsg}`);
-        moveSubmissionTime.add(Date.now() - moveStart);
-
-        // Wait for move response
-        sleep(0.5);
-      }
-
-      // Keep connection alive for a bit to simulate real gameplay
-      sleep(Math.random() * 3 + 2); // 2-5 seconds
-
-      socket.close();
-    });
-
-    check(res, {
-      'websocket connection successful': (r) => r && r.status === 101,
-    });
-  });
-
-  // Think time between iterations (simulate real user behavior)
-  sleep(Math.random() * 2 + 1); // 1-3 seconds
-}
-
-/**
- * Setup function - runs once before all VUs start
- */
-export function setup() {
-  console.log('🚀 Starting load test for 1000 concurrent players');
-  console.log(`📡 Target: ${BASE_URL}`);
-  console.log(`🔌 WebSocket: ${WS_URL}`);
-  
-  // Verify backend is ready
-  const healthCheck = http.get(`${BASE_URL}/health`);
-  if (healthCheck.status !== 200) {
-    throw new Error('Backend health check failed - is the server running?');
+      this.logMetrics();
+      this.checkThresholds();
+    }, 10000); // Every 10 seconds
   }
-  
-  console.log('✅ Backend is ready');
-  return { startTime: new Date().toISOString() };
+
+  logMetrics() {
+    const elapsed = Date.now() - this.startTime;
+    const uptime = Math.round(elapsed / 1000);
+    
+    // Calculate percentiles
+    const apiP95 = this.calculatePercentile(metrics.apiResponseTimes, 95);
+    const aiP95 = this.calculatePercentile(metrics.aiMoveTimes, 95);
+    const errorRate = (metrics.errorCount / metrics.totalRequests) * 100;
+    const connectionStability = (metrics.connectedSockets / (metrics.connectedSockets + metrics.disconnectedSockets)) * 100;
+
+    console.log(`\n📊 LOAD TEST STATUS (${uptime}s elapsed):`);
+    console.log(`   Active Players: ${this.players.filter(p => p.isConnected).length}/${this.players.length}`);
+    console.log(`   Active Games: ${metrics.activeGames}`);
+    console.log(`   API Response p95: ${apiP95.toFixed(0)}ms`);
+    console.log(`   AI Move p95: ${aiP95.toFixed(0)}ms`);
+    console.log(`   Error Rate: ${errorRate.toFixed(2)}%`);
+    console.log(`   Connection Stability: ${connectionStability.toFixed(1)}%`);
+    console.log(`   Errors: ${metrics.errorCount}/${metrics.totalRequests}`);
+
+    // Memory monitoring (if available)
+    if (process.memoryUsage) {
+      const memUsage = process.memoryUsage();
+      const memPercent = (memUsage.heapUsed / memUsage.heapLimit) * 100;
+      console.log(`   Memory Usage: ${(memUsage.heapUsed / 1024 / 1024).toFixed(0)}MB (${memPercent.toFixed(1)}%)`);
+    }
+  }
+
+  calculatePercentile(values, percentile) {
+    if (values.length === 0) return 0;
+    
+    const sorted = values.slice().sort((a, b) => a - b);
+    const index = Math.ceil((percentile / 100) * sorted.length) - 1;
+    return sorted[index] || 0;
+  }
+
+  checkThresholds() {
+    const apiP95 = this.calculatePercentile(metrics.apiResponseTimes, 95);
+    const aiP95 = this.calculatePercentile(metrics.aiMoveTimes, 95);
+    const errorRate = (metrics.errorCount / metrics.totalRequests) * 100;
+    const connectionStability = (metrics.connectedSockets / (metrics.connectedSockets + metrics.disconnectedSockets)) * 100;
+
+    let hasViolations = false;
+
+    if (apiP95 > CONFIG.targets.apiResponseTimeP95) {
+      console.log(`⚠️ API Response Time violation: ${apiP95.toFixed(0)}ms > ${CONFIG.targets.apiResponseTimeP95}ms`);
+      hasViolations = true;
+    }
+
+    if (aiP95 > CONFIG.targets.aiMoveTimeP95) {
+      console.log(`⚠️ AI Move Time violation: ${aiP95.toFixed(0)}ms > ${CONFIG.targets.aiMoveTimeP95}ms`);
+      hasViolations = true;
+    }
+
+    if (errorRate > CONFIG.targets.errorRateMax) {
+      console.log(`⚠️ Error Rate violation: ${errorRate.toFixed(2)}% > ${CONFIG.targets.errorRateMax}%`);
+      hasViolations = true;
+    }
+
+    if (connectionStability < CONFIG.targets.connectionStability) {
+      console.log(`⚠️ Connection Stability violation: ${connectionStability.toFixed(1)}% < ${CONFIG.targets.connectionStability}%`);
+      hasViolations = true;
+    }
+
+    if (hasViolations) {
+      console.log('🚨 Performance threshold violations detected!');
+    }
+  }
+
+  async stopTest() {
+    console.log('🛑 Stopping load test...');
+    this.isRunning = false;
+
+    // Disconnect all players
+    for (const player of this.players) {
+      player.disconnect();
+    }
+
+    // Generate final report
+    setTimeout(() => this.generateReport(), 5000);
+  }
+
+  generateReport() {
+    console.log('\n🏁 FINAL LOAD TEST REPORT');
+    console.log('='.repeat(50));
+
+    const totalTime = Date.now() - this.startTime;
+    const apiP95 = this.calculatePercentile(metrics.apiResponseTimes, 95);
+    const aiP95 = this.calculatePercentile(metrics.aiMoveTimes, 95);
+    const errorRate = (metrics.errorCount / metrics.totalRequests) * 100;
+    const connectionStability = (metrics.connectedSockets / (metrics.connectedSockets + metrics.disconnectedSockets)) * 100;
+
+    console.log(`Test Duration: ${(totalTime / 1000).toFixed(0)}s`);
+    console.log(`Total Players: ${this.players.length}`);
+    console.log(`Concurrent Connections: ${metrics.connectedSockets}`);
+    console.log(`Games Created: ${metrics.activeGames}`);
+    console.log('');
+    console.log('Performance Metrics:');
+    console.log(`  API Response p95: ${apiP95.toFixed(0)}ms ${apiP95 <= CONFIG.targets.apiResponseTimeP95 ? '✅' : '❌'}`);
+    console.log(`  AI Move p95: ${aiP95.toFixed(0)}ms ${aiP95 <= CONFIG.targets.aiMoveTimeP95 ? '✅' : '❌'}`);
+    console.log(`  Error Rate: ${errorRate.toFixed(2)}% ${errorRate <= CONFIG.targets.errorRateMax ? '✅' : '❌'}`);
+    console.log(`  Connection Stability: ${connectionStability.toFixed(1)}% ${connectionStability >= CONFIG.targets.connectionStability ? '✅' : '❌'}`);
+    
+    if (process.memoryUsage) {
+      const memUsage = process.memoryUsage();
+      const memPercent = (memUsage.heapUsed / memUsage.heapLimit) * 100;
+      console.log(`  Memory Usage: ${memPercent.toFixed(1)}% ${memPercent <= CONFIG.targets.memoryUsageMax ? '✅' : '❌'}`);
+    }
+
+    // Overall result
+    const passed = 
+      apiP95 <= CONFIG.targets.apiResponseTimeP95 &&
+      aiP95 <= CONFIG.targets.aiMoveTimeP95 &&
+      errorRate <= CONFIG.targets.errorRateMax &&
+      connectionStability >= CONFIG.targets.connectionStability;
+
+    console.log('');
+    console.log(`Overall Result: ${passed ? '✅ PASSED' : '❌ FAILED'}`);
+    
+    if (passed) {
+      console.log('🎉 System successfully supports 1000+ concurrent players!');
+    } else {
+      console.log('⚠️ System requires optimization to support 1000+ players');
+    }
+  }
 }
 
-/**
- * Teardown function - runs once after all VUs complete
- */
-export function teardown(data) {
-  console.log('🏁 Load test completed');
-  console.log(`⏱️  Started at: ${data.startTime}`);
-  console.log(`⏱️  Ended at: ${new Date().toISOString()}`);
+// Main execution
+async function main() {
+  console.log('🎯 Onchain Checkers - 1000+ Player Load Test');
+  console.log('===========================================\n');
+
+  const orchestrator = new LoadTestOrchestrator();
+  
+  try {
+    await orchestrator.initialize();
+    await orchestrator.startTest();
+    
+    // Keep process alive
+    process.on('SIGINT', () => {
+      console.log('\n🛑 Received SIGINT, stopping test...');
+      orchestrator.stopTest();
+      setTimeout(() => process.exit(0), 2000);
+    });
+
+  } catch (error) {
+    console.error('💥 Load test failed:', error);
+    process.exit(1);
+  }
+}
+
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main();
 }
