@@ -18,6 +18,7 @@ import { errorHandler } from "./middleware/errorHandler";
 import { logger } from "./utils/logger";
 import { db, startConnectionMonitoring } from "./db";
 import { sql } from "drizzle-orm";
+import { memoryMonitor } from "./utils/memoryMonitor";
 
 // Log environment info after logger is available
 logger.info("🔍 Environment check:", {
@@ -236,6 +237,10 @@ async function startServer() {
   // Start connection monitoring for automatic reconnection
   startConnectionMonitoring();
   logger.info("🔄 Database connection monitoring started");
+
+  // Initialize memory monitor
+  memoryMonitor.checkNow();
+  logger.info("🔍 Memory monitoring initialized");
 
   // Initialize contract configuration (tokens, etc.)
   try {
