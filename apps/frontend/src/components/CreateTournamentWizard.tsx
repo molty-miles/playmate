@@ -37,6 +37,23 @@ const tournamentSchema = z.object({
             });
         }
     }),
+    prizePool: z.string().superRefine((val, ctx) => {
+        // Prize pool is mandatory and must be a positive number
+        if (val === "" || val === "0") {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: "Prize pool is required and must be greater than 0 USDC",
+            });
+            return;
+        }
+        const parsed = parseFloat(val);
+        if (isNaN(parsed) || parsed <= 0) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: "Prize pool must be a valid positive number greater than 0",
+            });
+        }
+    }),
     startTime: z.string().optional(),
     autoStart: z.boolean(),
     isPrivate: z.boolean(),
@@ -57,7 +74,7 @@ const tournamentSchema = z.object({
     if (data.isPrivate && (!data.passcode || data.passcode.length < 4)) {
         ctx.addIssue({
             code: z.ZodIssueCode.custom,
-            message: "Private tournaments must have a passcode (min 4 chars)",
+                message: "Private tournaments must have a passcode (min 4 chars)",
             path: ["passcode"],
         });
     }
@@ -152,6 +169,7 @@ export function CreateTournamentWizard() {
         minPlayers: "4",
         registrationMode: "0" as "0" | "1",
         entryFee: "0",
+        prizePool: "",
         startTime: "",
         autoStart: false,
         isPrivate: false,
@@ -277,7 +295,7 @@ export function CreateTournamentWizard() {
                     return;
                 }
             } else if (step === 3) {
-                // Validate Settings (Paid/Free, Private/Public)
+                // Validate Settings (Paid/Free, Private/Public, Prize Pool)
                 // Use Zod specific refinement for just this data chunk if complex
                 // Or just basic checks here since Zod runs fully on deploy
                 if (formData.registrationMode === "1") {
@@ -289,6 +307,12 @@ export function CreateTournamentWizard() {
                 }
                 if (formData.isPrivate && !formData.passcode) {
                     toast.error("Private tournaments require a passcode");
+                    return;
+                }
+                // Validate Prize Pool
+                const prizePool = parseFloat(formData.prizePool);
+                if (!formData.prizePool || isNaN(prizePool) || prizePool <= 0) {
+                    toast.error("Prize pool is required and must be greater than 0 USDC");
                     return;
                 }
             }
@@ -322,6 +346,7 @@ export function CreateTournamentWizard() {
 
         try {
             const entryFeeWei = parseUnits(data.entryFee, 6); // USDC uses 6 decimals
+            const prizePoolWei = parseUnits(data.prizePool, 6); // USDC uses 6 decimals
 
             // Calculate startTime - only if valid date string is provided
             let startTimeUnix = 0n;
@@ -367,7 +392,7 @@ export function CreateTournamentWizard() {
                 address: FACTORY_ADDRESS,
                 abi: FACTORY_ABI,
                 functionName: "createTournament",
-                args: [config, 0n], // 0 initial prize pool for now
+                args: [config, prizePoolWei],
             });
         } catch (error) {
             console.error("Error preparing transaction:", error);
@@ -600,6 +625,27 @@ export function CreateTournamentWizard() {
                                     </div>
                                 )}
 
+                                {/* Prize Pool - Mandatory */}
+                                <div className="space-y-2">
+                                    <Label>Prize Pool (USDC) <span className="text-red-500">*</span></Label>
+                                    <Input
+                                        type="number"
+                                        step="0.01"
+                                        placeholder="e.g. 100"
+                                        value={formData.prizePool}
+                                        onChange={(e) => setFormData({ ...formData, prizePool: e.target.value })}
+                                        className={cn(
+                                            (formData.prizePool === "" || formData.prizePool === "0" || parseFloat(formData.prizePool) <= 0)
+                                                ? "border-red-500 focus-visible:ring-red-500"
+                                                : ""
+                                        )}
+                                    />
+                                    {(formData.prizePool === "" || formData.prizePool === "0" || parseFloat(formData.prizePool) <= 0) && (
+                                        <p className="text-xs text-red-500">Prize pool is required and must be greater than 0 USDC.</p>
+                                    )}
+                                    <p className="text-xs text-gray-400">The total prize pool you will provide for this tournament.</p>
+                                </div>
+
                                 {/* Tournament Access */}
                                 <div className="space-y-2">
                                     <Label>Tournament Access</Label>
@@ -681,6 +727,10 @@ export function CreateTournamentWizard() {
                                             <span>{formData.registrationMode === "0" ? "Free" : `${formData.entryFee} USDC`}</span>
                                         </div>
                                         <div className="flex justify-between">
+                                            <span className="text-gray-400">Prize Pool:</span>
+                                            <span className="font-bold text-green-500">{formData.prizePool} USDC</span>
+                                        </div>
+                                        <div className="flex justify-between">
                                             <span className="text-gray-400">Start Time:</span>
                                             <span>
                                                 {formData.startTime ? 
@@ -748,7 +798,13 @@ export function CreateTournamentWizard() {
                         {step < 4 && (
                             <Button onClick={handleNext}
                                 className="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white shadow-md hover:shadow-lg transition-all duration-200"
-                                disabled={(!formData.name && step === 2) || (step === 3 && formData.registrationMode === "1" && (formData.entryFee === "" || formData.entryFee === "0" || parseFloat(formData.entryFee) <= 0))}>
+                                disabled={
+                                    (!formData.name && step === 2) || 
+                                    (step === 3 && (
+                                        (formData.registrationMode === "1" && (formData.entryFee === "" || formData.entryFee === "0" || parseFloat(formData.entryFee) <= 0)) ||
+                                        (formData.prizePool === "" || formData.prizePool === "0" || parseFloat(formData.prizePool) <= 0)
+                                    ))
+                                }>
                                 Next <ArrowRight className="ml-2 h-4 w-4" />
                             </Button>
                         )}
