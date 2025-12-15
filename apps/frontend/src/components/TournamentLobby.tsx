@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Trophy, Users, Clock, Coins, Loader2, Calendar } from "lucide-react";
+import { Trophy, Users, Clock, Coins, Loader2, Calendar, Crown, Disc } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAccount } from "wagmi";
 import { CreateTournamentWizard } from "./CreateTournamentWizard";
@@ -22,6 +22,7 @@ interface Tournament {
     totalRounds: number;
     startTime: string | null;
     createdAt: string;
+    gameType: "chess" | "checkers";
 }
 
 interface TournamentLobbyProps {
@@ -84,6 +85,7 @@ export function TournamentLobby({ onTournamentSelected }: TournamentLobbyProps) 
     const formatDate = (dateString: string | null) => {
         if (!dateString) return "TBD";
         const date = new Date(dateString);
+        if (isNaN(date.getTime())) return "TBD";
         return date.toLocaleDateString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
     };
 
@@ -181,15 +183,23 @@ export function TournamentLobby({ onTournamentSelected }: TournamentLobbyProps) 
                                         </div>
                                         <div className="flex items-center gap-1.5 text-[color:var(--text-muted)]">
                                             <Coins className="h-3.5 w-3.5" />
-                                            <span>{Number(tournament.entryFee) > 0 ? `$${tournament.entryFee} entry` : "Free entry"}</span>
+                                            <span>{Number(tournament.entryFee) > 0 ? `${tournament.entryFee} entry` : "Free entry"}</span>
                                         </div>
                                         <div className="flex items-center gap-1.5 text-[color:var(--text-muted)]">
                                             <Trophy className="h-3.5 w-3.5 text-yellow-500" />
                                             <span>${tournament.prizePool} pool</span>
                                         </div>
                                         <div className="flex items-center gap-1.5 text-[color:var(--text-muted)]">
+                                            {tournament.gameType === "chess" ? (
+                                                <Crown className="h-3.5 w-3.5 text-blue-500" />
+                                            ) : (
+                                                <Disc className="h-3.5 w-3.5 text-red-500" />
+                                            )}
+                                            <span>{tournament.gameType === "chess" ? "Chess" : "Checkers"}</span>
+                                        </div>
+                                        <div className="flex items-center gap-1.5 text-[color:var(--text-muted)] col-span-2">
                                             <Calendar className="h-3.5 w-3.5" />
-                                            <span>{formatDate(tournament.startTime)}</span>
+                                            <span>Starts: {formatDate(tournament.startTime)}</span>
                                         </div>
                                     </div>
 

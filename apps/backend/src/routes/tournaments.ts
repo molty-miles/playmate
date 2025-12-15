@@ -61,6 +61,7 @@ function transformTournamentForFrontend(tournament: any): any {
         totalRounds: tournament.total_rounds,
         createdAt: tournament.created_at,
         registrationMode: tournament.registration_mode,
+        gameType: tournament.game_type,
         // Keep host from backend if available, or use pairing_submitter as fallback
         host: tournament.host || tournament.pairing_submitter,
         // Include passcode_hash for private tournament detection
