@@ -61,6 +61,24 @@ const tournamentSchema = z.object({
             path: ["passcode"],
         });
     }
+    // Date validation: startTime must be in the future if provided
+    if (data.startTime && data.startTime.trim() !== "") {
+        const startDate = new Date(data.startTime);
+        const now = new Date();
+        if (isNaN(startDate.getTime())) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: "Invalid date format",
+                path: ["startTime"],
+            });
+        } else if (startDate <= now) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: "Start time must be in the future",
+                path: ["startTime"],
+            });
+        }
+    }
     // P3 FIX: Validate minPlayers <= maxPlayers
     const minPlayers = parseInt(data.minPlayers);
     const maxPlayers = parseInt(data.maxPlayers);
@@ -305,6 +323,15 @@ export function CreateTournamentWizard() {
         try {
             const entryFeeWei = parseUnits(data.entryFee, 6); // USDC uses 6 decimals
 
+            // Calculate startTime - only if valid date string is provided
+            let startTimeUnix = 0n;
+            if (data.startTime && data.startTime.trim() !== "") {
+                const startDate = new Date(data.startTime);
+                if (!isNaN(startDate.getTime())) {
+                    startTimeUnix = BigInt(Math.floor(startDate.getTime() / 1000));
+                }
+            }
+
             const config = {
                 tournamentType: parseInt(data.tournamentType),
                 name: data.name,
@@ -312,7 +339,7 @@ export function CreateTournamentWizard() {
                 maxPlayers: BigInt(data.maxPlayers),
                 registrationMode: parseInt(data.registrationMode),
                 entryFee: entryFeeWei,
-                startTime: data.startTime ? BigInt(Math.floor(new Date(data.startTime).getTime() / 1000)) : 0n,
+                startTime: startTimeUnix,
                 endTime: 0n, // Optional
                 host: address || "0x0000000000000000000000000000000000000000",
                 gameAddress: (data.gameType === "checkers"
@@ -488,6 +515,7 @@ export function CreateTournamentWizard() {
                                         value={formData.startTime}
                                         onChange={(e) => setFormData({ ...formData, startTime: e.target.value })}
                                     />
+                                    <p className="text-xs text-gray-400">Leave empty for immediate start, or select a future date/time</p>
                                 </div>
                             </div>
                         )}
@@ -631,6 +659,16 @@ export function CreateTournamentWizard() {
                                             <span className="font-bold">{formData.name}</span>
                                         </div>
                                         <div className="flex justify-between">
+                                            <span className="text-gray-400">Game:</span>
+                                            <span className="flex items-center gap-1">
+                                                {formData.gameType === "chess" ? (
+                                                    <><Crown className="h-3 w-3 text-blue-500" /> Chess</>
+                                                ) : (
+                                                    <><Disc className="h-3 w-3 text-red-500" /> Checkers</>
+                                                )}
+                                            </span>
+                                        </div>
+                                        <div className="flex justify-between">
                                             <span className="text-gray-400">Type:</span>
                                             <span>{formData.tournamentType === "0" ? "Swiss System" : "Single Elimination"}</span>
                                         </div>
@@ -641,6 +679,20 @@ export function CreateTournamentWizard() {
                                         <div className="flex justify-between">
                                             <span className="text-gray-400">Entry Fee:</span>
                                             <span>{formData.registrationMode === "0" ? "Free" : `${formData.entryFee} USDC`}</span>
+                                        </div>
+                                        <div className="flex justify-between">
+                                            <span className="text-gray-400">Start Time:</span>
+                                            <span>
+                                                {formData.startTime ? 
+                                                    new Date(formData.startTime).toLocaleString("en-US", { 
+                                                        month: "short", 
+                                                        day: "numeric", 
+                                                        year: "numeric",
+                                                        hour: "2-digit", 
+                                                        minute: "2-digit" 
+                                                    }) 
+                                                    : "Immediate"}
+                                            </span>
                                         </div>
                                         <div className="flex justify-between">
                                             <span className="text-gray-400">Access:</span>

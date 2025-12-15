@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Trophy, Users, Clock, Coins, Loader2, ArrowLeft, Calendar, Target } from "lucide-react";
+import { Trophy, Users, Clock, Coins, Loader2, ArrowLeft, Calendar, Target, Crown, Disc } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAccount } from "wagmi";
 import { usePrivyAuth } from "@/lib/usePrivyAuth";
@@ -49,6 +49,8 @@ interface Tournament {
     entry_fee?: string; // snake_case from backend
     is_private?: boolean; // Whether tournament requires passcode
     passcode_hash?: string; // Passcode hash from contract (non-zero = private)
+    gameType?: "chess" | "checkers";
+    game_type?: "chess" | "checkers"; // snake_case from backend
 }
 
 interface TournamentDetailsProps {
@@ -250,12 +252,28 @@ export const TournamentDetails = memo(function TournamentDetails({ tournamentId,
                     </div>
                 </CardHeader>
                 <CardContent className="pt-0 pb-4">
-                    <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
+                    <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-sm">
+                        <div className="flex flex-col gap-1">
+                            <span className="text-[color:var(--text-muted)] text-xs">Game</span>
+                            <div className="flex items-center gap-1.5 font-semibold">
+                                {(tournament.gameType || tournament.game_type) === "chess" ? (
+                                    <>
+                                        <Crown className="h-4 w-4 text-blue-500" />
+                                        <span>Chess</span>
+                                    </>
+                                ) : (
+                                    <>
+                                        <Disc className="h-4 w-4 text-red-500" />
+                                        <span>Checkers</span>
+                                    </>
+                                )}
+                            </div>
+                        </div>
                         <div className="flex flex-col gap-1">
                             <span className="text-[color:var(--text-muted)] text-xs">Entry Fee</span>
                             <div className="flex items-center gap-1.5 font-semibold">
                                 <Coins className="h-4 w-4 text-yellow-500" />
-                                <span>{Number(tournament.entryFee) > 0 ? `$${tournament.entryFee}` : "Free"}</span>
+                                <span>{Number(tournament.entryFee) > 0 ? `${tournament.entryFee}` : "Free"}</span>
                             </div>
                         </div>
                         <div className="flex flex-col gap-1">
