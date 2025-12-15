@@ -18,6 +18,7 @@ apiRouter.use("/tournaments", tournamentRouter);
 // Helper function to convert bigints to strings for JSON serialization
 function serializeBigInts(obj: any): any {
   if (obj === null || obj === undefined) return obj;
+  if (obj instanceof Date) return obj.toISOString();
   if (typeof obj === "bigint") return obj.toString();
   if (Array.isArray(obj)) return obj.map(serializeBigInts);
   if (typeof obj === "object") {

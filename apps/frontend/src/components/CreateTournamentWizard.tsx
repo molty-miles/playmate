@@ -13,6 +13,7 @@ import { useWriteContract, useWaitForTransactionReceipt, useAccount, usePublicCl
 import { usePrivyAuth } from "@/lib/usePrivyAuth";
 import { parseUnits, keccak256, toBytes, decodeEventLog } from "viem";
 import { cn } from "@/lib/utils";
+import { formatDateTime24h } from "@/lib/dateTime";
 import { toast } from "sonner";
 import { z } from "zod";
 
@@ -37,7 +38,8 @@ const tournamentSchema = z.object({
             });
         }
     }),
-    startTime: z.string().optional(),
+    startDate: z.string().optional(),
+    startTime24h: z.string().optional(),
     autoStart: z.boolean(),
     isPrivate: z.boolean(),
     passcode: z.string().optional(), // Validated conditionally
@@ -61,22 +63,63 @@ const tournamentSchema = z.object({
             path: ["passcode"],
         });
     }
-    // Date validation: startTime must be in the future if provided
-    if (data.startTime && data.startTime.trim() !== "") {
-        const startDate = new Date(data.startTime);
-        const now = new Date();
-        if (isNaN(startDate.getTime())) {
+    // Date/time validation: optional, but if provided must include both date and time (24h)
+    const hasStartDate = !!(data.startDate && data.startDate.trim() !== "");
+    const hasStartTime = !!(data.startTime24h && data.startTime24h.trim() !== "");
+
+    if (hasStartDate || hasStartTime) {
+        if (!hasStartDate) {
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
-                message: "Invalid date format",
-                path: ["startTime"],
+                message: "Start date is required when a start time is set",
+                path: ["startDate"],
             });
-        } else if (startDate <= now) {
+        }
+        if (!hasStartTime) {
             ctx.addIssue({
                 code: z.ZodIssueCode.custom,
-                message: "Start time must be in the future",
-                path: ["startTime"],
+                message: "Start time (HH:MM, 24h) is required when a start date is set",
+                path: ["startTime24h"],
             });
+        }
+
+        const dateIsValid = !hasStartDate || /^\d{4}-\d{2}-\d{2}$/.test(data.startDate!.trim());
+        const timeIsValid =
+            !hasStartTime || /^([01]\d|2[0-3]):[0-5]\d$/.test(data.startTime24h!.trim());
+
+        if (hasStartDate && !dateIsValid) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: "Start date must be in YYYY-MM-DD format",
+                path: ["startDate"],
+            });
+        }
+
+        if (hasStartTime && !timeIsValid) {
+            ctx.addIssue({
+                code: z.ZodIssueCode.custom,
+                message: "Start time must be in HH:MM 24-hour format",
+                path: ["startTime24h"],
+            });
+        }
+
+        if (hasStartDate && hasStartTime && dateIsValid && timeIsValid) {
+            const startDateTime = new Date(`${data.startDate!.trim()}T${data.startTime24h!.trim()}:00`);
+            const now = new Date();
+
+            if (isNaN(startDateTime.getTime())) {
+                ctx.addIssue({
+                    code: z.ZodIssueCode.custom,
+                    message: "Invalid date/time",
+                    path: ["startTime24h"],
+                });
+            } else if (startDateTime <= now) {
+                ctx.addIssue({
+                    code: z.ZodIssueCode.custom,
+                    message: "Start time must be in the future",
+                    path: ["startTime24h"],
+                });
+            }
         }
     }
     // P3 FIX: Validate minPlayers <= maxPlayers
@@ -152,7 +195,8 @@ export function CreateTournamentWizard() {
         minPlayers: "4",
         registrationMode: "0" as "0" | "1",
         entryFee: "0",
-        startTime: "",
+        startDate: "", // YYYY-MM-DD
+        startTime24h: "", // HH:MM (24h)
         autoStart: false,
         isPrivate: false,
         passcode: "",
@@ -323,12 +367,15 @@ export function CreateTournamentWizard() {
         try {
             const entryFeeWei = parseUnits(data.entryFee, 6); // USDC uses 6 decimals
 
-            // Calculate startTime - only if valid date string is provided
+            // Calculate startTime - only if both date and time are provided
             let startTimeUnix = 0n;
-            if (data.startTime && data.startTime.trim() !== "") {
-                const startDate = new Date(data.startTime);
-                if (!isNaN(startDate.getTime())) {
-                    startTimeUnix = BigInt(Math.floor(startDate.getTime() / 1000));
+            const startDateValue = data.startDate?.trim();
+            const startTimeValue = data.startTime24h?.trim();
+
+            if (startDateValue && startTimeValue) {
+                const startDateTime = new Date(`${startDateValue}T${startTimeValue}:00`);
+                if (!isNaN(startDateTime.getTime())) {
+                    startTimeUnix = BigInt(Math.floor(startDateTime.getTime() / 1000));
                 }
             }
 
@@ -509,13 +556,30 @@ export function CreateTournamentWizard() {
                                     />
                                 </div>
                                 <div className="space-y-2">
-                                    <Label>Start Time (Optional)</Label>
-                                    <Input
-                                        type="datetime-local"
-                                        value={formData.startTime}
-                                        onChange={(e) => setFormData({ ...formData, startTime: e.target.value })}
-                                    />
-                                    <p className="text-xs text-gray-400">Leave empty for immediate start, or select a future date/time</p>
+                                    <Label>Start Date & Time (Optional)</Label>
+                                    <div className="grid grid-cols-2 gap-3">
+                                        <div className="space-y-1">
+                                            <Label className="text-xs text-gray-400">Date (YYYY-MM-DD)</Label>
+                                            <Input
+                                                type="date"
+                                                value={formData.startDate}
+                                                onChange={(e) => setFormData({ ...formData, startDate: e.target.value })}
+                                            />
+                                        </div>
+                                        <div className="space-y-1">
+                                            <Label className="text-xs text-gray-400">Time (24h HH:MM)</Label>
+                                            <Input
+                                                type="time"
+                                                lang="en-GB"
+                                                step={60}
+                                                value={formData.startTime24h}
+                                                onChange={(e) => setFormData({ ...formData, startTime24h: e.target.value })}
+                                                placeholder="HH:MM"
+                                                pattern="^([01][0-9]|2[0-3]):[0-5][0-9]$"
+                                            />
+                                        </div>
+                                    </div>
+                                    <p className="text-xs text-gray-400">Leave both empty for immediate start, or select a future date/time</p>
                                 </div>
                             </div>
                         )}
@@ -683,15 +747,17 @@ export function CreateTournamentWizard() {
                                         <div className="flex justify-between">
                                             <span className="text-gray-400">Start Time:</span>
                                             <span>
-                                                {formData.startTime ? 
-                                                    new Date(formData.startTime).toLocaleString("en-US", { 
-                                                        month: "short", 
-                                                        day: "numeric", 
-                                                        year: "numeric",
-                                                        hour: "2-digit", 
-                                                        minute: "2-digit" 
-                                                    }) 
-                                                    : "Immediate"}
+                                                {(() => {
+                                                    const startDateValue = formData.startDate.trim();
+                                                    const startTimeValue = formData.startTime24h.trim();
+
+                                                    if (!startDateValue || !startTimeValue) return "Immediate";
+
+                                                    const startDateTime = new Date(`${startDateValue}T${startTimeValue}:00`);
+                                                    if (Number.isNaN(startDateTime.getTime())) return "Immediate";
+
+                                                    return formatDateTime24h(startDateTime.toISOString());
+                                                })()}
                                             </span>
                                         </div>
                                         <div className="flex justify-between">

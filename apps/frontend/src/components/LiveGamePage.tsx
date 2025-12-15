@@ -9,6 +9,7 @@ import { Card } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { cn, getTimeSince } from "@/lib/utils";
+import { formatDateTime24h } from "@/lib/dateTime";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Users, Trophy, Clock, Coins, Loader2, Calendar, Gamepad2 } from "lucide-react";
 
@@ -169,16 +170,7 @@ export function LiveGamePage({ onGameJoined, onTournamentSelected }: LiveGamePag
         };
     }, [isConnected, updateGames]);
 
-    const formatDate = (dateString: string | null) => {
-        if (!dateString) return "TBD";
-        const date = new Date(dateString);
-        return date.toLocaleDateString('en-US', {
-            month: 'short',
-            day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit'
-        });
-    };
+    const formatDate = (dateString: string | null) => formatDateTime24h(dateString, "Immediate");
 
     const handleJoinGame = (gameId: string) => {
         onGameJoined(gameId);

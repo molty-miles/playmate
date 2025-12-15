@@ -19,6 +19,7 @@ const resultValidator = new TournamentResultValidator();
 // Helper function to serialize BigInts
 function serializeBigInts(obj: any): any {
     if (obj === null || obj === undefined) return obj;
+    if (obj instanceof Date) return obj.toISOString();
     if (typeof obj === "bigint") return obj.toString();
     if (Array.isArray(obj)) return obj.map(serializeBigInts);
     if (typeof obj === "object") {
@@ -29,6 +30,21 @@ function serializeBigInts(obj: any): any {
         return serialized;
     }
     return obj;
+}
+
+/**
+ * Normalize a date-like value into an ISO-8601 string.
+ * Ensures the frontend always receives a parseable date/time.
+ */
+function toIsoDateTime(value: unknown): string | null {
+    if (!value) return null;
+    if (value instanceof Date) return value.toISOString();
+    if (typeof value === "string") {
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return null;
+        return date.toISOString();
+    }
+    return null;
 }
 
 /**
@@ -53,13 +69,13 @@ function transformTournamentForFrontend(tournament: any): any {
         // Add camelCase aliases for frontend compatibility
         entryFee: entryFee.toString(),
         maxPlayers: tournament.max_players,
-        startTime: tournament.start_time,
+        startTime: toIsoDateTime(tournament.start_time),
         prizePool: prizePool.toString(),
         contractAddress: tournament.contract_address,
         tournamentType: tournament.tournament_type,
         currentRound: tournament.current_round,
         totalRounds: tournament.total_rounds,
-        createdAt: tournament.created_at,
+        createdAt: toIsoDateTime(tournament.created_at),
         registrationMode: tournament.registration_mode,
         gameType: tournament.game_type,
         // Keep host from backend if available, or use pairing_submitter as fallback

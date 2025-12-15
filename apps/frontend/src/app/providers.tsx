@@ -1,9 +1,9 @@
 "use client";
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { WagmiProvider } from "@privy-io/wagmi";
-import { useAccount, useConnect } from "wagmi";
-import { config } from "@/lib/wagmi";
+import { WagmiProvider as PrivyWagmiProvider } from "@privy-io/wagmi";
+import { WagmiProvider as WagmiProviderCore, createConfig as createWagmiConfig, http, useAccount } from "wagmi";
+import { config as privyWagmiConfig } from "@/lib/wagmi";
 import { useState, useEffect, useMemo, useRef } from "react";
 import { ThemeProvider } from "@/lib/ThemeContext";
 import { useSocket } from "@/lib/useSocket";
@@ -140,9 +140,49 @@ export function Providers({ children }: { children: React.ReactNode }) {
     setIsMounted(true);
   }, []);
 
+  const privyAppId = process.env.NEXT_PUBLIC_PRIVY_APP_ID;
+
+  const fallbackWagmiConfig = useMemo(() => {
+    const rpcUrl = process.env.NEXT_PUBLIC_RPC_URL || "https://sepolia.base.org";
+
+    return createWagmiConfig({
+      chains: [base, baseSepolia],
+      transports: {
+        [base.id]: http(rpcUrl, { timeout: 60_000 }),
+        [baseSepolia.id]: http(rpcUrl, { timeout: 60_000 }),
+      },
+      ssr: true,
+    });
+  }, []);
+
+  const SelectedWagmiProvider = privyAppId ? (PrivyWagmiProvider as any) : (WagmiProviderCore as any);
+  const selectedWagmiConfig = privyAppId ? privyWagmiConfig : fallbackWagmiConfig;
+
+  const appProviders = (
+    <QueryClientProvider client={queryClient}>
+      <SelectedWagmiProvider config={selectedWagmiConfig}>
+        <ThemeProvider>
+          {isMounted ? (
+            <SocketInitializer>
+              {children}
+              <Toaster position="top-center" richColors />
+            </SocketInitializer>
+          ) : (
+            children
+          )}
+        </ThemeProvider>
+      </SelectedWagmiProvider>
+    </QueryClientProvider>
+  );
+
+  // Allow builds (and local dev) to succeed even when Privy isn't configured.
+  if (!privyAppId) {
+    return appProviders;
+  }
+
   return (
     <PrivyProvider
-      appId={process.env.NEXT_PUBLIC_PRIVY_APP_ID || ""}
+      appId={privyAppId}
       config={{
         // Appearance
         appearance: {
@@ -164,20 +204,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         supportedChains: [base, baseSepolia],
       }}
     >
-      <QueryClientProvider client={queryClient}>
-        <WagmiProvider config={config}>
-          <ThemeProvider>
-            {isMounted ? (
-              <SocketInitializer>
-                {children}
-                <Toaster position="top-center" richColors />
-              </SocketInitializer>
-            ) : (
-              children
-            )}
-          </ThemeProvider>
-        </WagmiProvider>
-      </QueryClientProvider>
+      {appProviders}
     </PrivyProvider>
   );
 }

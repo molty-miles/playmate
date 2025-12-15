@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Trophy, Users, Clock, Coins, Loader2, Calendar, Crown, Disc } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { formatDateTime24h } from "@/lib/dateTime";
 import { useAccount } from "wagmi";
 import { CreateTournamentWizard } from "./CreateTournamentWizard";
 
@@ -82,12 +83,7 @@ export function TournamentLobby({ onTournamentSelected }: TournamentLobbyProps) 
         );
     };
 
-    const formatDate = (dateString: string | null) => {
-        if (!dateString) return "TBD";
-        const date = new Date(dateString);
-        if (isNaN(date.getTime())) return "TBD";
-        return date.toLocaleDateString("en-US", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
-    };
+    const formatDate = (dateString: string | null) => formatDateTime24h(dateString, "Immediate");
 
     return (
         <div className="space-y-4">

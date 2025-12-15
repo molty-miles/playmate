@@ -38,20 +38,52 @@ export interface UsePrivyAuthReturn {
     requireAuth: (callback: () => void) => void;
 }
 
+const PRIVY_APP_ID = process.env.NEXT_PUBLIC_PRIVY_APP_ID;
+
 /**
- * Custom hook for Privy authentication with explore-first UX.
- * Users can browse the app without connecting; auth is triggered when needed.
- * Supports all Privy login methods including Farcaster with profile data.
+ * Fallback implementation used when Privy is not configured (e.g. CI builds).
  */
-export function usePrivyAuth(): UsePrivyAuthReturn {
-    const {
-        ready,
-        authenticated,
+function usePrivyAuthDisabled(): UsePrivyAuthReturn {
+    const login = useCallback(() => {
+        // no-op
+    }, []);
+
+    const logout = useCallback(async () => {
+        // no-op
+    }, []);
+
+    const connectWallet = useCallback(() => {
+        // no-op
+    }, []);
+
+    const ensureWalletConnected = useCallback(() => {
+        // no-op
+    }, []);
+
+    const requireAuth = useCallback((callback: () => void) => {
+        callback();
+    }, []);
+
+    return {
+        isReady: true,
+        isAuthenticated: false,
+        isLoading: false,
+        user: null,
+        walletAddress: undefined,
+        isFarcasterUser: false,
         login,
         logout,
-        user,
-        connectWallet
-    } = usePrivy();
+        connectWallet,
+        requireAuth,
+        ensureWalletConnected,
+    };
+}
+
+/**
+ * Full Privy implementation for runtime environments.
+ */
+function usePrivyAuthEnabled(): UsePrivyAuthReturn {
+    const { ready, authenticated, login, logout, user, connectWallet } = usePrivy();
 
     const { wallets } = useWallets();
 
@@ -59,7 +91,7 @@ export function usePrivyAuth(): UsePrivyAuthReturn {
     const walletAddress = useMemo(() => {
         if (!wallets || wallets.length === 0) return undefined;
         // Prefer embedded wallet, fallback to first connected wallet
-        const embedded = wallets.find(w => w.walletClientType === "privy");
+        const embedded = wallets.find((w) => w.walletClientType === "privy");
         return embedded?.address || wallets[0]?.address;
     }, [wallets]);
 
@@ -82,18 +114,25 @@ export function usePrivyAuth(): UsePrivyAuthReturn {
         else loginMethod = "wallet";
 
         // Extract Farcaster-specific data if available
-        const farcasterData = user.farcaster ? {
-            farcasterFid: user.farcaster.fid ?? undefined,
-            farcasterUsername: user.farcaster.username || undefined,
-            farcasterDisplayName: user.farcaster.displayName || undefined,
-            farcasterPfp: user.farcaster.pfp || undefined,
-        } : {};
+        const farcasterData = user.farcaster
+            ? {
+                  farcasterFid: user.farcaster.fid ?? undefined,
+                  farcasterUsername: user.farcaster.username || undefined,
+                  farcasterDisplayName: user.farcaster.displayName || undefined,
+                  farcasterPfp: user.farcaster.pfp || undefined,
+              }
+            : {};
 
         return {
             id: user.id,
             email: user.email?.address,
             // Prefer Farcaster display name, then Twitter, then Google
-            name: user.farcaster?.displayName || user.farcaster?.username || user.twitter?.name || user.google?.name || undefined,
+            name:
+                user.farcaster?.displayName ||
+                user.farcaster?.username ||
+                user.twitter?.name ||
+                user.google?.name ||
+                undefined,
             // Prefer Farcaster pfp, then Twitter
             avatar: user.farcaster?.pfp || user.twitter?.profilePictureUrl || undefined,
             walletAddress,
@@ -103,16 +142,19 @@ export function usePrivyAuth(): UsePrivyAuthReturn {
     }, [user, walletAddress]);
 
     // Explore-first: require auth before performing action
-    const requireAuth = useCallback((callback: () => void) => {
-        if (authenticated) {
-            callback();
-        } else {
-            // Login, then execute callback when authenticated
-            login();
-            // Note: callback will need to be re-triggered after login completes
-            // The calling component should handle this via useEffect
-        }
-    }, [authenticated, login]);
+    const requireAuth = useCallback(
+        (callback: () => void) => {
+            if (authenticated) {
+                callback();
+            } else {
+                // Login, then execute callback when authenticated
+                login();
+                // Note: callback will need to be re-triggered after login completes
+                // The calling component should handle this via useEffect
+            }
+        },
+        [authenticated, login]
+    );
 
     /**
      * Ensure user has a connected wallet.
@@ -146,3 +188,4 @@ export function usePrivyAuth(): UsePrivyAuthReturn {
     };
 }
 
+export const usePrivyAuth = PRIVY_APP_ID ? usePrivyAuthEnabled : usePrivyAuthDisabled;
