@@ -51,7 +51,7 @@ export function FreePlayLobby({ onGameCreated }: FreePlayLobbyProps) {
   const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const activeDifficulty = DIFFICULTY_OPTIONS.find((option) => option.value === difficulty);
+
 
   const handleCreateGame = () => {
     if (!socket) {
@@ -167,9 +167,8 @@ export function FreePlayLobby({ onGameCreated }: FreePlayLobbyProps) {
                 );
               })}
             </div>
-            {activeDifficulty?.description && (
-              <p className="text-sm text-[color:var(--text-secondary)] text-center">{activeDifficulty.description}</p>
-            )}
+
+
           </div>
 
           <div className="flex items-center gap-2">

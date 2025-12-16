@@ -515,9 +515,9 @@ export function CreateTournamentWizard() {
         <>
             <Button
                 onClick={handleOpenDialog}
-                variant="outline"
+                variant="glass"
                 size="sm"
-                className="border-zinc-600 text-zinc-300 hover:bg-zinc-800 hover:text-white transition-all duration-200 font-medium"
+                className="rounded-full px-4 font-medium"
             >
                 Create
             </Button>
