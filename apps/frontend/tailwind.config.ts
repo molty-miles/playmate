@@ -73,6 +73,18 @@ const config: Config = {
       transitionTimingFunction: {
         standard: "cubic-bezier(0.4, 0, 0.2, 1)",
       },
+      blur: {
+        sm: "var(--blur-sm)",
+        md: "var(--blur-md)",
+        lg: "var(--blur-lg)",
+        xl: "var(--blur-xl)",
+      },
+      opacity: {
+        disabled: "var(--opacity-disabled)",
+        overlay: "var(--opacity-overlay)",
+        hover: "var(--opacity-hover)",
+        active: "var(--opacity-active)",
+      },
     },
   },
   plugins: [animate],

@@ -17,6 +17,8 @@ import { formatDateTime24h } from "@/lib/dateTime";
 import { toast } from "sonner";
 import { z } from "zod";
 import { useFactoryUSDCApproval } from "@/lib/useFactoryUSDCApproval";
+import { parseTransactionError } from "@/lib/parseTransactionError";
+import confetti from "canvas-confetti";
 
 // Zod Schema Definition
 const tournamentSchema = z.object({
@@ -234,8 +236,8 @@ export function CreateTournamentWizard() {
     const { address } = useAccount();
     const { ensureWalletConnected } = usePrivyAuth();
     const publicClient = usePublicClient();
-    const { writeContract, data: hash, isPending } = useWriteContract();
-    const { isLoading: isConfirming, isSuccess } = useWaitForTransactionReceipt({
+    const { writeContract, data: hash, isPending, error: writeError, isError: isWriteError } = useWriteContract();
+    const { isLoading: isConfirming, isSuccess, isError: isTxError, error: txReceiptError } = useWaitForTransactionReceipt({
         hash,
     });
 
@@ -262,6 +264,37 @@ export function CreateTournamentWizard() {
             { name: 'creator', type: 'address', indexed: false },
         ],
     };
+
+    // Handle write contract errors (e.g., user rejection, insufficient balance)
+    useEffect(() => {
+        if (isWriteError && writeError) {
+            const parsedError = parseTransactionError(writeError);
+            toast.error(parsedError.title, {
+                description: parsedError.message + (parsedError.suggestion ? `\n${parsedError.suggestion}` : "")
+            });
+        }
+    }, [isWriteError, writeError]);
+
+    // Handle transaction confirmation errors
+    useEffect(() => {
+        if (isTxError && txReceiptError) {
+            const parsedError = parseTransactionError(txReceiptError);
+            toast.error(parsedError.title, {
+                description: parsedError.message + (parsedError.suggestion ? `\n${parsedError.suggestion}` : "")
+            });
+        }
+    }, [isTxError, txReceiptError]);
+
+    // Trigger confetti on successful tournament creation
+    useEffect(() => {
+        if (isSuccess) {
+            confetti({
+                particleCount: 100,
+                spread: 70,
+                origin: { y: 0.6 }
+            });
+        }
+    }, [isSuccess]);
 
     // Sync with backend after tournament creation is confirmed
     useEffect(() => {

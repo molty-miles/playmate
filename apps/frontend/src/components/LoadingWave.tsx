@@ -10,7 +10,7 @@ export const LoadingWave = () => {
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/overlay backdrop-blur-sm p-4">
       <style>
         {`
           @keyframes bounceWave {

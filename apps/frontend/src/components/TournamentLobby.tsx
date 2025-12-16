@@ -68,11 +68,11 @@ export function TournamentLobby({ onTournamentSelected }: TournamentLobbyProps) 
 
     const getStatusBadge = (status: Tournament["status"]) => {
         const variants: Record<Tournament["status"], { label: string; className: string }> = {
-            registration: { label: "Open", className: "bg-green-500/20 text-green-400 border-green-500/30" },
-            running: { label: "Live", className: "bg-blue-500/20 text-blue-400 border-blue-500/30" },
-            finalized: { label: "Ended", className: "bg-gray-500/20 text-gray-400 border-gray-500/30" },
-            completed: { label: "Completed", className: "bg-purple-500/20 text-purple-400 border-purple-500/30" },
-            cancelled: { label: "Cancelled", className: "bg-red-500/20 text-red-400 border-red-500/30" },
+            registration: { label: "Open", className: "bg-green-500/20 text-green-600 dark:text-green-400 border-green-500/30" },
+            running: { label: "Live", className: "bg-blue-500/20 text-blue-600 dark:text-blue-400 border-blue-500/30" },
+            finalized: { label: "Ended", className: "bg-gray-500/20 text-gray-600 dark:text-gray-400 border-gray-500/30" },
+            completed: { label: "Completed", className: "bg-purple-500/20 text-purple-600 dark:text-purple-400 border-purple-500/30" },
+            cancelled: { label: "Cancelled", className: "bg-red-500/20 text-red-600 dark:text-red-400 border-red-500/30" },
         };
 
         const variant = variants[status];
