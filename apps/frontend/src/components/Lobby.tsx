@@ -327,7 +327,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
           <CardTitle className="text-base">Match Configuration</CardTitle>
         </CardHeader>
         <CardContent className="space-y-5 pt-0">
-          
+
           {/* Game Rules Section */}
           <div className="space-y-2">
             <label className="text-xs font-semibold uppercase tracking-wider text-[color:var(--text-muted)]">
@@ -354,7 +354,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
               Stake (USDC)
             </label>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-nowrap gap-2 overflow-x-auto pb-2 no-scrollbar sm:flex-wrap sm:overflow-visible sm:pb-0">
               {QUICK_STAKES.map((amount) => {
                 const isSelected = !isCustomStake && parseFloat(stake) === amount;
                 return (
@@ -366,7 +366,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
                       setStake(amount.toString());
                       setIsCustomStake(false);
                     }}
-                    className="min-w-[4.5rem]"
+                    className="min-w-[4.5rem] flex-shrink-0"
                   >
                     ${amount}
                   </ChoiceChip>

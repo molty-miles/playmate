@@ -47,7 +47,7 @@ const choiceChipVariants = cva(
       {
         tone: "emerald",
         state: "selected",
-        class: "glass-green border-emerald-400/40 shadow-[0_10px_30px_rgba(16,185,129,0.35)]",
+        class: "glass-green bg-emerald-500/20 border-emerald-500/50 shadow-[0_4px_20px_rgba(16,185,129,0.3)] hover:bg-emerald-500/30",
       },
       {
         tone: "amber",
@@ -66,7 +66,7 @@ const choiceChipVariants = cva(
 
 export interface ChoiceChipProps
   extends React.ButtonHTMLAttributes<HTMLButtonElement>,
-    Omit<VariantProps<typeof choiceChipVariants>, "state"> {
+  Omit<VariantProps<typeof choiceChipVariants>, "state"> {
   selected?: boolean;
 }
 
