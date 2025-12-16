@@ -7,7 +7,12 @@
 
 -- Step 1: Add UNIQUE constraint to wallet_address
 -- This ensures wallet addresses are truly unique (primary identifier)
-ALTER TABLE "users" ADD CONSTRAINT "users_wallet_address_unique" UNIQUE("wallet_address");
+-- Using DO block to handle case where constraint already exists
+DO $$ BEGIN
+ ALTER TABLE "users" ADD CONSTRAINT "users_wallet_address_unique" UNIQUE("wallet_address");
+EXCEPTION
+ WHEN duplicate_object THEN null;
+END $$;
 
 -- Step 2: Create indexes for games table (improves query performance)
 -- Index on player1_id for user game lookups
