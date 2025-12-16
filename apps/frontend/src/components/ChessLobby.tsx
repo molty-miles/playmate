@@ -189,7 +189,7 @@ export function ChessLobby({ onGameCreated, onGameJoined }: ChessLobbyProps) {
       <Card className="glass">
         <CardHeader className="pb-4 pt-4">
           <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-amber-500 to-orange-600 shadow-md">
+            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#8B4513] shadow-md shadow-orange-900/30">
               <Crown className="h-5 w-5 text-white" />
             </div>
             <div>

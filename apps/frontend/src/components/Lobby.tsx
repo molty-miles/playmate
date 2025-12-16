@@ -438,7 +438,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
                   onClick={handleCreateGame}
                   disabled={isCreating || !isConnected}
                   size="lg"
-                  className="glass-green w-full h-12 text-base font-bold rounded-xl border-2 border-emerald-400/50 bg-gradient-to-br from-emerald-500/80 to-emerald-600/80 backdrop-blur-xl shadow-[0_8px_32px_rgba(16,185,129,0.4)] hover:from-emerald-400/90 hover:to-emerald-500/90 hover:shadow-[0_12px_40px_rgba(16,185,129,0.5)] hover:scale-105 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+                  className="w-full h-12 text-base font-bold rounded-xl bg-emerald-600 text-white shadow-md shadow-emerald-900/20 hover:bg-emerald-500 hover:shadow-lg hover:shadow-emerald-900/30 hover:scale-[1.02] transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 border border-emerald-500"
                 >
                   {isCreating ? (
                     <>
@@ -466,7 +466,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
               onClick={handleCreateGame}
               disabled={isCreating || !isConnected}
               size="lg"
-              className="glass-green w-full h-12 mt-2 text-base font-bold rounded-xl border-2 border-emerald-400/50 bg-gradient-to-br from-emerald-500/80 to-emerald-600/80 backdrop-blur-xl shadow-[0_8px_32px_rgba(16,185,129,0.4)] hover:from-emerald-400/90 hover:to-emerald-500/90 hover:shadow-[0_12px_40px_rgba(16,185,129,0.5)] hover:scale-105 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+              className="w-full h-12 mt-2 text-base font-bold rounded-xl bg-emerald-600 text-white shadow-md shadow-emerald-900/20 hover:bg-emerald-500 hover:shadow-lg hover:shadow-emerald-900/30 hover:scale-[1.02] transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 border border-emerald-500"
             >
               {isCreating ? (
                 <>
