@@ -113,43 +113,43 @@ export function PracticeSetupCard({ game, onGameChange, onGameCreated }: Practic
 
   return (
     <div className="mx-auto w-full max-w-xl">
-      <Card>
+      <Card className="glass-enhanced border-0 shadow-2xl shadow-black/10">
         <CardHeader className="space-y-4">
           <div className="space-y-1">
             <CardTitle className="text-2xl">Match setup</CardTitle>
             <CardDescription>Pick a game, choose settings, and start instantly.</CardDescription>
           </div>
 
-          <div className="rounded-2xl border border-[color:var(--card-border)] bg-[color:var(--surface-muted)]/60 p-1.5">
+          <div className="glass-container">
             <div className="grid grid-cols-2 gap-1">
               <button
                 type="button"
                 onClick={() => onGameChange("checkers")}
                 className={cn(
-                  "inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-all duration-200",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--surface-base)]",
+                  "relative inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition-all duration-300",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent",
                   game === "checkers"
-                    ? "bg-[color:var(--card-bg)] text-[color:var(--text-primary)] shadow-[0_6px_18px_rgba(0,0,0,0.12)]"
-                    : "text-[color:var(--text-secondary)] hover:bg-[color:var(--card-bg)]/40 hover:text-[color:var(--text-primary)]"
+                    ? "glass-selected bg-gradient-to-br from-white/20 to-white/10 text-white shadow-[0_8px_32px_rgba(0,0,0,0.15)] scale-[1.02] border border-white/30"
+                    : "glass-neutral text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] hover:scale-[1.02] border border-white/10"
                 )}
                 aria-pressed={game === "checkers"}
               >
-                <span aria-hidden>⚫</span>
+                <span aria-hidden className="text-lg">⚫</span>
                 <span>Checkers</span>
               </button>
               <button
                 type="button"
                 onClick={() => onGameChange("chess")}
                 className={cn(
-                  "inline-flex items-center justify-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold transition-all duration-200",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--surface-base)]",
+                  "relative inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition-all duration-300",
+                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent",
                   game === "chess"
-                    ? "bg-[color:var(--card-bg)] text-[color:var(--text-primary)] shadow-[0_6px_18px_rgba(0,0,0,0.12)]"
-                    : "text-[color:var(--text-secondary)] hover:bg-[color:var(--card-bg)]/40 hover:text-[color:var(--text-primary)]"
+                    ? "glass-selected bg-gradient-to-br from-white/20 to-white/10 text-white shadow-[0_8px_32px_rgba(0,0,0,0.15)] scale-[1.02] border border-white/30"
+                    : "glass-neutral text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] hover:scale-[1.02] border border-white/10"
                 )}
                 aria-pressed={game === "chess"}
               >
-                <span aria-hidden>♟️</span>
+                <span aria-hidden className="text-lg">♟️</span>
                 <span>Chess</span>
               </button>
             </div>
@@ -167,12 +167,12 @@ export function PracticeSetupCard({ game, onGameChange, onGameCreated }: Practic
             <Label>Game rules</Label>
             {game === "checkers" ? (
               <Select value={ruleType} onValueChange={(value) => setRuleType(value as RuleType)}>
-                <SelectTrigger>
+                <SelectTrigger className="glass-input h-11 rounded-xl border-0 bg-white/10 backdrop-blur-md text-[color:var(--text-primary)]">
                   <SelectValue placeholder="Select rule set" />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="glass-enhanced rounded-xl border-0 backdrop-blur-xl">
                   {CHECKERS_RULE_OPTIONS.map((rule) => (
-                    <SelectItem key={rule.value} value={rule.value}>
+                    <SelectItem key={rule.value} value={rule.value} className="rounded-lg">
                       <div className="flex flex-col gap-1 text-left">
                         <span className="text-sm font-semibold text-[color:var(--text-primary)]">
                           <span className="mr-2" role="img" aria-hidden>
@@ -189,7 +189,7 @@ export function PracticeSetupCard({ game, onGameChange, onGameCreated }: Practic
             ) : (
               <div
                 className={cn(
-                  "flex h-11 w-full items-center justify-between gap-2 rounded-xl border border-[color:var(--card-border)] bg-[color:var(--surface-elevated)] px-4 text-sm font-medium",
+                  "glass-input flex h-11 w-full items-center justify-between gap-2 rounded-xl px-4 text-sm font-medium",
                   "text-[color:var(--text-primary)] opacity-70"
                 )}
                 aria-disabled
@@ -205,7 +205,7 @@ export function PracticeSetupCard({ game, onGameChange, onGameCreated }: Practic
 
           <div className="space-y-3">
             <Label>AI difficulty</Label>
-            <div className="rounded-2xl border border-[color:var(--card-border)] bg-[color:var(--surface-muted)]/60 p-1.5">
+            <div className="glass-container">
               <div className="grid grid-cols-3 gap-1">
                 {DIFFICULTY_OPTIONS.map((option) => {
                   const isSelected = option.value === difficulty;
@@ -215,23 +215,25 @@ export function PracticeSetupCard({ game, onGameChange, onGameCreated }: Practic
                       type="button"
                       onClick={() => setDifficulty(option.value)}
                       className={cn(
-                        "inline-flex items-center justify-center rounded-xl px-3 py-2 text-sm font-semibold transition-all duration-200",
-                        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--focus-ring)] focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--surface-base)]",
+                        "relative inline-flex items-center justify-center rounded-xl px-4 py-3 text-sm font-semibold transition-all duration-300",
+                        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent",
                         isSelected
-                          ? cn(option.selectedClass, "-translate-y-0.5 shadow-xl")
-                          : "bg-[color:var(--surface-muted)]/50 text-[color:var(--text-secondary)] shadow-inner hover:bg-[color:var(--surface-muted)]/80 hover:text-[color:var(--text-primary)]"
+                          ? option.value === AIDifficulty.HARD
+                            ? "glass-red text-white scale-[1.02] border border-red-400/30"
+                            : option.value === AIDifficulty.EASY
+                            ? "glass-green text-white scale-[1.02] border border-green-400/30"
+                            : "glass-selected bg-gradient-to-br from-orange-400/20 to-orange-500/20 text-white scale-[1.02] border border-orange-400/30"
+                          : "glass-neutral text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] hover:scale-[1.02] border border-white/10"
                       )}
                       aria-pressed={isSelected}
                     >
+                      <span className="mr-1 text-xs">{option.icon}</span>
                       {option.label}
                     </button>
                   );
                 })}
               </div>
             </div>
-
-
-
           </div>
 
           <div className="flex items-center gap-2">
@@ -243,9 +245,9 @@ export function PracticeSetupCard({ game, onGameChange, onGameCreated }: Practic
             )}
             <Button
               type="button"
-              variant="success"
+              variant="glass-green"
               size="lg"
-              className="flex-1"
+              className="flex-1 h-12 text-base font-bold rounded-xl border-2 border-emerald-400/50 bg-gradient-to-br from-emerald-500/80 to-emerald-600/80 backdrop-blur-xl shadow-[0_8px_32px_rgba(16,185,129,0.4)] hover:from-emerald-400/90 hover:to-emerald-500/90 hover:shadow-[0_12px_40px_rgba(16,185,129,0.5)] hover:scale-105 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
               disabled={!isConnected || isCreating}
               onClick={handleCreateGame}
             >

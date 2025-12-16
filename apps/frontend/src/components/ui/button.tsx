@@ -21,6 +21,14 @@ const buttonVariants = cva(
           "border border-input bg-background hover:bg-accent hover:text-accent-foreground",
         glass:
           "border border-[color:var(--glass-border)] bg-[color:var(--glass-bg)] backdrop-blur-xl shadow-[var(--glass-shadow)] hover:bg-[color:var(--glass-bg)]/90 hover:shadow-[0_12px_40px_rgba(0,0,0,0.15)] transition-shadow",
+        "glass-enhanced":
+          "border border-white/30 bg-white/25 backdrop-blur-xl shadow-[0_8px_32px_rgba(0,0,0,0.12)] hover:bg-white/35 hover:shadow-[0_12px_40px_rgba(0,0,0,0.15)] transition-all duration-300",
+        "glass-green":
+          "border border-emerald-400/30 bg-emerald-500/20 backdrop-blur-xl shadow-[0_8px_32px_rgba(16,185,129,0.25)] hover:bg-emerald-500/30 hover:shadow-[0_12px_40px_rgba(16,185,129,0.35)] hover:scale-105 transition-all duration-300",
+        "glass-red":
+          "border border-red-400/30 bg-red-500/20 backdrop-blur-xl shadow-[0_8px_32px_rgba(239,68,68,0.25)] hover:bg-red-500/30 hover:shadow-[0_12px_40px_rgba(239,68,68,0.35)] hover:scale-105 transition-all duration-300",
+        "glass-circle":
+          "glass-circle border border-white/20 bg-white/10 hover:bg-white/15 hover:scale-105 transition-all duration-300",
         ghost:
           "hover:bg-accent hover:text-accent-foreground",
         success:
