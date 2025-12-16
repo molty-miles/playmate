@@ -24,7 +24,7 @@ const buttonVariants = cva(
         ghost:
           "hover:bg-accent hover:text-accent-foreground",
         success:
-          "bg-success text-white hover:opacity-90",
+          "bg-gradient-to-b from-emerald-500 to-emerald-600 text-white shadow-[0_10px_24px_rgba(16,185,129,0.25),inset_0_1px_0_rgba(255,255,255,0.25)] transition-all hover:from-emerald-400 hover:to-emerald-600 hover:shadow-[0_14px_34px_rgba(16,185,129,0.35),inset_0_1px_0_rgba(255,255,255,0.25)] active:translate-y-px active:shadow-[0_8px_18px_rgba(16,185,129,0.2),inset_0_1px_0_rgba(255,255,255,0.18)]",
         destructive:
           "bg-destructive text-destructive-foreground hover:bg-destructive/90",
       },
