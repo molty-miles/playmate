@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
 export type PracticeGame = "checkers" | "chess";
@@ -113,47 +114,29 @@ export function PracticeSetupCard({ game, onGameChange, onGameCreated }: Practic
 
   return (
     <div className="mx-auto w-full max-w-xl">
-      <Card className="glass-enhanced border-0 shadow-2xl shadow-black/10">
+      <Card className="glass">
         <CardHeader className="space-y-4">
           <div className="space-y-1">
             <CardTitle className="text-2xl">Match setup</CardTitle>
             <CardDescription>Pick a game, choose settings, and start instantly.</CardDescription>
           </div>
 
-          <div className="glass-container">
-            <div className="grid grid-cols-2 gap-1">
-              <button
-                type="button"
-                onClick={() => onGameChange("checkers")}
-                className={cn(
-                  "relative inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition-all duration-300",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent",
-                  game === "checkers"
-                    ? "glass-selected bg-gradient-to-br from-white/20 to-white/10 text-white shadow-[0_8px_32px_rgba(0,0,0,0.15)] scale-[1.02] border border-white/30"
-                    : "glass-neutral text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] hover:scale-[1.02] border border-white/10"
-                )}
-                aria-pressed={game === "checkers"}
-              >
-                <span aria-hidden className="text-lg">⚫</span>
+          <Tabs value={game} onValueChange={(value) => onGameChange(value as PracticeGame)} className="w-full">
+            <TabsList className="w-full justify-between rounded-2xl">
+              <TabsTrigger value="checkers" className="flex-1 justify-center rounded-xl py-3 text-sm font-semibold">
+                <span className="text-base" aria-hidden>
+                  ⚫
+                </span>
                 <span>Checkers</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => onGameChange("chess")}
-                className={cn(
-                  "relative inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold transition-all duration-300",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent",
-                  game === "chess"
-                    ? "glass-selected bg-gradient-to-br from-white/20 to-white/10 text-white shadow-[0_8px_32px_rgba(0,0,0,0.15)] scale-[1.02] border border-white/30"
-                    : "glass-neutral text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] hover:scale-[1.02] border border-white/10"
-                )}
-                aria-pressed={game === "chess"}
-              >
-                <span aria-hidden className="text-lg">♟️</span>
+              </TabsTrigger>
+              <TabsTrigger value="chess" className="flex-1 justify-center rounded-xl py-3 text-sm font-semibold">
+                <span className="text-base" aria-hidden>
+                  ♟️
+                </span>
                 <span>Chess</span>
-              </button>
-            </div>
-          </div>
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
         </CardHeader>
 
         <CardContent className="space-y-6">
