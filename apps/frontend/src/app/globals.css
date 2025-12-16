@@ -320,6 +320,24 @@ a:hover {
     opacity: 0.5;
   }
 
+  .nav-glass {
+    background: var(--nav-bg);
+    backdrop-filter: blur(var(--blur-xl)) saturate(180%);
+    -webkit-backdrop-filter: blur(var(--blur-xl)) saturate(180%);
+    border-bottom: 1px solid var(--nav-border);
+    box-shadow: var(--nav-shadow), inset 0 1px 0 0 var(--glass-highlight);
+    position: relative;
+  }
+
+  .nav-glass::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(to bottom, var(--glass-highlight), transparent 65%);
+    pointer-events: none;
+    opacity: 0.35;
+  }
+
   .card-surface {
     background: var(--card-bg);
     border: 1px solid var(--card-border);

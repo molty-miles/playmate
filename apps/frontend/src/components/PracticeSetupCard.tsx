@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { AIDifficulty, GameMode, MatchmakingType, RuleType } from "@onchain-checkers/shared-types";
 
 import { useExistingSocket } from "@/lib/useSocket";
@@ -67,10 +67,7 @@ export function PracticeSetupCard({ game, onGameChange, onGameCreated }: Practic
   const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const activeDifficulty = useMemo(
-    () => DIFFICULTY_OPTIONS.find((option) => option.value === difficulty),
-    [difficulty]
-  );
+
 
   const handleCreateGame = () => {
     if (!socket) {
@@ -233,18 +230,8 @@ export function PracticeSetupCard({ game, onGameChange, onGameCreated }: Practic
               </div>
             </div>
 
-            {activeDifficulty?.description && (
-              <div
-                className={cn(
-                  "flex items-center justify-center gap-2 rounded-2xl border px-4 py-3 text-sm font-semibold",
-                  activeDifficulty.accentSurfaceClass,
-                  activeDifficulty.accentClass
-                )}
-              >
-                <span aria-hidden>{activeDifficulty.icon}</span>
-                <span>{activeDifficulty.description}</span>
-              </div>
-            )}
+
+
           </div>
 
           <div className="flex items-center gap-2">

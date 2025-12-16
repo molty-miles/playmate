@@ -32,11 +32,11 @@ export function MusicToggleButton({ className }: { className?: string }) {
 
   return (
     <Button
-      variant="ghost"
+      variant="glass"
       size="icon"
       onClick={toggleMusic}
       title={isPlaying ? "Mute music" : "Unmute music"}
-      className={cn("h-8 w-8", className)}
+      className={cn("h-8 w-8 rounded-full", className)}
     >
       {isPlaying ? (
         <Volume2 className="h-4 w-4" />

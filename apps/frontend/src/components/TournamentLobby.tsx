@@ -5,7 +5,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Trophy, Users, Clock, Coins, Loader2, Calendar, Crown, Disc } from "lucide-react";
+import { Trophy, Users, Coins, Loader2, Calendar, Crown, Disc } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAccount } from "wagmi";
 import { CreateTournamentWizard } from "./CreateTournamentWizard";
@@ -131,16 +131,16 @@ export function TournamentLobby({ onTournamentSelected }: TournamentLobbyProps) 
     return (
         <div className="space-y-4">
             {/* Header */}
-            <Card className="bg-zinc-900 border-zinc-700 border rounded-xl">
+            <Card className="glass">
                 <CardHeader className="pb-4 pt-5 px-5">
                     <div className="flex items-center justify-between">
                         <div className="flex items-center gap-2">
                             <Trophy className="h-5 w-5 text-yellow-500" />
-                            <CardTitle className="text-xl text-white font-bold">Tournaments</CardTitle>
+                            <CardTitle className="text-xl">Tournaments</CardTitle>
                         </div>
                         <CreateTournamentWizard />
                     </div>
-                    <CardDescription className="text-sm text-zinc-400 mt-1">
+                    <CardDescription className="mt-1">
                         Compete in Swiss-system tournaments with 5-minute move timers
                     </CardDescription>
                 </CardHeader>
@@ -148,61 +148,61 @@ export function TournamentLobby({ onTournamentSelected }: TournamentLobbyProps) 
 
             {/* Error Display */}
             {error && (
-                <Card className="border border-red-500/60 bg-red-500/10 rounded-xl">
+                <Card className="border border-[color:var(--error)]/60 bg-[color:var(--error)]/5">
                     <CardContent className="flex items-center gap-3 py-4 px-5">
-                        <div className="flex h-2 w-2 rounded-full bg-red-400 animate-pulse" />
-                        <p className="text-sm font-medium text-red-400">{error}</p>
+                        <div className="flex h-2 w-2 rounded-full bg-[color:var(--error)] animate-pulse" />
+                        <p className="text-sm font-medium text-[color:var(--error)]">{error}</p>
                     </CardContent>
                 </Card>
             )}
 
             {/* Tabs */}
             <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)} className="w-full">
-                <TabsList className="grid w-full grid-cols-3 bg-zinc-800 border border-zinc-700">
-                    <TabsTrigger value="upcoming" className="text-sm data-[state=active]:bg-zinc-700 data-[state=active]:text-white">
+                <TabsList className="!grid w-full grid-cols-3">
+                    <TabsTrigger value="upcoming" className="text-sm">
                         Upcoming
                     </TabsTrigger>
-                    <TabsTrigger value="running" className="text-sm data-[state=active]:bg-zinc-700 data-[state=active]:text-white">
+                    <TabsTrigger value="running" className="text-sm">
                         Running
                     </TabsTrigger>
-                    <TabsTrigger value="finished" className="text-sm data-[state=active]:bg-zinc-700 data-[state=active]:text-white">
+                    <TabsTrigger value="finished" className="text-sm">
                         Finished
                     </TabsTrigger>
                 </TabsList>
 
                 <TabsContent value={activeTab} className="mt-4 space-y-3">
                     {loading ? (
-                        <Card className="bg-zinc-900 border-zinc-700 border rounded-xl">
+                        <Card className="glass">
                             <CardContent className="flex items-center justify-center py-16">
                                 <div className="flex items-center gap-3">
-                                    <Loader2 className="h-6 w-6 animate-spin text-zinc-400" />
-                                    <p className="text-sm text-zinc-400">Loading tournaments...</p>
+                                    <Loader2 className="h-6 w-6 animate-spin text-[color:var(--text-muted)]" />
+                                    <p className="text-sm text-[color:var(--text-muted)]">Loading tournaments...</p>
                                 </div>
                             </CardContent>
                         </Card>
                     ) : tournaments.length === 0 ? (
-                        <Card className="bg-zinc-900 border-zinc-700 border rounded-xl">
+                        <Card className="glass">
                             <CardContent className="flex flex-col items-center justify-center py-16 text-center">
-                                <Trophy className="h-12 w-12 text-zinc-500 mb-4" />
-                                <p className="text-sm text-zinc-400 mb-1">No tournaments found</p>
-                                <p className="text-xs text-zinc-500">Check back later for upcoming tournaments</p>
+                                <Trophy className="h-12 w-12 text-[color:var(--text-muted)] mb-4" />
+                                <p className="text-sm text-[color:var(--text-muted)] mb-1">No tournaments found</p>
+                                <p className="text-xs text-[color:var(--text-muted)]">Check back later for upcoming tournaments</p>
                             </CardContent>
                         </Card>
                     ) : (
                         tournaments.map((tournament) => (
                             <Card
                                 key={tournament.id}
-                                className="bg-zinc-900 border-zinc-700 border rounded-xl hover:border-[color:var(--success)]/50 transition-all cursor-pointer p-0"
+                                className="glass hover:border-[color:var(--success)]/40 transition-all cursor-pointer p-0"
                                 onClick={() => onTournamentSelected(tournament.id)}
                             >
                                 <CardHeader className="pb-3 pt-5 px-5">
                                     <div className="flex items-start justify-between mb-2">
-                                        <CardTitle className="text-lg font-bold text-white leading-tight">
+                                        <CardTitle className="text-lg leading-tight">
                                             {tournament.name}
                                         </CardTitle>
                                         {getStatusBadge(tournament.status)}
                                     </div>
-                                    <CardDescription className="text-sm text-zinc-400">
+                                    <CardDescription className="text-sm">
                                         {tournament.status === "running" && (
                                             <span>Round {tournament.currentRound} of {tournament.totalRounds}</span>
                                         )}
@@ -220,11 +220,11 @@ export function TournamentLobby({ onTournamentSelected }: TournamentLobbyProps) 
                                     <div className="flex items-start justify-between mb-4">
                                         {/* Left side - Logistics */}
                                         <div className="flex-1 space-y-2">
-                                            <div className="flex items-center gap-2 text-zinc-400">
+                                            <div className="flex items-center gap-2 text-[color:var(--text-muted)]">
                                                 <Calendar className="h-4 w-4" />
                                                 <span className="text-sm">{formatRelativeDate(tournament.startTime)}</span>
                                             </div>
-                                            <div className="flex items-center gap-2 text-zinc-400">
+                                            <div className="flex items-center gap-2 text-[color:var(--text-muted)]">
                                                 <Users className="h-4 w-4" />
                                                 <span className="text-sm">{tournament.playerCount}/{tournament.maxPlayers} players</span>
                                             </div>
@@ -234,11 +234,13 @@ export function TournamentLobby({ onTournamentSelected }: TournamentLobbyProps) 
                                         <div className="text-right space-y-2">
                                             <div className="flex items-center gap-2 justify-end">
                                                 <Trophy className="h-4 w-4 text-yellow-500" />
-                                                <span className="text-sm font-semibold text-white">${tournament.prizePool}</span>
+                                                <span className="text-sm font-semibold text-[color:var(--text-primary)]">
+                                                    ${tournament.prizePool}
+                                                </span>
                                             </div>
                                             <div className="flex items-center gap-2 justify-end">
                                                 <Coins className="h-4 w-4" />
-                                                <span className="text-sm font-semibold text-white">
+                                                <span className="text-sm font-semibold text-[color:var(--text-primary)]">
                                                     {Number(tournament.entryFee) > 0 ? `${tournament.entryFee} entry` : "Free"}
                                                 </span>
                                             </div>
@@ -246,7 +248,7 @@ export function TournamentLobby({ onTournamentSelected }: TournamentLobbyProps) 
                                     </div>
 
                                     {/* Game Type */}
-                                    <div className="flex items-center gap-2 mb-4 text-zinc-400">
+                                    <div className="flex items-center gap-2 mb-4 text-[color:var(--text-muted)]">
                                         {tournament.gameType === "chess" ? (
                                             <Crown className="h-4 w-4 text-blue-500" />
                                         ) : (
@@ -273,7 +275,7 @@ export function TournamentLobby({ onTournamentSelected }: TournamentLobbyProps) 
                                         <Button
                                             size="sm"
                                             variant="outline"
-                                            className="w-full h-10 font-semibold rounded-xl border-zinc-600 text-zinc-300 hover:bg-zinc-800"
+                                            className="w-full h-10 font-semibold rounded-xl"
                                             onClick={(e) => {
                                                 e.stopPropagation();
                                                 onTournamentSelected(tournament.id);

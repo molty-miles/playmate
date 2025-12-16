@@ -40,7 +40,7 @@ export function ChessFreePlayLobby({ onGameCreated }: ChessFreePlayLobbyProps) {
   const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const activeDifficulty = DIFFICULTY_OPTIONS.find((option) => option.value === difficulty);
+
 
   const handleCreateGame = () => {
     if (!socket) {
@@ -135,11 +135,8 @@ export function ChessFreePlayLobby({ onGameCreated }: ChessFreePlayLobbyProps) {
                 );
               })}
             </div>
-            {activeDifficulty?.description && (
-              <p className="text-xs text-[color:var(--text-secondary)] text-center">
-                {activeDifficulty.description}
-              </p>
-            )}
+
+
           </div>
 
           <div className="flex items-center gap-2">

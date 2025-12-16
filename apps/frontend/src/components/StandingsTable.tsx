@@ -75,9 +75,9 @@ export function StandingsTable({ tournamentId }: StandingsTableProps) {
 
     if (error) {
         return (
-            <Card className="border border-[var(--error)]/60">
-                <CardContent className="flex items-center gap-3 py-3 text-sm font-medium text-white">
-                    <span className="flex h-2 w-2 rounded-full bg-red-400 animate-pulse" />
+            <Card className="border border-[color:var(--error)]/60 bg-[color:var(--error)]/5">
+                <CardContent className="flex items-center gap-3 py-3 text-sm font-medium text-[color:var(--error)]">
+                    <span className="flex h-2 w-2 rounded-full bg-[color:var(--error)] animate-pulse" />
                     {error}
                 </CardContent>
             </Card>

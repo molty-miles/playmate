@@ -288,10 +288,10 @@ export default function Home() {
     <div className="min-h-screen w-full overflow-x-hidden bg-[color:var(--bg-primary)]">
       <header
         className={cn(
-          "sticky top-0 z-30 border-b backdrop-blur-xl transition-all duration-300",
-          "bg-[color:var(--nav-bg)] border-[color:var(--nav-border)]",
-          "shadow-[var(--nav-shadow)]",
-          isGameScreen && "border-transparent shadow-none"
+          "sticky top-0 z-30 transition-all duration-300",
+          isGameScreen
+            ? "border-b border-transparent bg-transparent shadow-none backdrop-blur-none"
+            : "nav-glass"
         )}
       >
         <div className="w-full max-w-7xl mx-auto flex flex-col gap-3 px-4 py-3 md:px-6 md:py-4 md:flex-row md:items-center md:justify-between">
@@ -325,11 +325,11 @@ export default function Home() {
             <div className="flex items-center gap-1.5 md:hidden">
               <MusicToggleButton />
               <Button
-                variant="ghost"
+                variant="glass"
                 size="icon"
                 onClick={toggleTheme}
                 title={`Switch to ${nextThemeLabel} theme`}
-                className="h-8 w-8"
+                className="h-8 w-8 rounded-full"
               >
                 {theme === "light" ? <MoonStar className="h-4 w-4" /> : <SunMedium className="h-4 w-4" />}
               </Button>
@@ -337,7 +337,7 @@ export default function Home() {
               {isConnected ? (
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="icon" className="h-8 w-8 rounded-full p-0">
+                    <Button variant="glass" size="icon" className="h-8 w-8 rounded-full p-0">
                       <Avatar className="h-8 w-8">
                         <AvatarImage src={farcasterProfilePicture || undefined} alt={truncatedAddress} />
                         <AvatarFallback className="text-[10px] font-bold">
@@ -377,7 +377,12 @@ export default function Home() {
                   </DropdownMenuContent>
                 </DropdownMenu>
               ) : (
-                <Button variant="outline" size="sm" className="h-8 gap-1.5" onClick={privyLogin}>
+                <Button
+                  variant="glass"
+                  size="sm"
+                  className="h-8 gap-1.5 rounded-full px-3"
+                  onClick={privyLogin}
+                >
                   <Wallet className="h-4 w-4" />
                   <span className="hidden sm:inline">Connect</span>
                 </Button>
@@ -403,11 +408,11 @@ export default function Home() {
 
             <MusicToggleButton className="h-9 w-9" />
             <Button
-              variant="ghost"
+              variant="glass"
               size="icon"
               onClick={toggleTheme}
               title={`Switch to ${nextThemeLabel} theme`}
-              className="h-9 w-9"
+              className="h-9 w-9 rounded-full"
             >
               {theme === "light" ? <MoonStar className="h-4 w-4" /> : <SunMedium className="h-4 w-4" />}
             </Button>
@@ -415,7 +420,7 @@ export default function Home() {
             {isConnected ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="ghost" size="icon" className="h-9 w-9 rounded-full p-0">
+                  <Button variant="glass" size="icon" className="h-9 w-9 rounded-full p-0">
                     <Avatar className="h-9 w-9">
                       <AvatarImage src={farcasterProfilePicture || undefined} alt={truncatedAddress} />
                       <AvatarFallback className="text-xs font-bold">
@@ -455,7 +460,13 @@ export default function Home() {
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (
-              <Button variant="ghost" size="icon" className="h-9 w-9" onClick={privyLogin} title="Connect Wallet">
+              <Button
+                variant="glass"
+                size="icon"
+                className="h-9 w-9 rounded-full"
+                onClick={privyLogin}
+                title="Connect Wallet"
+              >
                 <Wallet className="h-5 w-5" />
               </Button>
             )}
