@@ -515,9 +515,11 @@ export function CreateTournamentWizard() {
         <>
             <Button
                 onClick={handleOpenDialog}
-                className="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white shadow-lg hover:shadow-xl border border-blue-500/50 transition-all duration-200 font-semibold"
+                variant="outline"
+                size="sm"
+                className="border-zinc-600 text-zinc-300 hover:bg-zinc-800 hover:text-white transition-all duration-200 font-medium"
             >
-                Create Tournament
+                Create
             </Button>
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogContent className="sm:max-w-[600px] bg-[color:var(--card-bg)] border-2 border-[color:var(--border)] shadow-2xl">
