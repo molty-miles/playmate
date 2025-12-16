@@ -142,16 +142,16 @@ DROP INDEX IF EXISTS "idx_games_paused_at";--> statement-breakpoint
 DROP INDEX IF EXISTS "idx_games_status";--> statement-breakpoint
 ALTER TABLE "users" ALTER COLUMN "farcaster_id" DROP NOT NULL;--> statement-breakpoint
 ALTER TABLE "users" ALTER COLUMN "total_earned" DROP DEFAULT;--> statement-breakpoint
-ALTER TABLE "games" ADD COLUMN "game_type" "game_type" DEFAULT 'checkers' NOT NULL;--> statement-breakpoint
-ALTER TABLE "games" ADD COLUMN "active_capture_position" json;--> statement-breakpoint
-ALTER TABLE "games" ADD COLUMN "must_continue_capture" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
-ALTER TABLE "games" ADD COLUMN "draw_offered_by" uuid;--> statement-breakpoint
-ALTER TABLE "games" ADD COLUMN "draw_offered_at" timestamp;--> statement-breakpoint
-ALTER TABLE "games" ADD COLUMN "allowed_opponent" varchar(42);--> statement-breakpoint
-ALTER TABLE "games" ADD COLUMN "is_private" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
-ALTER TABLE "users" ADD COLUMN "username" varchar(255);--> statement-breakpoint
-ALTER TABLE "users" ADD COLUMN "display_name" varchar(255);--> statement-breakpoint
-ALTER TABLE "users" ADD COLUMN "pfp_url" text;--> statement-breakpoint
+ALTER TABLE "games" ADD COLUMN IF NOT EXISTS "game_type" "game_type" DEFAULT 'checkers' NOT NULL;--> statement-breakpoint
+ALTER TABLE "games" ADD COLUMN IF NOT EXISTS "active_capture_position" json;--> statement-breakpoint
+ALTER TABLE "games" ADD COLUMN IF NOT EXISTS "must_continue_capture" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "games" ADD COLUMN IF NOT EXISTS "draw_offered_by" uuid;--> statement-breakpoint
+ALTER TABLE "games" ADD COLUMN IF NOT EXISTS "draw_offered_at" timestamp;--> statement-breakpoint
+ALTER TABLE "games" ADD COLUMN IF NOT EXISTS "allowed_opponent" varchar(42);--> statement-breakpoint
+ALTER TABLE "games" ADD COLUMN IF NOT EXISTS "is_private" integer DEFAULT 0 NOT NULL;--> statement-breakpoint
+ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "username" varchar(255);--> statement-breakpoint
+ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "display_name" varchar(255);--> statement-breakpoint
+ALTER TABLE "users" ADD COLUMN IF NOT EXISTS "pfp_url" text;--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "tournament_evidence_match_id_idx" ON "tournament_evidence" ("match_id");--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "tournament_evidence_type_idx" ON "tournament_evidence" ("evidence_type");--> statement-breakpoint
 CREATE INDEX IF NOT EXISTS "tournament_matches_tournament_id_idx" ON "tournament_matches" ("tournament_id");--> statement-breakpoint
