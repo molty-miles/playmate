@@ -22,7 +22,17 @@ EXCEPTION
  WHEN duplicate_object THEN null;
 END $$;
 --> statement-breakpoint
-ALTER TYPE "rule_type" ADD VALUE 'chess_standard';--> statement-breakpoint
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_type t
+        JOIN pg_enum e ON t.oid = e.enumtypid
+        WHERE t.typname = 'rule_type' AND e.enumlabel = 'chess_standard'
+    ) THEN
+        ALTER TYPE "rule_type" ADD VALUE 'chess_standard';
+    END IF;
+END $$;--> statement-breakpoint
 CREATE TABLE IF NOT EXISTS "tournament_evidence" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,
 	"match_id" uuid NOT NULL,

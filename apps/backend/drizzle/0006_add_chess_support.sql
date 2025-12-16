@@ -17,10 +17,16 @@ END $$;
 --> statement-breakpoint
 
 -- Step 2: Add chess_standard value to rule_type enum
-DO $$ BEGIN
- ALTER TYPE "rule_type" ADD VALUE IF NOT EXISTS 'chess_standard';
-EXCEPTION
- WHEN duplicate_object THEN null;
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_type t
+        JOIN pg_enum e ON t.oid = e.enumtypid
+        WHERE t.typname = 'rule_type' AND e.enumlabel = 'chess_standard'
+    ) THEN
+        ALTER TYPE "rule_type" ADD VALUE 'chess_standard';
+    END IF;
 END $$;
 --> statement-breakpoint
 

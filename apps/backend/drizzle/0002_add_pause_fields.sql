@@ -1,8 +1,14 @@
 -- Add 'paused' status to game_status enum
-DO $$ BEGIN
- ALTER TYPE "game_status" ADD VALUE IF NOT EXISTS 'paused';
-EXCEPTION
- WHEN duplicate_object THEN null;
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1
+        FROM pg_type t
+        JOIN pg_enum e ON t.oid = e.enumtypid
+        WHERE t.typname = 'game_status' AND e.enumlabel = 'paused'
+    ) THEN
+        ALTER TYPE "game_status" ADD VALUE 'paused';
+    END IF;
 END $$;
 --> statement-breakpoint
 
