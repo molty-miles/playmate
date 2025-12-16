@@ -29,10 +29,10 @@ export function ChessLobby({ onGameCreated, onGameJoined }: ChessLobbyProps) {
   const [isCustomStake, setIsCustomStake] = useState(false);
   const [matchmakingType, setMatchmakingType] = useState<MatchmakingType>(MatchmakingType.AUTO);
   const [inviteCode, setInviteCode] = useState("");
-  const [isCreating, setIsCreating] = useState(false);
-  const [isJoining, setIsJoining] = useState(false);
   const [error, setError] = useState<string>("");
   const [createdGame, setCreatedGame] = useState<{ id: string; invite_code?: string } | null>(null);
+  const [isCreating, setIsCreating] = useState(false);
+  const [isJoining, setIsJoining] = useState(false);
 
   useEffect(() => {
     if (typeof window !== "undefined") {
@@ -186,7 +186,7 @@ export function ChessLobby({ onGameCreated, onGameJoined }: ChessLobbyProps) {
       )}
 
       {/* Unified Match Configuration Card */}
-      <Card className="glass">
+      <Card className="glass-enhanced border-0 shadow-2xl shadow-black/10">
         <CardHeader className="pb-4 pt-4">
           <div className="flex items-center gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-gradient-to-br from-amber-500 to-orange-600 shadow-md">
@@ -205,7 +205,7 @@ export function ChessLobby({ onGameCreated, onGameJoined }: ChessLobbyProps) {
             <label className="text-xs font-semibold uppercase tracking-wider text-[color:var(--text-muted)]">
               Stake (USDC)
             </label>
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-4 gap-3">
               {QUICK_STAKES.map((amount) => {
                 const isSelected = !isCustomStake && parseFloat(stake) === amount;
                 return (
@@ -216,13 +216,17 @@ export function ChessLobby({ onGameCreated, onGameJoined }: ChessLobbyProps) {
                       setIsCustomStake(false);
                     }}
                     className={cn(
-                      "relative h-16 rounded-full transition-all duration-200 font-semibold text-sm flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
+                      "relative w-20 h-20 rounded-full transition-all duration-300 font-semibold text-sm flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent",
                       isSelected
-                        ? "bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-lg shadow-amber-500/40 scale-105 focus-visible:ring-amber-500 focus-visible:ring-offset-[color:var(--surface-base)]"
-                        : "bg-gradient-to-br from-amber-400/30 to-orange-500/30 text-[color:var(--text-primary)] shadow-inner hover:from-amber-400/40 hover:to-orange-500/40 border border-amber-400/20 focus-visible:ring-amber-500/50 focus-visible:ring-offset-[color:var(--surface-base)]"
+                        ? "glass-circle-selected-amber text-white scale-110 shadow-[0_8px_25px_rgba(245,158,11,0.5)]"
+                        : "glass-circle text-[color:var(--text-primary)] border border-white/20"
                     )}
+                    style={{
+                      width: "85px",
+                      height: "85px",
+                    }}
                   >
-                    <span className="drop-shadow-sm">${amount}</span>
+                    <span className="drop-shadow-sm text-base font-bold">${amount}</span>
                   </button>
                 );
               })}

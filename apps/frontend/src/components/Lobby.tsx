@@ -324,7 +324,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
       )}
 
       {/* Unified Match Configuration Card */}
-      <Card className="glass">
+      <Card className="glass-enhanced border-0 shadow-2xl shadow-black/10">
         <CardHeader className="pb-4 pt-4">
           <CardTitle className="text-base">Match Configuration</CardTitle>
         </CardHeader>
@@ -336,12 +336,12 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
               Game Rules
             </label>
             <Select value={ruleType} onValueChange={(value) => setRuleType(value as RuleType)}>
-              <SelectTrigger className="h-9">
+              <SelectTrigger className="glass-input h-11 rounded-xl border-0 bg-white/10 backdrop-blur-md">
                 <SelectValue placeholder="Select rule set" />
               </SelectTrigger>
-              <SelectContent>
+              <SelectContent className="glass-enhanced rounded-xl border-0 backdrop-blur-xl">
                 {RULE_OPTIONS.map((rule) => (
-                  <SelectItem key={rule.value} value={rule.value}>
+                  <SelectItem key={rule.value} value={rule.value} className="rounded-lg">
                     <span className="mr-2">{rule.flag}</span>
                     {rule.name}
                   </SelectItem>
@@ -355,7 +355,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
             <label className="text-xs font-semibold uppercase tracking-wider text-[color:var(--text-muted)]">
               Stake (USDC)
             </label>
-            <div className="grid grid-cols-4 gap-2">
+            <div className="grid grid-cols-4 gap-3">
               {QUICK_STAKES.map((amount) => {
                 const isSelected = !isCustomStake && parseFloat(stake) === amount;
                 return (
@@ -366,13 +366,17 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
                       setIsCustomStake(false);
                     }}
                     className={cn(
-                      "relative h-16 rounded-full transition-all duration-200 font-semibold text-sm flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
+                      "relative w-20 h-20 rounded-full transition-all duration-300 font-semibold text-sm flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent",
                       isSelected
-                        ? "bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-lg shadow-emerald-500/40 scale-105 focus-visible:ring-emerald-500 focus-visible:ring-offset-[color:var(--surface-base)]"
-                        : "bg-gradient-to-br from-emerald-400/30 to-teal-500/30 text-[color:var(--text-primary)] shadow-inner hover:from-emerald-400/40 hover:to-teal-500/40 border border-emerald-400/20 focus-visible:ring-emerald-500/50 focus-visible:ring-offset-[color:var(--surface-base)]"
+                        ? "glass-circle-selected text-white scale-110 shadow-[0_8px_25px_rgba(16,185,129,0.5)]"
+                        : "glass-circle text-[color:var(--text-primary)] border border-white/20"
                     )}
+                    style={{
+                      width: "85px",
+                      height: "85px",
+                    }}
                   >
-                    <span className="drop-shadow-sm">${amount}</span>
+                    <span className="drop-shadow-sm text-base font-bold">${amount}</span>
                   </button>
                 );
               })}
@@ -380,7 +384,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
 
             {/* Custom Stake Input */}
             <div className="relative">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--text-muted)] text-sm font-semibold">
+              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--text-muted)] text-sm font-semibold z-10">
                 $
               </span>
               <Input
@@ -393,7 +397,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
                 placeholder="Custom amount"
                 min="1"
                 step="1"
-                className="pl-6 h-10 text-sm font-semibold"
+                className="glass-input pl-6 h-11 text-sm font-semibold rounded-xl border-0 backdrop-blur-md"
               />
             </div>
           </div>
@@ -403,14 +407,14 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
             <label className="text-xs font-semibold uppercase tracking-wider text-[color:var(--text-muted)]">
               Matchmaking
             </label>
-            <div className="flex gap-2 bg-[color:var(--surface-muted)]/40 p-1.5 rounded-lg">
+            <div className="glass-container flex gap-1">
               <button
                 onClick={() => setMatchmakingType(MatchmakingType.AUTO)}
                 className={cn(
-                  "flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-md transition-all duration-200 font-semibold text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
+                  "flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-lg transition-all duration-300 font-semibold text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent",
                   matchmakingType === MatchmakingType.AUTO
-                    ? "bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-md shadow-emerald-500/30 focus-visible:ring-emerald-500 focus-visible:ring-offset-[color:var(--surface-base)]"
-                    : "text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] focus-visible:ring-emerald-400/50 focus-visible:ring-offset-[color:var(--surface-base)]"
+                    ? "glass-green text-white scale-105 border border-emerald-400/30"
+                    : "glass-neutral text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] hover:scale-105 border border-white/10"
                 )}
               >
                 <Users className="h-4 w-4" />
@@ -419,10 +423,10 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
               <button
                 onClick={() => setMatchmakingType(MatchmakingType.INVITE)}
                 className={cn(
-                  "flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-md transition-all duration-200 font-semibold text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
+                  "flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-lg transition-all duration-300 font-semibold text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent",
                   matchmakingType === MatchmakingType.INVITE
-                    ? "bg-gradient-to-br from-emerald-500 to-teal-600 text-white shadow-md shadow-emerald-500/30 focus-visible:ring-emerald-500 focus-visible:ring-offset-[color:var(--surface-base)]"
-                    : "text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] focus-visible:ring-emerald-400/50 focus-visible:ring-offset-[color:var(--surface-base)]"
+                    ? "glass-green text-white scale-105 border border-emerald-400/30"
+                    : "glass-neutral text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] hover:scale-105 border border-white/10"
                 )}
               >
                 <UserPlus className="h-4 w-4" />
@@ -442,7 +446,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
                   onClick={handleCreateGame}
                   disabled={isCreating || !isConnected}
                   size="lg"
-                  className={cn("w-full font-bold", SOLID_SELECTED_BUTTON_CLASSES)}
+                  className="glass-green w-full h-12 text-base font-bold rounded-xl border-2 border-emerald-400/50 bg-gradient-to-br from-emerald-500/80 to-emerald-600/80 backdrop-blur-xl shadow-[0_8px_32px_rgba(16,185,129,0.4)] hover:from-emerald-400/90 hover:to-emerald-500/90 hover:shadow-[0_12px_40px_rgba(16,185,129,0.5)] hover:scale-105 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
                 >
                   {isCreating ? (
                     <>
@@ -470,7 +474,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
               onClick={handleCreateGame}
               disabled={isCreating || !isConnected}
               size="lg"
-              className={cn("w-full font-bold mt-2", SOLID_SELECTED_BUTTON_CLASSES)}
+              className="glass-green w-full h-12 mt-2 text-base font-bold rounded-xl border-2 border-emerald-400/50 bg-gradient-to-br from-emerald-500/80 to-emerald-600/80 backdrop-blur-xl shadow-[0_8px_32px_rgba(16,185,129,0.4)] hover:from-emerald-400/90 hover:to-emerald-500/90 hover:shadow-[0_12px_40px_rgba(16,185,129,0.5)] hover:scale-105 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
             >
               {isCreating ? (
                 <>
@@ -491,7 +495,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
       </Card>
 
       {/* Join Code Section - Demoted */}
-      <Card className="glass border-dashed opacity-90">
+      <Card className="glass-enhanced border-dashed border-white/20 opacity-90">
         <CardHeader className="pb-3 pt-4">
           <CardTitle className="text-sm">Join by Code</CardTitle>
         </CardHeader>
@@ -503,13 +507,14 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
               onChange={(e) => setInviteCode(e.target.value.toUpperCase().slice(0, 8))}
               placeholder="ABCD1234"
               maxLength={8}
-              className="font-mono text-center tracking-wider uppercase h-9 text-sm"
+              className="glass-input font-mono text-center tracking-wider uppercase h-10 text-sm rounded-xl border-0 backdrop-blur-md"
             />
             <Button
               onClick={handleJoinWithCode}
               disabled={isJoining || inviteCode.length !== 8 || !isConnected}
               size="sm"
-              className="shrink-0"
+              variant="glass-enhanced"
+              className="shrink-0 h-10 px-4 rounded-xl font-semibold text-sm border border-white/20 hover:border-white/30 transition-all duration-300"
             >
               {isJoining ? (
                 <>
