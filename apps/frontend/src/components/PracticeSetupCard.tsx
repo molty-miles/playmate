@@ -122,14 +122,14 @@ export function PracticeSetupCard({ game, onGameChange, onGameCreated }: Practic
           </div>
 
           <Tabs value={game} onValueChange={(value) => onGameChange(value as PracticeGame)} className="w-full">
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="checkers" className="flex-1 justify-center rounded-xl py-3 text-sm font-semibold">
+            <TabsList className="!grid w-full grid-cols-2">
+              <TabsTrigger value="checkers" className="gap-2">
                 <span className="text-base" aria-hidden>
                   ⚫
                 </span>
                 <span>Checkers</span>
               </TabsTrigger>
-              <TabsTrigger value="chess" className="flex-1 justify-center rounded-xl py-3 text-sm font-semibold">
+              <TabsTrigger value="chess" className="gap-2">
                 <span className="text-base" aria-hidden>
                   ♟️
                 </span>
@@ -201,11 +201,7 @@ export function PracticeSetupCard({ game, onGameChange, onGameCreated }: Practic
                         "relative inline-flex items-center justify-center rounded-xl px-4 py-3 text-sm font-semibold transition-all duration-300",
                         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent",
                         isSelected
-                          ? option.value === AIDifficulty.HARD
-                            ? "glass-red text-white scale-[1.02] border border-red-400/30"
-                            : option.value === AIDifficulty.EASY
-                              ? "glass-green text-white scale-[1.02] border border-green-400/30"
-                              : "glass-selected bg-gradient-to-br from-orange-400/20 to-orange-500/20 text-white scale-[1.02] border border-orange-400/30"
+                          ? option.selectedClass
                           : "glass-neutral text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] hover:scale-[1.02] border border-white/10"
                       )}
                       aria-pressed={isSelected}

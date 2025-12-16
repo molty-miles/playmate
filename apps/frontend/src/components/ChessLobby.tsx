@@ -20,7 +20,7 @@ interface ChessLobbyProps {
 const QUICK_STAKES = [5, 10, 25, 50];
 
 const SOLID_SELECTED_BUTTON_CLASSES =
-  "border-transparent bg-gradient-to-br from-amber-500 to-orange-600 text-white !shadow-md shadow-amber-500/30 hover:from-amber-600 hover:to-orange-700 hover:!shadow-lg hover:shadow-amber-500/40 focus-visible:ring-amber-500";
+  "border-transparent bg-[#8B4513] text-white !shadow-md shadow-orange-900/30 hover:bg-[#A0522D] hover:!shadow-lg hover:shadow-orange-900/40 focus-visible:ring-[#8B4513]";
 
 export function ChessLobby({ onGameCreated, onGameJoined }: ChessLobbyProps) {
   const { socket, isConnected } = useExistingSocket();
@@ -199,14 +199,14 @@ export function ChessLobby({ onGameCreated, onGameJoined }: ChessLobbyProps) {
           </div>
         </CardHeader>
         <CardContent className="space-y-5 pt-0">
-          
+
           {/* Stake */}
           <div className="space-y-3">
             <label className="text-xs font-semibold uppercase tracking-wider text-[color:var(--text-muted)]">
               Stake (USDC)
             </label>
 
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-nowrap gap-2 overflow-x-auto pb-2 no-scrollbar sm:flex-wrap sm:overflow-visible sm:pb-0">
               {QUICK_STAKES.map((amount) => {
                 const isSelected = !isCustomStake && parseFloat(stake) === amount;
                 return (
@@ -218,7 +218,7 @@ export function ChessLobby({ onGameCreated, onGameJoined }: ChessLobbyProps) {
                       setStake(amount.toString());
                       setIsCustomStake(false);
                     }}
-                    className="min-w-[4.5rem]"
+                    className="min-w-[4.5rem] flex-shrink-0"
                   >
                     ${amount}
                   </ChoiceChip>
@@ -257,8 +257,8 @@ export function ChessLobby({ onGameCreated, onGameJoined }: ChessLobbyProps) {
                 className={cn(
                   "flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-md transition-all duration-200 font-semibold text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
                   matchmakingType === MatchmakingType.AUTO
-                    ? "bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-md shadow-amber-500/30 focus-visible:ring-amber-500 focus-visible:ring-offset-[color:var(--surface-base)]"
-                    : "text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] focus-visible:ring-amber-400/50 focus-visible:ring-offset-[color:var(--surface-base)]"
+                    ? "bg-[#8B4513] text-white shadow-md shadow-orange-900/30 focus-visible:ring-[#8B4513] focus-visible:ring-offset-[color:var(--surface-base)]"
+                    : "text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] focus-visible:ring-[#8B4513]/50 focus-visible:ring-offset-[color:var(--surface-base)]"
                 )}
               >
                 <Users className="h-4 w-4" />
@@ -269,8 +269,8 @@ export function ChessLobby({ onGameCreated, onGameJoined }: ChessLobbyProps) {
                 className={cn(
                   "flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-md transition-all duration-200 font-semibold text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
                   matchmakingType === MatchmakingType.INVITE
-                    ? "bg-gradient-to-br from-amber-500 to-orange-600 text-white shadow-md shadow-amber-500/30 focus-visible:ring-amber-500 focus-visible:ring-offset-[color:var(--surface-base)]"
-                    : "text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] focus-visible:ring-amber-400/50 focus-visible:ring-offset-[color:var(--surface-base)]"
+                    ? "bg-[#8B4513] text-white shadow-md shadow-orange-900/30 focus-visible:ring-[#8B4513] focus-visible:ring-offset-[color:var(--surface-base)]"
+                    : "text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] focus-visible:ring-[#8B4513]/50 focus-visible:ring-offset-[color:var(--surface-base)]"
                 )}
               >
                 <UserPlus className="h-4 w-4" />

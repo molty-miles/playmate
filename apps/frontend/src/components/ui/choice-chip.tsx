@@ -47,13 +47,13 @@ const choiceChipVariants = cva(
       {
         tone: "emerald",
         state: "selected",
-        class: "glass-green bg-emerald-500/20 border-emerald-500/50 shadow-[0_4px_20px_rgba(16,185,129,0.3)] hover:bg-emerald-500/30",
+        class: "bg-emerald-600 text-white border-emerald-500 shadow-md shadow-emerald-900/20 hover:bg-emerald-500",
       },
       {
         tone: "amber",
         state: "selected",
         class:
-          "bg-amber-500/25 backdrop-blur-xl border-amber-400/40 shadow-[0_10px_30px_rgba(245,158,11,0.3)] hover:bg-amber-500/30",
+          "bg-[#8B4513] text-white border-[#A0522D] shadow-md shadow-orange-900/20 hover:bg-[#A0522D]",
       },
     ],
     defaultVariants: {

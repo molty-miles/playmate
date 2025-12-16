@@ -483,7 +483,7 @@ export default function Home() {
               onValueChange={(value) => setPlayGameTab(value as "checkers" | "chess")}
               className="w-full"
             >
-              <TabsList className="grid w-full grid-cols-2">
+              <TabsList className="!grid w-full grid-cols-2">
                 <TabsTrigger value="checkers" className="gap-2">
                   <span className="text-base" aria-hidden>
                     ⚫

@@ -399,29 +399,29 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
             <label className="text-xs font-semibold uppercase tracking-wider text-[color:var(--text-muted)]">
               Matchmaking
             </label>
-            <div className="glass-container flex gap-1">
+            <div className="glass-container flex gap-1 p-1">
               <button
                 onClick={() => setMatchmakingType(MatchmakingType.AUTO)}
                 className={cn(
-                  "flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-lg transition-all duration-300 font-semibold text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent",
+                  "flex-1 flex items-center justify-center gap-2 py-3 px-2 rounded-lg transition-all duration-300 font-semibold text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent",
                   matchmakingType === MatchmakingType.AUTO
-                    ? "glass-green text-white scale-105 border border-emerald-400/30"
-                    : "glass-neutral text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] hover:scale-105 border border-white/10"
+                    ? "bg-emerald-600 text-white shadow-md shadow-emerald-900/20 scale-[1.02]"
+                    : "glass-neutral text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] hover:bg-white/5 border border-transparent"
                 )}
               >
-                <Users className="h-4 w-4" />
+                <Users className="h-4 w-4 shrink-0" />
                 <span>Auto</span>
               </button>
               <button
                 onClick={() => setMatchmakingType(MatchmakingType.INVITE)}
                 className={cn(
-                  "flex-1 flex items-center justify-center gap-2 py-3 px-4 rounded-lg transition-all duration-300 font-semibold text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent",
+                  "flex-1 flex items-center justify-center gap-2 py-3 px-2 rounded-lg transition-all duration-300 font-semibold text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent",
                   matchmakingType === MatchmakingType.INVITE
-                    ? "glass-green text-white scale-105 border border-emerald-400/30"
-                    : "glass-neutral text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] hover:scale-105 border border-white/10"
+                    ? "bg-emerald-600 text-white shadow-md shadow-emerald-900/20 scale-[1.02]"
+                    : "glass-neutral text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] hover:bg-white/5 border border-transparent"
                 )}
               >
-                <UserPlus className="h-4 w-4" />
+                <UserPlus className="h-4 w-4 shrink-0" />
                 <span>Invite</span>
               </button>
             </div>
