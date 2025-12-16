@@ -22,6 +22,20 @@
       "when": 1761529698564,
       "tag": "0002_add_pause_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "5",
+      "when": 1765690280115,
+      "tag": "0003_cold_gorilla_man",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "5",
+      "when": 1765690292261,
+      "tag": "0004_glamorous_cardiac",
+      "breakpoints": true
     }
   ]
 }
