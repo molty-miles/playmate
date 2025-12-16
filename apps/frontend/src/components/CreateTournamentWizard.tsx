@@ -16,6 +16,7 @@ import { cn } from "@/lib/utils";
 import { formatDateTime24h } from "@/lib/dateTime";
 import { toast } from "sonner";
 import { z } from "zod";
+import { useFactoryUSDCApproval } from "@/lib/useFactoryUSDCApproval";
 
 // Zod Schema Definition
 const tournamentSchema = z.object({
@@ -76,7 +77,7 @@ const tournamentSchema = z.object({
     if (data.isPrivate && (!data.passcode || data.passcode.length < 4)) {
         ctx.addIssue({
             code: z.ZodIssueCode.custom,
-                message: "Private tournaments must have a passcode (min 4 chars)",
+            message: "Private tournaments must have a passcode (min 4 chars)",
             path: ["passcode"],
         });
     }
@@ -238,6 +239,17 @@ export function CreateTournamentWizard() {
         hash,
     });
 
+    // USDC approval for prize pool transfer to factory
+    const prizePoolAmount = parseFloat(formData.prizePool) || 0;
+    const {
+        needsApproval,
+        approveAsync,
+        isApproving: isApprovingFactory,
+        isConfirming: isConfirmingApproval,
+        isApprovalConfirmed,
+        refetchAllowance,
+    } = useFactoryUSDCApproval({ amountUSDC: prizePoolAmount });
+
     // TournamentCreated event ABI for decoding
     const TOURNAMENT_CREATED_EVENT = {
         type: 'event' as const,
@@ -369,7 +381,7 @@ export function CreateTournamentWizard() {
     };
     const handleBack = () => setStep(step - 1);
 
-    const handleDeploy = () => {
+    const handleDeploy = async () => {
         if (!FACTORY_ADDRESS) {
             console.error("Factory address not set");
             toast.error("System error: Factory address not configured");
@@ -391,6 +403,25 @@ export function CreateTournamentWizard() {
         try {
             const entryFeeWei = parseUnits(data.entryFee, 6); // USDC uses 6 decimals
             const prizePoolWei = parseUnits(data.prizePool, 6); // USDC uses 6 decimals
+
+            // Check if USDC approval is needed for prize pool
+            if (prizePoolWei > 0n && needsApproval) {
+                console.log('🔓 USDC approval needed for factory, requesting approval...');
+                toast.info("USDC approval required. Please approve the transaction in your wallet.");
+
+                try {
+                    await approveAsync();
+                    toast.success("USDC approved! Now creating tournament...");
+                    // Refetch to update allowance state
+                    await refetchAllowance();
+                    // Small delay to ensure state is updated
+                    await new Promise(resolve => setTimeout(resolve, 1000));
+                } catch (approvalError) {
+                    console.error('❌ Approval failed:', approvalError);
+                    toast.error("USDC approval failed. Please try again.");
+                    return;
+                }
+            }
 
             // Calculate startTime - only if both date and time are provided
             let startTimeUnix = 0n;
@@ -839,13 +870,25 @@ export function CreateTournamentWizard() {
                                     <Button
                                         className="w-full bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white shadow-lg hover:shadow-xl border border-green-500/50 transition-all duration-200 mt-4 font-semibold text-lg py-6"
                                         onClick={handleDeploy}
-                                        disabled={isPending || isConfirming}
+                                        disabled={isPending || isConfirming || isApprovingFactory || isConfirmingApproval}
                                     >
-                                        {isPending || isConfirming ? (
+                                        {isApprovingFactory ? (
+                                            <>
+                                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                                Approving USDC...
+                                            </>
+                                        ) : isConfirmingApproval ? (
+                                            <>
+                                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                                Confirming Approval...
+                                            </>
+                                        ) : isPending || isConfirming ? (
                                             <>
                                                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                                                 Creating...
                                             </>
+                                        ) : needsApproval && prizePoolAmount > 0 ? (
+                                            "Approve USDC & Create Tournament"
                                         ) : (
                                             "Create Tournament"
                                         )}
@@ -865,7 +908,7 @@ export function CreateTournamentWizard() {
                             <Button onClick={handleNext}
                                 className="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white shadow-md hover:shadow-lg transition-all duration-200"
                                 disabled={
-                                    (!formData.name && step === 2) || 
+                                    (!formData.name && step === 2) ||
                                     (step === 3 && (
                                         (formData.registrationMode === "1" && (formData.entryFee === "" || formData.entryFee === "0" || parseFloat(formData.entryFee) <= 0)) ||
                                         (formData.prizePool === "" || formData.prizePool === "0" || parseFloat(formData.prizePool) <= 0)
