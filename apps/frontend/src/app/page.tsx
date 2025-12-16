@@ -478,34 +478,26 @@ export default function Home() {
         {currentView === "play" && (
           <div className="space-y-6">
             {/* Game Type Tabs */}
-            <div className="glass-container inline-flex items-center gap-1.5 w-full p-1">
-              <button
-                onClick={() => setPlayGameTab("checkers")}
-                className={cn(
-                  "flex-1 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg px-6 py-3 text-sm font-semibold transition-all duration-300",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent",
-                  playGameTab === "checkers"
-                    ? "glass-selected bg-gradient-to-br from-white/20 to-white/10 text-white scale-105 border border-white/30 shadow-[0_8px_32px_rgba(0,0,0,0.15)]"
-                    : "glass-neutral text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] hover:scale-105 border border-white/10"
-                )}
-              >
-                <span className="text-lg">⚫</span>
-                <span>Play Checkers</span>
-              </button>
-              <button
-                onClick={() => setPlayGameTab("chess")}
-                className={cn(
-                  "flex-1 inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-lg px-6 py-3 text-sm font-semibold transition-all duration-300",
-                  "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent",
-                  playGameTab === "chess"
-                    ? "glass-selected bg-gradient-to-br from-white/20 to-white/10 text-white scale-105 border border-white/30 shadow-[0_8px_32px_rgba(0,0,0,0.15)]"
-                    : "glass-neutral text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] hover:scale-105 border border-white/10"
-                )}
-              >
-                <span className="text-lg">♟️</span>
-                <span>Play Chess</span>
-              </button>
-            </div>
+            <Tabs
+              value={playGameTab}
+              onValueChange={(value) => setPlayGameTab(value as "checkers" | "chess")}
+              className="w-full"
+            >
+              <TabsList className="w-full justify-between rounded-2xl">
+                <TabsTrigger value="checkers" className="flex-1 justify-center rounded-xl py-3 text-sm font-semibold">
+                  <span className="text-base" aria-hidden>
+                    ⚫
+                  </span>
+                  <span>Checkers</span>
+                </TabsTrigger>
+                <TabsTrigger value="chess" className="flex-1 justify-center rounded-xl py-3 text-sm font-semibold">
+                  <span className="text-base" aria-hidden>
+                    ♟️
+                  </span>
+                  <span>Chess</span>
+                </TabsTrigger>
+              </TabsList>
+            </Tabs>
 
             {/* Lobby Content */}
             {playGameTab === "checkers" ? (

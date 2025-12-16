@@ -8,6 +8,7 @@ import { useExistingSocket } from "@/lib/useSocket";
 import { InviteCodeDisplay } from "./InviteCodeDisplay";
 import { LoadingWave } from "./LoadingWave";
 import { Button } from "@/components/ui/button";
+import { ChoiceChip } from "@/components/ui/choice-chip";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
@@ -37,9 +38,6 @@ const RULE_OPTIONS = [
 ];
 
 const QUICK_STAKES = [5, 10, 25, 50];
-
-const SOLID_SELECTED_BUTTON_CLASSES =
-  "border-transparent bg-gradient-to-br from-emerald-500 to-teal-600 text-white !shadow-md shadow-emerald-500/30 hover:from-emerald-600 hover:to-teal-700 hover:!shadow-lg hover:shadow-emerald-500/40 focus-visible:ring-emerald-500";
 
 export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
   const { socket, isConnected } = useExistingSocket();
@@ -324,7 +322,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
       )}
 
       {/* Unified Match Configuration Card */}
-      <Card className="glass-enhanced border-0 shadow-2xl shadow-black/10">
+      <Card className="glass">
         <CardHeader className="pb-4 pt-4">
           <CardTitle className="text-base">Match Configuration</CardTitle>
         </CardHeader>
@@ -350,34 +348,28 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
             </Select>
           </div>
 
-          {/* Stakes - Poker Chip Style */}
+          {/* Stake */}
           <div className="space-y-3">
             <label className="text-xs font-semibold uppercase tracking-wider text-[color:var(--text-muted)]">
               Stake (USDC)
             </label>
-            <div className="grid grid-cols-4 gap-3">
+
+            <div className="flex flex-wrap gap-2">
               {QUICK_STAKES.map((amount) => {
                 const isSelected = !isCustomStake && parseFloat(stake) === amount;
                 return (
-                  <button
+                  <ChoiceChip
                     key={amount}
+                    tone="emerald"
+                    selected={isSelected}
                     onClick={() => {
                       setStake(amount.toString());
                       setIsCustomStake(false);
                     }}
-                    className={cn(
-                      "relative w-20 h-20 rounded-full transition-all duration-300 font-semibold text-sm flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent",
-                      isSelected
-                        ? "glass-circle-selected text-white scale-110 shadow-[0_8px_25px_rgba(16,185,129,0.5)]"
-                        : "glass-circle text-[color:var(--text-primary)] border border-white/20"
-                    )}
-                    style={{
-                      width: "85px",
-                      height: "85px",
-                    }}
+                    className="min-w-[4.5rem]"
                   >
-                    <span className="drop-shadow-sm text-base font-bold">${amount}</span>
-                  </button>
+                    ${amount}
+                  </ChoiceChip>
                 );
               })}
             </div>
@@ -495,7 +487,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
       </Card>
 
       {/* Join Code Section - Demoted */}
-      <Card className="glass-enhanced border-dashed border-white/20 opacity-90">
+      <Card className="glass border-dashed border-white/20 opacity-90">
         <CardHeader className="pb-3 pt-4">
           <CardTitle className="text-sm">Join by Code</CardTitle>
         </CardHeader>
