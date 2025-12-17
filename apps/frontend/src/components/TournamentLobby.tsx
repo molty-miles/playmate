@@ -84,7 +84,7 @@ export function TournamentLobby({ onTournamentSelected }: TournamentLobbyProps) 
 
     const formatRelativeDate = (dateString: string | null) => {
         if (!dateString) return "Starting now";
-        
+
         const date = new Date(dateString);
         const now = new Date();
         const diffMs = date.getTime() - now.getTime();
@@ -119,17 +119,17 @@ export function TournamentLobby({ onTournamentSelected }: TournamentLobbyProps) 
         }
 
         // Default to a readable date format for future dates
-        return date.toLocaleDateString('en-US', { 
-            month: 'short', 
+        return date.toLocaleDateString('en-US', {
+            month: 'short',
             day: 'numeric',
-            hour: 'numeric', 
-            minute: '2-digit', 
-            hour12: true 
+            hour: 'numeric',
+            minute: '2-digit',
+            hour12: true
         });
     };
 
     return (
-        <div className="space-y-4">
+        <div id="tour-tournaments" className="space-y-4">
             {/* Header */}
             <Card className="glass">
                 <CardHeader className="pb-4 pt-5 px-5">

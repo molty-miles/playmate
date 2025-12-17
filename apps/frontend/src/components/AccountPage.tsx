@@ -64,7 +64,7 @@ export function AccountPage() {
     };
 
     return (
-        <div className="mx-auto w-full max-w-4xl space-y-4 px-3 sm:px-4 md:px-6">
+        <div id="tour-account" className="mx-auto w-full max-w-4xl space-y-4 px-3 sm:px-4 md:px-6">
             {/* Header */}
             <div className="mb-6">
                 <h1 className="text-2xl font-bold text-[color:var(--text-primary)] sm:text-3xl">

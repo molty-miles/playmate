@@ -322,7 +322,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
       )}
 
       {/* Unified Match Configuration Card */}
-      <Card className="glass">
+      <Card id="tour-pvp-match" className="glass">
         <CardHeader className="pb-4 pt-4">
           <CardTitle className="text-base">Match Configuration</CardTitle>
         </CardHeader>

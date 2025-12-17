@@ -21,17 +21,18 @@ export function useMusicControls() {
   const context = useContext(MusicContext);
   if (!context) {
     // Return default values when not in provider (for SSR safety)
-    return { isPlaying: false, toggleMusic: () => {} };
+    return { isPlaying: false, toggleMusic: () => { } };
   }
   return context;
 }
 
 // Standalone toggle button that can be placed anywhere
-export function MusicToggleButton({ className }: { className?: string }) {
+export function MusicToggleButton({ className, id }: { className?: string; id?: string }) {
   const { isPlaying, toggleMusic } = useMusicControls();
 
   return (
     <Button
+      id={id}
       variant="glass"
       size="icon"
       onClick={toggleMusic}
@@ -49,9 +50,8 @@ export function MusicToggleButton({ className }: { className?: string }) {
 
 export function BackgroundMusic({ children }: { children?: ReactNode }) {
   const audioRef = useRef<HTMLAudioElement>(null);
-  const [isPlaying, setIsPlaying] = useState(true);
+  const [isPlaying, setIsPlaying] = useState(false); // Start silent by default
   const [isMounted, setIsMounted] = useState(false);
-  const [showEnablePrompt, setShowEnablePrompt] = useState(false);
   const fadeIntervalRef = useRef<NodeJS.Timeout | null>(null);
 
   // Mount check for client-side only rendering
@@ -87,25 +87,10 @@ export function BackgroundMusic({ children }: { children?: ReactNode }) {
           .then(() => {
             // Successfully started playing, apply fade-in
             fadeIn(audio);
-            setShowEnablePrompt(false);
           })
           .catch((error) => {
-            // Auto-play was blocked (common on mobile)
-            console.log("Auto-play blocked, waiting for user interaction:", error);
-            setShowEnablePrompt(true);
-
-            // Set up one-time click listener to enable audio
-            const enableAudio = () => {
-              audio.play().then(() => {
-                fadeIn(audio);
-                setShowEnablePrompt(false);
-              });
-              document.removeEventListener("click", enableAudio);
-              document.removeEventListener("touchstart", enableAudio);
-            };
-
-            document.addEventListener("click", enableAudio, { once: true });
-            document.addEventListener("touchstart", enableAudio, { once: true });
+            // Auto-play was blocked - this is expected since we start silent
+            console.log("Audio play blocked, user will enable manually:", error);
           });
       }
     } else {
@@ -156,13 +141,12 @@ export function BackgroundMusic({ children }: { children?: ReactNode }) {
 
   const toggleMusic = () => {
     setIsPlaying((prev) => !prev);
-    setShowEnablePrompt(false);
   };
 
   // Don't render until mounted (avoid hydration issues)
   if (!isMounted) {
     return (
-      <MusicContext.Provider value={{ isPlaying: false, toggleMusic: () => {} }}>
+      <MusicContext.Provider value={{ isPlaying: false, toggleMusic: () => { } }}>
         {children}
       </MusicContext.Provider>
     );
@@ -170,47 +154,6 @@ export function BackgroundMusic({ children }: { children?: ReactNode }) {
 
   return (
     <MusicContext.Provider value={{ isPlaying, toggleMusic }}>
-      {/* Enable Sound Prompt (mobile graceful degradation) */}
-      {showEnablePrompt && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-          <div className="bg-[color:var(--surface-base)] rounded-lg p-6 max-w-sm shadow-xl border border-[color:var(--border-subtle)]">
-            <div className="flex flex-col items-center text-center space-y-4">
-              <Volume2 className="h-12 w-12 text-[color:var(--text-accent)]" />
-              <div className="space-y-2">
-                <h3 className="text-lg font-semibold text-[color:var(--text-primary)]">
-                  Enable Background Music
-                </h3>
-                <p className="text-sm text-[color:var(--text-muted)]">
-                  Tap anywhere to start ambient music
-                </p>
-              </div>
-              <Button
-                onClick={() => {
-                  setShowEnablePrompt(false);
-                  if (audioRef.current) {
-                    audioRef.current.play().then(() => {
-                      fadeIn(audioRef.current!);
-                    });
-                  }
-                }}
-                variant="default"
-                className="w-full"
-              >
-                Enable Sound
-              </Button>
-              <Button
-                onClick={toggleMusic}
-                variant="ghost"
-                size="sm"
-                className="text-xs text-[color:var(--text-muted)]"
-              >
-                Keep Muted
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-
       {/* Hidden audio element */}
       <audio ref={audioRef} src="/audio/idea10.mp3" loop preload="auto" />
 

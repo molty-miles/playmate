@@ -47,6 +47,7 @@ const TournamentDetails = dynamic(() => import("@/components/TournamentDetails")
 import { ConnectWallet } from "@/components/ConnectWallet";
 import { MusicToggleButton } from "@/components/BackgroundMusic";
 import { PracticeSetupCard } from "@/components/PracticeSetupCard";
+import { ProductTour } from "@/components/ProductTour";
 import { useTheme } from "@/lib/ThemeContext";
 import { useExistingSocket } from "@/lib/useSocket";
 import { disconnectSocket } from "@/lib/socket";
@@ -396,7 +397,7 @@ export default function Home() {
               onValueChange={(value) => handleSafeNavigation(value as View)}
               className="hidden md:flex"
             >
-              <TabsList>
+              <TabsList id="tour-navigation">
                 {visibleNavItems.map(({ value, label, icon: Icon }) => (
                   <TabsTrigger key={value} value={value} className="gap-2">
                     <Icon className="h-4 w-4" />
@@ -406,7 +407,7 @@ export default function Home() {
               </TabsList>
             </Tabs>
 
-            <MusicToggleButton className="h-9 w-9" />
+            <MusicToggleButton id="tour-music-toggle" className="h-9 w-9" />
             <Button
               variant="glass"
               size="icon"
@@ -551,6 +552,9 @@ export default function Home() {
           />
         )}
       </main>
+
+      {/* Product Tour */}
+      <ProductTour currentView={currentView} />
 
       {/* Forfeiture Warning Dialog */}
       {showNavigationWarning && (

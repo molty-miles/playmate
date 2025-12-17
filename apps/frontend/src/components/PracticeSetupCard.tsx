@@ -37,17 +37,15 @@ const DIFFICULTY_OPTIONS = [
       "bg-gradient-to-b from-green-500 to-green-600 text-white shadow-[0_14px_34px_rgba(34,197,94,0.35)] ring-1 ring-white/10",
     accentClass: "text-green-600 dark:text-green-400",
     accentSurfaceClass: "border-green-500/30 bg-green-500/10",
-    icon: "🟢",
   },
   {
     value: AIDifficulty.MEDIUM,
     label: "Medium",
     description: "A balanced challenge.",
     selectedClass:
-      "bg-gradient-to-b from-orange-500 to-orange-600 text-white shadow-[0_14px_34px_rgba(249,115,22,0.35)] ring-1 ring-white/10",
-    accentClass: "text-orange-600 dark:text-orange-400",
-    accentSurfaceClass: "border-orange-500/30 bg-orange-500/10",
-    icon: "🟠",
+      "bg-gradient-to-b from-yellow-500 to-yellow-600 text-white shadow-[0_14px_34px_rgba(234,179,8,0.35)] ring-1 ring-white/10",
+    accentClass: "text-yellow-600 dark:text-yellow-400",
+    accentSurfaceClass: "border-yellow-500/30 bg-yellow-500/10",
   },
   {
     value: AIDifficulty.HARD,
@@ -57,7 +55,6 @@ const DIFFICULTY_OPTIONS = [
       "bg-gradient-to-b from-red-500 to-red-600 text-white shadow-[0_16px_40px_rgba(239,68,68,0.45)] ring-1 ring-white/10",
     accentClass: "text-red-600 dark:text-red-400",
     accentSurfaceClass: "border-red-500/30 bg-red-500/10",
-    icon: "🔴",
   },
 ];
 
@@ -206,7 +203,6 @@ export function PracticeSetupCard({ game, onGameChange, onGameCreated }: Practic
                       )}
                       aria-pressed={isSelected}
                     >
-                      <span className="mr-1 text-xs">{option.icon}</span>
                       {option.label}
                     </button>
                   );
