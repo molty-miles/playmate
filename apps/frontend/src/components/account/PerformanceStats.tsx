@@ -56,11 +56,11 @@ export function PerformanceStats() {
             if (response.ok) {
                 const result = await response.json();
                 const data = result.data || {};
-                setStats({
-                    ...stats,
+                setStats((prevStats) => ({
+                    ...prevStats,
                     ...data,
                     recentGames: data.recentGames || [],
-                });
+                }));
             }
         } catch (error) {
             console.error("Error fetching stats:", error);
