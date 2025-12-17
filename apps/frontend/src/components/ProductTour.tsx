@@ -69,77 +69,91 @@ const tourStyles: Partial<Styles> = {
     },
 };
 
-const tourSteps: Step[] = [
-    {
-        target: "#tour-navigation",
-        title: "🧭 Navigation",
-        content: (
-            <div>
-                <p className="mb-2">Navigate between different sections of the app:</p>
-                <ul className="list-disc pl-4 space-y-1 text-sm opacity-90">
-                    <li><strong>Play</strong> – Create or join PvP matches</li>
-                    <li><strong>Tournaments</strong> – Compete for prizes</li>
-                    <li><strong>Practice</strong> – Train against AI</li>
-                    <li><strong>Live Game</strong> – Watch ongoing matches</li>
-                    <li><strong>Account</strong> – Manage wallet & stats</li>
-                </ul>
-            </div>
-        ),
-        placement: "bottom",
-        disableBeacon: true,
-    },
-    {
-        target: "#tour-pvp-match",
-        title: "⚔️ Create PvP Match",
-        content: (
-            <div>
-                <p className="mb-2">Challenge other players for USDC stakes:</p>
-                <ul className="list-disc pl-4 space-y-1 text-sm opacity-90">
-                    <li>Choose between <strong>Checkers</strong> or <strong>Chess</strong></li>
-                    <li>Select game rules (American, International, etc.)</li>
-                    <li>Set your stake amount</li>
-                    <li>Pick <strong>Quick Match</strong> or create a <strong>Private Game</strong> with invite code</li>
-                </ul>
-            </div>
-        ),
-        placement: "top",
-        disableBeacon: true,
-    },
-    {
-        target: "#tour-tournaments",
-        title: "🏆 Tournaments",
-        content: (
-            <div>
-                <p className="mb-2">Compete in organized tournaments:</p>
-                <ul className="list-disc pl-4 space-y-1 text-sm opacity-90">
-                    <li><strong>Create</strong> your own tournament with custom settings</li>
-                    <li><strong>Register</strong> for upcoming tournaments</li>
-                    <li>View <strong>brackets</strong> and <strong>standings</strong></li>
-                    <li>Watch <strong>live games</strong> and cheer for players</li>
-                </ul>
-            </div>
-        ),
-        placement: "top",
-        disableBeacon: true,
-    },
-    {
-        target: "#tour-account",
-        title: "👤 Account Settings",
-        content: (
-            <div>
-                <p className="mb-2">Manage your profile and funds:</p>
-                <ul className="list-disc pl-4 space-y-1 text-sm opacity-90">
-                    <li><strong>Performance Stats</strong> – Win rate, streaks, achievements</li>
-                    <li><strong>Deposit</strong> – Add USDC to play</li>
-                    <li><strong>Withdraw</strong> – Cash out winnings</li>
-                    <li><strong>Export Private Key</strong> – Backup your social login wallet</li>
-                </ul>
-            </div>
-        ),
-        placement: "top",
-        disableBeacon: true,
-    },
-    {
+// Dynamic steps based on current view
+const getTourSteps = (currentView: string): Step[] => {
+    const baseSteps = [
+        {
+            target: "#tour-navigation",
+            title: "🧭 Navigation",
+            content: (
+                <div>
+                    <p className="mb-2">Navigate between different sections of the app:</p>
+                    <ul className="list-disc pl-4 space-y-1 text-sm opacity-90">
+                        <li><strong>Play</strong> – Create or join PvP matches</li>
+                        <li><strong>Tournaments</strong> – Compete for prizes</li>
+                        <li><strong>Practice</strong> – Train against AI</li>
+                        <li><strong>Live Game</strong> – Watch ongoing matches</li>
+                        <li><strong>Account</strong> – Manage wallet & stats</li>
+                    </ul>
+                </div>
+            ),
+            placement: "bottom" as const,
+            disableBeacon: true,
+        },
+        {
+            target: "#tour-pvp-match",
+            title: "⚔️ Create PvP Match",
+            content: (
+                <div>
+                    <p className="mb-2">Challenge other players for USDC stakes:</p>
+                    <ul className="list-disc pl-4 space-y-1 text-sm opacity-90">
+                        <li>Choose between <strong>Checkers</strong> or <strong>Chess</strong></li>
+                        <li>Select game rules (American, International, etc.)</li>
+                        <li>Set your stake amount</li>
+                        <li>Pick <strong>Quick Match</strong> or create a <strong>Private Game</strong> with invite code</li>
+                    </ul>
+                </div>
+            ),
+            placement: "top" as const,
+            disableBeacon: true,
+        }
+    ];
+
+    // Add view-specific steps
+    const viewSpecificSteps: Step[] = [];
+
+    if (currentView === "tournaments") {
+        viewSpecificSteps.push({
+            target: "#tour-tournaments",
+            title: "🏆 Tournaments",
+            content: (
+                <div>
+                    <p className="mb-2">Compete in organized tournaments:</p>
+                    <ul className="list-disc pl-4 space-y-1 text-sm opacity-90">
+                        <li><strong>Create</strong> your own tournament with custom settings</li>
+                        <li><strong>Register</strong> for upcoming tournaments</li>
+                        <li>View <strong>brackets</strong> and <strong>standings</strong></li>
+                        <li>Watch <strong>live games</strong> and cheer for players</li>
+                    </ul>
+                </div>
+            ),
+            placement: "top" as const,
+            disableBeacon: true,
+        });
+    }
+
+    if (currentView === "account") {
+        viewSpecificSteps.push({
+            target: "#tour-account",
+            title: "👤 Account Settings",
+            content: (
+                <div>
+                    <p className="mb-2">Manage your profile and funds:</p>
+                    <ul className="list-disc pl-4 space-y-1 text-sm opacity-90">
+                        <li><strong>Performance Stats</strong> – Win rate, streaks, achievements</li>
+                        <li><strong>Deposit</strong> – Add USDC to play</li>
+                        <li><strong>Withdraw</strong> – Cash out winnings</li>
+                        <li><strong>Export Private Key</strong> – Backup your social login wallet</li>
+                    </ul>
+                </div>
+            ),
+            placement: "top" as const,
+            disableBeacon: true,
+        });
+    }
+
+    // Always include music toggle (it's always visible)
+    viewSpecificSteps.push({
         target: "#tour-music-toggle",
         title: "🎵 Ambient Music",
         content: (
@@ -150,10 +164,12 @@ const tourSteps: Step[] = [
                 </p>
             </div>
         ),
-        placement: "bottom",
+        placement: "bottom" as const,
         disableBeacon: true,
-    },
-];
+    });
+
+    return [...baseSteps, ...viewSpecificSteps];
+};
 
 interface ProductTourProps {
     currentView: string;
@@ -163,10 +179,16 @@ export function ProductTour({ currentView }: ProductTourProps) {
     const [runTour, setRunTour] = useState(false);
     const [stepIndex, setStepIndex] = useState(0);
     const [isMounted, setIsMounted] = useState(false);
+    const [tourSteps, setTourSteps] = useState<Step[]>(getTourSteps(currentView));
 
     useEffect(() => {
         setIsMounted(true);
     }, []);
+
+    // Update tour steps when currentView changes
+    useEffect(() => {
+        setTourSteps(getTourSteps(currentView));
+    }, [currentView]);
 
     useEffect(() => {
         if (!isMounted) return;
@@ -191,7 +213,7 @@ export function ProductTour({ currentView }: ProductTourProps) {
     const handleJoyrideCallback = (data: CallBackProps) => {
         const { status, action, index, type } = data;
 
-        // Handle step changes
+        // Handle step changes with error handling
         if (type === "step:after") {
             setStepIndex(index + 1);
         }
@@ -206,6 +228,13 @@ export function ProductTour({ currentView }: ProductTourProps) {
         if (action === "close") {
             setRunTour(false);
             localStorage.setItem(TOUR_STORAGE_KEY, "true");
+        }
+
+        // Handle errors - continue tour if step fails
+        if (type === "error") {
+            console.warn("Joyride step error, continuing tour...");
+            // Try to continue to next step on error
+            setStepIndex(index + 1);
         }
     };
 

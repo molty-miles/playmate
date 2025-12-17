@@ -12,6 +12,7 @@ import { cn, getTimeSince } from "@/lib/utils";
 import { formatDateTime24h } from "@/lib/dateTime";
 import { useVirtualizer } from "@tanstack/react-virtual";
 import { Users, Trophy, Clock, Coins, Loader2, Calendar, Gamepad2 } from "lucide-react";
+import { ErrorBoundary } from "./ErrorBoundary";
 
 interface Tournament {
     id: string;
@@ -72,25 +73,42 @@ export function LiveGamePage({ onGameJoined, onTournamentSelected }: LiveGamePag
     // Fetch pending games
     useEffect(() => {
         let cancelled = false;
+        let timeoutId: NodeJS.Timeout;
 
         const fetchGames = async () => {
             try {
                 setIsLoadingGames(true);
+                
+                // Add timeout to prevent hanging requests
+                const controller = new AbortController();
+                timeoutId = setTimeout(() => controller.abort(), 10000);
+                
                 const response = await fetch(
-                    `${process.env.NEXT_PUBLIC_API_URL}/api/games/active`
+                    `${process.env.NEXT_PUBLIC_API_URL}/api/games/active`,
+                    { signal: controller.signal }
                 );
 
-                if (!response.ok) return;
+                clearTimeout(timeoutId);
+
+                if (!response.ok) {
+                    console.warn(`Failed to fetch games: ${response.status} ${response.statusText}`);
+                    return;
+                }
 
                 const data = await response.json();
                 const payload = data?.data ?? data;
                 const gamesList: Game[] = payload?.games ?? [];
+                
                 if (!cancelled) {
                     updateGames(gamesList);
                 }
             } catch (error) {
-                console.error("Error fetching active games:", error);
+                // Only log non-abort errors to avoid noise
+                if (error instanceof Error && error.name !== 'AbortError') {
+                    console.error("Error fetching active games:", error);
+                }
             } finally {
+                if (timeoutId) clearTimeout(timeoutId);
                 if (!cancelled) {
                     setIsLoadingGames(false);
                 }
@@ -101,21 +119,34 @@ export function LiveGamePage({ onGameJoined, onTournamentSelected }: LiveGamePag
 
         return () => {
             cancelled = true;
+            if (timeoutId) clearTimeout(timeoutId);
         };
     }, [updateGames]);
 
     // Fetch tournaments with registration status
     useEffect(() => {
         let cancelled = false;
+        let timeoutId: NodeJS.Timeout;
 
         const fetchTournaments = async () => {
             try {
                 setIsLoadingTournaments(true);
+                
+                // Add timeout to prevent hanging requests
+                const controller = new AbortController();
+                timeoutId = setTimeout(() => controller.abort(), 10000);
+                
                 const response = await fetch(
-                    `${process.env.NEXT_PUBLIC_API_URL}/api/tournaments`
+                    `${process.env.NEXT_PUBLIC_API_URL}/api/tournaments`,
+                    { signal: controller.signal }
                 );
 
-                if (!response.ok) return;
+                clearTimeout(timeoutId);
+
+                if (!response.ok) {
+                    console.warn(`Failed to fetch tournaments: ${response.status} ${response.statusText}`);
+                    return;
+                }
 
                 const data = await response.json();
                 const tournamentsList: Tournament[] = data?.data ?? data ?? [];
@@ -133,8 +164,12 @@ export function LiveGamePage({ onGameJoined, onTournamentSelected }: LiveGamePag
                     }));
                 }
             } catch (error) {
-                console.error("Error fetching tournaments:", error);
+                // Only log non-abort errors to avoid noise
+                if (error instanceof Error && error.name !== 'AbortError') {
+                    console.error("Error fetching tournaments:", error);
+                }
             } finally {
+                if (timeoutId) clearTimeout(timeoutId);
                 if (!cancelled) {
                     setIsLoadingTournaments(false);
                 }
@@ -145,13 +180,30 @@ export function LiveGamePage({ onGameJoined, onTournamentSelected }: LiveGamePag
 
         return () => {
             cancelled = true;
+            if (timeoutId) clearTimeout(timeoutId);
         };
     }, []);
 
     // Update socket ref when socket changes
     useEffect(() => {
         socketRef.current = socket;
+        
+        // Cleanup any existing listeners when socket changes
+        if (socketRef.current) {
+            // Force cleanup of potential duplicate listeners
+            socketRef.current.removeAllListeners("active_games_snapshot");
+        }
     }, [socket]);
+
+    // Cleanup on unmount
+    useEffect(() => {
+        return () => {
+            // Cleanup socket listeners on unmount
+            if (socketRef.current) {
+                socketRef.current.removeAllListeners("active_games_snapshot");
+            }
+        };
+    }, []);
 
     // Listen for real-time game updates
     useEffect(() => {
@@ -159,14 +211,27 @@ export function LiveGamePage({ onGameJoined, onTournamentSelected }: LiveGamePag
         if (!currentSocket || !isConnected) return;
 
         const handleSnapshot = (payload: { games: Game[] }) => {
-            updateGames(payload?.games ?? []);
-            setIsLoadingGames(false);
+            try {
+                updateGames(payload?.games ?? []);
+                setIsLoadingGames(false);
+            } catch (error) {
+                console.error("Error handling games snapshot:", error);
+            }
         };
 
-        currentSocket.on("active_games_snapshot", handleSnapshot);
+        // Add error handling around socket event registration
+        try {
+            currentSocket.on("active_games_snapshot", handleSnapshot);
+        } catch (error) {
+            console.error("Error registering socket event listener:", error);
+        }
 
         return () => {
-            currentSocket.off("active_games_snapshot", handleSnapshot);
+            try {
+                currentSocket.off("active_games_snapshot", handleSnapshot);
+            } catch (error) {
+                console.error("Error cleaning up socket event listener:", error);
+            }
         };
     }, [isConnected, updateGames]);
 
@@ -182,7 +247,7 @@ export function LiveGamePage({ onGameJoined, onTournamentSelected }: LiveGamePag
         }
     };
 
-    // Virtual scrolling for game list
+    // Virtual scrolling for game list - with error handling
     const gamesVirtualizer = useVirtualizer({
         count: games.length,
         getScrollElement: () => gamesParentRef.current,
@@ -190,20 +255,39 @@ export function LiveGamePage({ onGameJoined, onTournamentSelected }: LiveGamePag
         overscan: 5,
     });
 
-    const refreshData = async () => {
+    // Memoize virtual items to prevent unnecessary re-renders
+    const virtualItems = gamesVirtualizer.getVirtualItems();
+    
+    // Error boundary for virtual scrolling
+    if (gamesVirtualizer.getTotalSize() === 0 && games.length > 0) {
+        console.warn("Virtual scrolling calculation issue detected");
+    }
+
+    const refreshData = useCallback(async () => {
         setIsLoadingGames(true);
         setIsLoadingTournaments(true);
 
         try {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 10000);
+
             const [gamesRes, tournamentsRes] = await Promise.all([
-                fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/games/active`),
-                fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/tournaments`)
+                fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/games/active`, {
+                    signal: controller.signal
+                }),
+                fetch(`${process.env.NEXT_PUBLIC_API_URL}/api/tournaments`, {
+                    signal: controller.signal
+                })
             ]);
+
+            clearTimeout(timeoutId);
 
             if (gamesRes.ok) {
                 const data = await gamesRes.json();
                 const payload = data?.data ?? data;
                 updateGames(payload?.games ?? []);
+            } else {
+                console.warn("Failed to refresh games data");
             }
 
             if (tournamentsRes.ok) {
@@ -212,14 +296,18 @@ export function LiveGamePage({ onGameJoined, onTournamentSelected }: LiveGamePag
                 const openTournaments = tournamentsList.filter(t => t.status === "registration");
                 setTournaments(openTournaments);
                 setStats(prev => ({ ...prev, openTournaments: openTournaments.length }));
+            } else {
+                console.warn("Failed to refresh tournaments data");
             }
         } catch (error) {
-            console.error("Error refreshing data:", error);
+            if (error instanceof Error && error.name !== 'AbortError') {
+                console.error("Error refreshing data:", error);
+            }
         } finally {
             setIsLoadingGames(false);
             setIsLoadingTournaments(false);
         }
-    };
+    }, [updateGames]);
 
     const renderPvPMatchCard = (game: Game) => {
         const player1Short = game.player1_id
@@ -389,7 +477,8 @@ export function LiveGamePage({ onGameJoined, onTournamentSelected }: LiveGamePag
     const isLoading = isLoadingGames || isLoadingTournaments;
 
     return (
-        <div className="mx-auto w-full max-w-7xl space-y-6 px-3 sm:px-4 md:px-6 lg:px-8">
+        <ErrorBoundary>
+            <div className="mx-auto w-full max-w-7xl space-y-6 px-3 sm:px-4 md:px-6 lg:px-8">
             {/* Stats Summary */}
             <div className="no-scrollbar flex gap-4 overflow-x-auto pb-2 lg:grid lg:grid-cols-3 lg:gap-4 lg:overflow-visible">
                 <Card className="p-4 sm:p-5 flex-shrink-0 min-w-[180px] lg:min-w-0">
@@ -530,7 +619,7 @@ export function LiveGamePage({ onGameJoined, onTournamentSelected }: LiveGamePag
                                         position: 'relative',
                                     }}
                                 >
-                                    {gamesVirtualizer.getVirtualItems().map((virtualItem) => (
+                                    {virtualItems.map((virtualItem) => (
                                         <div
                                             key={virtualItem.key}
                                             style={{
@@ -542,7 +631,13 @@ export function LiveGamePage({ onGameJoined, onTournamentSelected }: LiveGamePag
                                             }}
                                         >
                                             <div className="pb-3">
-                                                {renderPvPMatchCard(games[virtualItem.index])}
+                                                {games[virtualItem.index] ? (
+                                                    renderPvPMatchCard(games[virtualItem.index])
+                                                ) : (
+                                                    <div className="text-center p-4 text-[color:var(--text-muted)]">
+                                                        Loading game...
+                                                    </div>
+                                                )}
                                             </div>
                                         </div>
                                     ))}
@@ -618,6 +713,7 @@ export function LiveGamePage({ onGameJoined, onTournamentSelected }: LiveGamePag
                     )}
                 </TabsContent>
             </Tabs>
-        </div>
+            </div>
+        </ErrorBoundary>
     );
 }
