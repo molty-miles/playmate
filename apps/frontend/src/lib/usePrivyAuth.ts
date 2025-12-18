@@ -116,11 +116,11 @@ function usePrivyAuthEnabled(): UsePrivyAuthReturn {
         // Extract Farcaster-specific data if available
         const farcasterData = user.farcaster
             ? {
-                  farcasterFid: user.farcaster.fid ?? undefined,
-                  farcasterUsername: user.farcaster.username || undefined,
-                  farcasterDisplayName: user.farcaster.displayName || undefined,
-                  farcasterPfp: user.farcaster.pfp || undefined,
-              }
+                farcasterFid: user.farcaster.fid ?? undefined,
+                farcasterUsername: user.farcaster.username || undefined,
+                farcasterDisplayName: user.farcaster.displayName || undefined,
+                farcasterPfp: user.farcaster.pfp || undefined,
+            }
             : {};
 
         return {
@@ -159,16 +159,37 @@ function usePrivyAuthEnabled(): UsePrivyAuthReturn {
     /**
      * Ensure user has a connected wallet.
      * - If not authenticated: shows full login modal with social options
-     * - If authenticated but no wallet: shows wallet connection modal
+     * - If authenticated but no wallet: shows wallet connection modal (except in Farcaster)
      * - If authenticated with wallet: does nothing (wallet already connected)
+     * 
+     * In Farcaster frames, the modal can't load due to CSP restrictions.
+     * Users authenticated via Farcaster should already have a wallet from the auto-login flow.
      */
     const ensureWalletConnected = useCallback(() => {
+        // Check if we're in a Farcaster frame (modal won't work there)
+        const isInFarcasterFrame = typeof window !== "undefined" && (
+            window !== window.parent || // in iframe
+            document.referrer.includes("warpcast.com") ||
+            document.referrer.includes("farcaster.xyz")
+        );
+
         if (!authenticated) {
             // Not logged in at all - show full login modal with social options
-            login();
+            // In Farcaster, this will be handled by the auto-login flow
+            if (!isInFarcasterFrame) {
+                login();
+            }
+            // In Farcaster frame, auto-login should trigger automatically
         } else if (!walletAddress) {
-            // Logged in but no wallet connected - prompt to connect wallet
-            connectWallet();
+            // Logged in but no wallet connected
+            if (isInFarcasterFrame) {
+                // In Farcaster, we can't show the modal - log a warning
+                // Users should have a wallet from Farcaster auth
+                console.warn("In Farcaster frame but no wallet connected. Farcaster auth should provide a wallet.");
+            } else {
+                // Outside Farcaster - prompt to connect wallet
+                connectWallet();
+            }
         }
         // If authenticated and has wallet, no action needed
     }, [authenticated, walletAddress, login, connectWallet]);
