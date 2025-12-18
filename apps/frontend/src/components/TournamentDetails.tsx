@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, memo, useMemo } from "react";
+import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -111,6 +112,13 @@ export const TournamentDetails = memo(function TournamentDetails({ tournamentId,
     // Reload when registration completes
     useEffect(() => {
         if (isComplete) {
+            toast.success("Successfully registered for the tournament!");
+            // Optimistic update for immediate feedback
+            setTournament(prev => prev ? ({
+                ...prev,
+                playerCount: prev.playerCount + 1
+            }) : null);
+
             loadTournamentDetails();
             setIsDialogOpen(false);
             resetRegistration();
