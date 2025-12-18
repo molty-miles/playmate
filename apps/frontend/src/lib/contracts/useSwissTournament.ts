@@ -10,8 +10,9 @@ import { useAccount, useWriteContract, useReadContract } from 'wagmi';
 import { keccak256, toBytes } from 'viem';
 
 // Updated ABI from compiled SwissTournament contract
+// Also includes register() functions for SingleEliminationTournament compatibility
 const SWISS_TOURNAMENT_ABI = [
-    // Registration functions
+    // Registration functions - Swiss uses registerPlayer(), SingleElim uses register()
     {
         inputs: [],
         name: 'registerPlayer',
@@ -24,6 +25,21 @@ const SWISS_TOURNAMENT_ABI = [
         name: 'registerPlayer',
         outputs: [],
         stateMutability: 'nonpayable',
+        type: 'function',
+    },
+    // SingleEliminationTournament uses register() instead of registerPlayer()
+    {
+        inputs: [],
+        name: 'register',
+        outputs: [],
+        stateMutability: 'payable',
+        type: 'function',
+    },
+    {
+        inputs: [{ name: 'passcode', type: 'bytes32' }],
+        name: 'register',
+        outputs: [],
+        stateMutability: 'payable',
         type: 'function',
     },
     // Game ID registration
@@ -313,6 +329,7 @@ export function useSwissTournament(tournamentAddress: `0x${string}` | undefined)
     });
 
     // Register player (public tournament, no passcode)
+    // Supports both Swiss (registerPlayer) and SingleElimination (register) contracts
     const registerPlayer = useCallback(
         async () => {
             if (!tournamentAddress) {
@@ -328,15 +345,31 @@ export function useSwissTournament(tournamentAddress: `0x${string}` | undefined)
             try {
                 setError(null);
 
-                const hash = await writeContractAsync({
-                    address: tournamentAddress,
-                    abi: SWISS_TOURNAMENT_ABI,
-                    functionName: 'registerPlayer',
-                    args: [],
-                });
+                // Try registerPlayer() first (Swiss tournaments)
+                try {
+                    const hash = await writeContractAsync({
+                        address: tournamentAddress,
+                        abi: SWISS_TOURNAMENT_ABI,
+                        functionName: 'registerPlayer',
+                        args: [],
+                    });
 
-                console.log('Player registration transaction sent:', hash);
-                return hash;
+                    console.log('Player registration (Swiss) transaction sent:', hash);
+                    return hash;
+                } catch (swissErr: unknown) {
+                    // If registerPlayer fails, try register() for SingleElimination
+                    console.log('registerPlayer() failed, trying register() for SingleElimination...', swissErr);
+
+                    const hash = await writeContractAsync({
+                        address: tournamentAddress,
+                        abi: SWISS_TOURNAMENT_ABI,
+                        functionName: 'register',
+                        args: [],
+                    });
+
+                    console.log('Player registration (SingleElimination) transaction sent:', hash);
+                    return hash;
+                }
             } catch (err: unknown) {
                 const errorMessage = err instanceof Error ? err.message : 'Failed to register player';
                 console.error('Error registering player:', err);
@@ -348,6 +381,7 @@ export function useSwissTournament(tournamentAddress: `0x${string}` | undefined)
     );
 
     // Register player with passcode (private tournament)
+    // Supports both Swiss (registerPlayer) and SingleElimination (register) contracts
     // C-3 FIX: Accept raw bytes32 passcode directly (contract will hash it)
     const registerPlayerWithPasscode = useCallback(
         async (passcodeBytes: `0x${string}`) => {
@@ -364,16 +398,31 @@ export function useSwissTournament(tournamentAddress: `0x${string}` | undefined)
             try {
                 setError(null);
 
-                // Pass the raw bytes32 directly - contract will hash with keccak256(abi.encodePacked(passcode))
-                const hash = await writeContractAsync({
-                    address: tournamentAddress,
-                    abi: SWISS_TOURNAMENT_ABI,
-                    functionName: 'registerPlayer',
-                    args: [passcodeBytes],
-                });
+                // Try registerPlayer(passcode) first (Swiss tournaments)
+                try {
+                    const hash = await writeContractAsync({
+                        address: tournamentAddress,
+                        abi: SWISS_TOURNAMENT_ABI,
+                        functionName: 'registerPlayer',
+                        args: [passcodeBytes],
+                    });
 
-                console.log('Player registration (with passcode) transaction sent:', hash);
-                return hash;
+                    console.log('Player registration with passcode (Swiss) transaction sent:', hash);
+                    return hash;
+                } catch (swissErr: unknown) {
+                    // If registerPlayer fails, try register(passcode) for SingleElimination
+                    console.log('registerPlayer(passcode) failed, trying register(passcode) for SingleElimination...', swissErr);
+
+                    const hash = await writeContractAsync({
+                        address: tournamentAddress,
+                        abi: SWISS_TOURNAMENT_ABI,
+                        functionName: 'register',
+                        args: [passcodeBytes],
+                    });
+
+                    console.log('Player registration with passcode (SingleElimination) transaction sent:', hash);
+                    return hash;
+                }
             } catch (err: unknown) {
                 const errorMessage = err instanceof Error ? err.message : 'Failed to register player';
                 console.error('Error registering player:', err);
