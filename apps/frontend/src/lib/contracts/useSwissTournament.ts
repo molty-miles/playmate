@@ -3,6 +3,7 @@
  * Handles player registration, prize claims, and tournament info
  * 
  * M-01 FIX: Updated ABI to match actual compiled contract
+ * C-4 FIX: Resolved ABI semantic mismatch (round vs bracketSize)
  */
 
 import { useCallback, useState } from 'react';
@@ -61,7 +62,8 @@ const SWISS_TOURNAMENT_ABI = [
             { name: 'name', type: 'string' },
             { name: 'tournamentState', type: 'uint8' },
             { name: 'registeredCount', type: 'uint256' },
-            { name: 'round', type: 'uint256' },
+            // C-4 FIX: This field is 'round' for Swiss but 'bracketSize' for SingleElim
+            { name: 'roundOrBracketSize', type: 'uint256' },
             { name: 'vaultAddress', type: 'address' },
         ],
         stateMutability: 'view',
@@ -246,7 +248,10 @@ interface TournamentInfo {
     name: string;
     state: TournamentState;
     registeredCount: number;
-    currentRound: number;
+    // C-4 FIX: Interpret 4th return value based on tournamentType
+    roundOrBracketSize: number;
+    currentRound?: number; // Only for Swiss, undefined for SingleElim to avoid confusion
+    bracketSize?: number; // Only for SingleElim
     vaultAddress: `0x${string}`;
     // Added from config
     entryFee: bigint;
@@ -254,6 +259,7 @@ interface TournamentInfo {
     maxPlayers: bigint;
     registrationMode: number;
     host: `0x${string}`;
+    tournamentType: number; // 0 = Swiss, 1 = SingleElimination, 2 = RoundRobin
 }
 
 interface PlayerInfo {
@@ -345,29 +351,32 @@ export function useSwissTournament(tournamentAddress: `0x${string}` | undefined)
             try {
                 setError(null);
 
-                // Try registerPlayer() first (Swiss tournaments)
-                try {
-                    const hash = await writeContractAsync({
-                        address: tournamentAddress,
-                        abi: SWISS_TOURNAMENT_ABI,
-                        functionName: 'registerPlayer',
-                        args: [],
-                    });
+                // Use correct function based on tournament type
+                // 1 = SingleElimination (uses register())
+                // 0 = Swiss (uses registerPlayer())
+                const tournamentType = configRaw ? Number(configRaw[0]) : 0;
 
-                    console.log('Player registration (Swiss) transaction sent:', hash);
-                    return hash;
-                } catch (swissErr: unknown) {
-                    // If registerPlayer fails, try register() for SingleElimination
-                    console.log('registerPlayer() failed, trying register() for SingleElimination...', swissErr);
-
+                if (tournamentType === 1) {
+                    // SingleElimination
+                    console.log('Detected SingleElimination tournament, calling register()...');
                     const hash = await writeContractAsync({
                         address: tournamentAddress,
                         abi: SWISS_TOURNAMENT_ABI,
                         functionName: 'register',
                         args: [],
                     });
-
                     console.log('Player registration (SingleElimination) transaction sent:', hash);
+                    return hash;
+                } else {
+                    // Swiss (default) or RoundRobin
+                    console.log('Detected Swiss tournament, calling registerPlayer()...');
+                    const hash = await writeContractAsync({
+                        address: tournamentAddress,
+                        abi: SWISS_TOURNAMENT_ABI,
+                        functionName: 'registerPlayer',
+                        args: [],
+                    });
+                    console.log('Player registration (Swiss) transaction sent:', hash);
                     return hash;
                 }
             } catch (err: unknown) {
@@ -377,7 +386,7 @@ export function useSwissTournament(tournamentAddress: `0x${string}` | undefined)
                 return null;
             }
         },
-        [tournamentAddress, address, writeContractAsync]
+        [tournamentAddress, address, writeContractAsync, configRaw]
     );
 
     // Register player with passcode (private tournament)
@@ -398,29 +407,30 @@ export function useSwissTournament(tournamentAddress: `0x${string}` | undefined)
             try {
                 setError(null);
 
-                // Try registerPlayer(passcode) first (Swiss tournaments)
-                try {
-                    const hash = await writeContractAsync({
-                        address: tournamentAddress,
-                        abi: SWISS_TOURNAMENT_ABI,
-                        functionName: 'registerPlayer',
-                        args: [passcodeBytes],
-                    });
+                // Use correct function based on tournament type
+                const tournamentType = configRaw ? Number(configRaw[0]) : 0;
 
-                    console.log('Player registration with passcode (Swiss) transaction sent:', hash);
-                    return hash;
-                } catch (swissErr: unknown) {
-                    // If registerPlayer fails, try register(passcode) for SingleElimination
-                    console.log('registerPlayer(passcode) failed, trying register(passcode) for SingleElimination...', swissErr);
-
+                if (tournamentType === 1) {
+                    // SingleElimination
+                    console.log('Detected SingleElimination tournament, calling register(passcode)...');
                     const hash = await writeContractAsync({
                         address: tournamentAddress,
                         abi: SWISS_TOURNAMENT_ABI,
                         functionName: 'register',
                         args: [passcodeBytes],
                     });
-
                     console.log('Player registration with passcode (SingleElimination) transaction sent:', hash);
+                    return hash;
+                } else {
+                    // Swiss (default)
+                    console.log('Detected Swiss tournament, calling registerPlayer(passcode)...');
+                    const hash = await writeContractAsync({
+                        address: tournamentAddress,
+                        abi: SWISS_TOURNAMENT_ABI,
+                        functionName: 'registerPlayer',
+                        args: [passcodeBytes],
+                    });
+                    console.log('Player registration with passcode (Swiss) transaction sent:', hash);
                     return hash;
                 }
             } catch (err: unknown) {
@@ -430,7 +440,7 @@ export function useSwissTournament(tournamentAddress: `0x${string}` | undefined)
                 return null;
             }
         },
-        [tournamentAddress, address, writeContractAsync]
+        [tournamentAddress, address, writeContractAsync, configRaw]
     );
 
     // Register game ID for a match
@@ -464,12 +474,20 @@ export function useSwissTournament(tournamentAddress: `0x${string}` | undefined)
     );
 
     // Parse tournament info (merging with config data)
-    const tournamentInfo: TournamentInfo | null = tournamentInfoRaw
-        ? {
+    let tournamentInfo: TournamentInfo | null = null;
+
+    if (tournamentInfoRaw) {
+        const rawType = configRaw ? Number(configRaw[0]) : 0;
+        const rawRoundOrBracket = Number(tournamentInfoRaw[3]);
+
+        tournamentInfo = {
             name: tournamentInfoRaw[0],
             state: tournamentInfoRaw[1] as TournamentState,
             registeredCount: Number(tournamentInfoRaw[2]),
-            currentRound: Number(tournamentInfoRaw[3]),
+            roundOrBracketSize: rawRoundOrBracket,
+            // Logic to interpret the ambiguous field
+            currentRound: rawType === 0 ? rawRoundOrBracket : undefined,
+            bracketSize: rawType === 1 ? rawRoundOrBracket : undefined,
             vaultAddress: tournamentInfoRaw[4] as `0x${string}`,
             // Merge config data (array indices based on ABI order)
             // configRaw: [tournamentType, name, description, maxPlayers, registrationMode, entryFee, startTime, endTime, host, gameAddress, seedingMode, passcodeHash, autoStart, minPlayers, bracketSize]
@@ -478,8 +496,9 @@ export function useSwissTournament(tournamentAddress: `0x${string}` | undefined)
             maxPlayers: configRaw ? configRaw[3] as bigint : 0n,
             registrationMode: configRaw ? Number(configRaw[4]) : 0,
             host: configRaw ? configRaw[8] as `0x${string}` : '0x0000000000000000000000000000000000000000',
-        }
-        : null;
+            tournamentType: rawType,
+        };
+    }
 
     // Parse player info
     const playerInfo: PlayerInfo | null = playerInfoRaw
@@ -517,4 +536,3 @@ export function useSwissTournament(tournamentAddress: `0x${string}` | undefined)
 
 // Export the ABI for use in other components
 export { SWISS_TOURNAMENT_ABI };
-
