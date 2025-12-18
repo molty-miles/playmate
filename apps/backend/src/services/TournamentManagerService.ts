@@ -224,11 +224,13 @@ export class TournamentManagerService {
 
             let tournamentName = `Tournament #${contractTournamentId}`;
             let entryFee = BigInt(0);
+            let prizePool = BigInt(0); // PRIZE POOL FIX: Add prize pool tracking
             let maxPlayers = 16;
             let startTime: Date | null = null;
             let registrationMode = 0;
             let passcodeHash = "0x0000000000000000000000000000000000000000000000000000000000000000";
             let gameAddress = ""; // Will be extracted from contract config
+            let vaultAddress = ""; // Will be extracted from getTournamentInfo
 
             try {
                 const info = await this.publicClient.readContract({
@@ -237,6 +239,11 @@ export class TournamentManagerService {
                     functionName: "getTournamentInfo",
                 });
                 tournamentName = info[0] || tournamentName;
+                // PRIZE POOL FIX: Extract vault address from info[4]
+                if (info[4]) {
+                    vaultAddress = (info[4] as string).toLowerCase();
+                    logger.info(`Found vault address: ${vaultAddress}`);
+                }
             } catch (err) {
                 logger.warn(`Could not fetch tournament info, using default name`, { error: err });
             }
@@ -283,6 +290,29 @@ export class TournamentManagerService {
                 logger.warn(`Could not fetch config, using defaults`, { error: err });
             }
 
+            // PRIZE POOL FIX: Read totalPrizePool from vault contract
+            if (vaultAddress && vaultAddress !== "0x0000000000000000000000000000000000000000") {
+                const VAULT_ABI = [{
+                    inputs: [],
+                    name: "totalPrizePool",
+                    outputs: [{ name: "", type: "uint256" }],
+                    stateMutability: "view",
+                    type: "function"
+                }] as const;
+
+                try {
+                    const vaultPrizePool = await this.publicClient.readContract({
+                        address: vaultAddress as `0x${string}`,
+                        abi: VAULT_ABI,
+                        functionName: "totalPrizePool",
+                    });
+                    prizePool = BigInt(vaultPrizePool || 0);
+                    logger.info(`Read prize pool from vault: ${prizePool.toString()} (${Number(prizePool) / 1_000_000} USDC)`);
+                } catch (err) {
+                    logger.warn(`Could not fetch prize pool from vault ${vaultAddress}`, { error: err });
+                }
+            }
+
             // Game type is now passed from frontend - no need to detect from gameAddress
             // The gameAddress field in the contract is used for GAME_ORACLE_ROLE, not to identify chess vs checkers
             logger.info(`Using game type: ${gameType} (passed from frontend)`);
@@ -304,6 +334,7 @@ export class TournamentManagerService {
                         registration_mode: registrationMode,
                         max_players: maxPlayers,
                         entry_fee: entryFee,
+                        prize_pool: prizePool, // PRIZE POOL FIX: Store prize pool from vault
                         start_time: startTime,
                         passcode_hash: passcodeHash,
                         game_type: gameType, // Update game type from contract
@@ -311,7 +342,7 @@ export class TournamentManagerService {
                     .where(eq(tournaments.id, existingTournament.id))
                     .returning();
 
-                logger.info(`Updated existing tournament ${contractTournamentId} with fresh chain data: entryFee=${entryFee.toString()}, startTime=${startTime?.toISOString()}`);
+                logger.info(`Updated existing tournament ${contractTournamentId} with fresh chain data: entryFee=${entryFee.toString()}, prizePool=${prizePool.toString()}, startTime=${startTime?.toISOString()}`);
                 return updated;
             } else {
                 // INSERT new tournament
@@ -327,6 +358,7 @@ export class TournamentManagerService {
                         registration_mode: registrationMode,
                         max_players: maxPlayers,
                         entry_fee: entryFee,
+                        prize_pool: prizePool, // PRIZE POOL FIX: Store prize pool from vault
                         start_time: startTime,
                         registration_period: 0,
                         status: "registration",
@@ -338,7 +370,7 @@ export class TournamentManagerService {
                     })
                     .returning();
 
-                logger.info(`Synced new tournament ${contractTournamentId} to DB: ${tournament.id}`);
+                logger.info(`Synced new tournament ${contractTournamentId} to DB: ${tournament.id}, prizePool=${prizePool.toString()}`);
                 return tournament;
             }
 

@@ -32,6 +32,9 @@ export function useTournamentRegistration() {
     // Flag to indicate we should proceed to registration when state is ready
     const [pendingRegistration, setPendingRegistration] = useState(false);
 
+    // Flag to track when we're waiting for vault address to be available for approval
+    const [pendingApprovalCheck, setPendingApprovalCheck] = useState(false);
+
     // C-1 FIX: Use tournament-specific USDC approval (approves to vault, not escrow)
     const {
         vaultAddress,
@@ -61,6 +64,7 @@ export function useTournamentRegistration() {
             setError(errorMessage);
             setStep('idle');
             setPendingRegistration(false);
+            setPendingApprovalCheck(false);
         }
     }, [approvalError]);
 
@@ -70,6 +74,7 @@ export function useTournamentRegistration() {
             setError(registrationError);
             setStep('idle');
             setPendingRegistration(false);
+            setPendingApprovalCheck(false);
         }
     }, [registrationError]);
 
@@ -80,6 +85,57 @@ export function useTournamentRegistration() {
             setPendingRegistration(true);
         }
     }, [isApprovalConfirmed, step]);
+
+    // RACE CONDITION FIX: Wait for vault address before proceeding with approval
+    // This effect runs when vaultAddress becomes available after setting tournamentAddress
+    useEffect(() => {
+        if (!pendingApprovalCheck) return;
+        if (!vaultAddress) {
+            console.log('⏳ Waiting for vault address to be fetched...');
+            return; // Still waiting for vault address
+        }
+        if (!tournamentAddress || entryFee <= 0) return;
+
+        const checkAndApprove = async () => {
+            try {
+                console.log('🏦 Vault address available:', vaultAddress);
+
+                // Refetch allowance to check if approval is needed
+                const allowanceResult = await refetchAllowance();
+                const currentAllowance = allowanceResult.data || 0n;
+                const requiredAmount = BigInt(Math.round(entryFee * 1_000_000)); // USDC has 6 decimals
+                const actuallyNeedsApproval = currentAllowance < requiredAmount;
+
+                console.log('🔍 Approval check:', {
+                    currentAllowance: currentAllowance.toString(),
+                    requiredAmount: requiredAmount.toString(),
+                    needsApproval: actuallyNeedsApproval,
+                });
+
+                if (actuallyNeedsApproval) {
+                    console.log('📝 Approval needed, requesting approval to vault:', vaultAddress);
+                    setStep('approving');
+
+                    await approveAsync();
+                    console.log('✅ Approval transaction submitted, waiting for confirmation...');
+                    // Auto-proceed will happen in useEffect when isApprovalConfirmed becomes true
+                } else {
+                    console.log('✅ Already approved (allowance sufficient), setting pending registration');
+                    setPendingRegistration(true);
+                }
+            } catch (err: unknown) {
+                console.error('❌ Approval flow error:', err);
+                const parsedError = parseTransactionError(err);
+                const errorMessage = formatErrorMessage(parsedError);
+                setError(errorMessage);
+                setStep('idle');
+            } finally {
+                setPendingApprovalCheck(false);
+            }
+        };
+
+        checkAndApprove();
+    }, [pendingApprovalCheck, vaultAddress, tournamentAddress, entryFee, refetchAllowance, approveAsync]);
 
     // RACE CONDITION FIX: Execute registration when state is ready
     // This effect runs AFTER tournamentAddress state has been updated
@@ -144,6 +200,8 @@ export function useTournamentRegistration() {
 
             try {
                 setError(null);
+                setPendingApprovalCheck(false);
+                setPendingRegistration(false);
 
                 // Update state - this will trigger re-render and hook update
                 setTournamentAddress(params.tournamentAddress);
@@ -167,32 +225,12 @@ export function useTournamentRegistration() {
                     return;
                 }
 
-                // Wait a tick for vault address to be fetched
-                await new Promise(resolve => setTimeout(resolve, 500));
-
-                // Refetch allowance to check if approval is needed
-                const allowanceResult = await refetchAllowance();
-                const currentAllowance = allowanceResult.data || 0n;
-                const requiredAmount = BigInt(params.entryFeeUSDC * 1_000_000); // USDC has 6 decimals
-                const actuallyNeedsApproval = currentAllowance < requiredAmount;
-
-                console.log('🔍 Approval check:', {
-                    currentAllowance: currentAllowance.toString(),
-                    requiredAmount: requiredAmount.toString(),
-                    needsApproval: actuallyNeedsApproval,
-                });
-
-                if (actuallyNeedsApproval) {
-                    console.log('📝 Approval needed, requesting approval to vault:', vaultAddress);
-                    setStep('approving');
-
-                    await approveAsync();
-                    console.log('✅ Approval transaction submitted, waiting for confirmation...');
-                    // Auto-proceed will happen in useEffect when isApprovalConfirmed becomes true
-                } else {
-                    console.log('✅ Already approved (allowance sufficient), setting pending registration');
-                    setPendingRegistration(true);
-                }
+                // RACE CONDITION FIX: Instead of waiting a fixed time for vault address,
+                // set a flag that the useEffect will pick up once vault address is available
+                console.log('⏳ Initiating approval check, waiting for vault address...');
+                setStep('approving');
+                setPendingApprovalCheck(true);
+                // The useEffect will handle the rest once vaultAddress is available
             } catch (err: unknown) {
                 console.error('❌ Registration flow error:', err);
                 const parsedError = parseTransactionError(err);
@@ -201,7 +239,7 @@ export function useTournamentRegistration() {
                 setStep('idle');
             }
         },
-        [address, approveAsync, refetchAllowance]
+        [address]
     );
 
     const reset = useCallback(() => {
@@ -211,6 +249,7 @@ export function useTournamentRegistration() {
         setEntryFee(0);
         setPasscode(undefined);
         setPendingRegistration(false);
+        setPendingApprovalCheck(false);
     }, []);
 
     return {

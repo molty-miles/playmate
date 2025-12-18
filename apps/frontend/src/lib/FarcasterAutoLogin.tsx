@@ -1,76 +1,73 @@
 "use client";
 
-import { useEffect, useRef, useCallback } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePrivy } from "@privy-io/react-auth";
 import { useLoginToMiniApp } from "@privy-io/react-auth/farcaster";
-import { useFarcasterMiniAppContext } from "./FarcasterMiniAppProvider";
+import miniappSdk from "@farcaster/miniapp-sdk";
 
 /**
- * Component that handles automatic Farcaster Mini App login.
+ * FarcasterAutoLogin - Handles seamless login in Farcaster Mini App context
  * 
- * This component uses Privy's useLoginToMiniApp hook to authenticate
- * users seamlessly when running inside a Farcaster frame.
+ * Based on official Privy starter: https://github.com/privy-io/examples/tree/main/examples/privy-next-farcaster-mini-app
  * 
- * It should be placed inside both PrivyProvider and FarcasterMiniAppProvider.
+ * This component:
+ * 1. Signals the Mini App SDK is ready
+ * 2. Automatically logs in users via Farcaster when in a frame context
+ * 3. Falls back to normal Privy auth outside of Farcaster
  */
 export function FarcasterAutoLogin() {
-    const { ready, authenticated } = usePrivy();
-    const { isInFarcasterFrame, isReady: farcasterReady } = useFarcasterMiniAppContext();
-    const { initLoginToMiniApp, loginToMiniApp } = useLoginToMiniApp();
-    const loginAttemptedRef = useRef(false);
-    const isLoggingInRef = useRef(false);
+  const { ready, authenticated } = usePrivy();
+  const { initLoginToMiniApp, loginToMiniApp } = useLoginToMiniApp();
+  const [isSDKLoaded, setIsSDKLoaded] = useState(false);
+  const loginAttemptedRef = useRef(false);
 
-    const performLogin = useCallback(async () => {
-        if (isLoggingInRef.current) return;
-        isLoggingInRef.current = true;
+  // Signal to Farcaster that the Mini App is ready
+  useEffect(() => {
+    if (miniappSdk && !isSDKLoaded) {
+      setIsSDKLoaded(true);
+      miniappSdk.actions.ready();
+      console.log("🔵 Farcaster Mini App SDK ready");
+    }
+  }, [isSDKLoaded]);
 
-        try {
-            console.log("🔐 Starting Farcaster Mini App login...");
+  // Auto-login when in Farcaster context
+  useEffect(() => {
+    // Only attempt login once, when Privy is ready and user is not authenticated
+    if (!ready || authenticated || loginAttemptedRef.current) {
+      return;
+    }
 
-            // Get nonce from Privy
-            const { nonce } = await initLoginToMiniApp();
-            console.log("📝 Got nonce from Privy");
+    const performLogin = async () => {
+      loginAttemptedRef.current = true;
+      
+      try {
+        console.log("🔐 Starting Farcaster Mini App login...");
+        
+        // Initialize a new login attempt to get a nonce for the Farcaster wallet to sign
+        const { nonce } = await initLoginToMiniApp();
+        console.log("📝 Got nonce from Privy");
+        
+        // Request a signature from Farcaster
+        const result = await miniappSdk.actions.signIn({ nonce });
+        console.log("✍️ Got signature from Farcaster");
+        
+        // Send the received signature from Farcaster to Privy for authentication
+        await loginToMiniApp({
+          message: result.message,
+          signature: result.signature,
+        });
+        
+        console.log("✅ Farcaster Mini App login complete!");
+      } catch (err) {
+        console.error("Farcaster Mini App login failed:", err);
+        // Reset flag to allow retry on next render if needed
+        loginAttemptedRef.current = false;
+      }
+    };
 
-            // Request signature from Farcaster
-            const sdkModule = await import("@farcaster/miniapp-sdk");
-            const sdk = sdkModule.default || sdkModule;
+    performLogin();
+  }, [ready, authenticated, initLoginToMiniApp, loginToMiniApp]);
 
-            const result = await sdk.actions.signIn({ nonce });
-            console.log("✍️ Got signature from Farcaster");
-
-            // Complete login with Privy
-            await loginToMiniApp({
-                message: result.message,
-                signature: result.signature,
-            });
-
-            console.log("✅ Farcaster Mini App login complete!");
-        } catch (err) {
-            console.error("Farcaster Mini App login failed:", err);
-        } finally {
-            isLoggingInRef.current = false;
-        }
-    }, [initLoginToMiniApp, loginToMiniApp]);
-
-    useEffect(() => {
-        // Only attempt login if:
-        // 1. We're in a Farcaster frame
-        // 2. Farcaster SDK is ready
-        // 3. Privy is ready
-        // 4. User is not already authenticated
-        // 5. We haven't already attempted login
-        if (
-            isInFarcasterFrame &&
-            farcasterReady &&
-            ready &&
-            !authenticated &&
-            !loginAttemptedRef.current
-        ) {
-            loginAttemptedRef.current = true;
-            performLogin();
-        }
-    }, [isInFarcasterFrame, farcasterReady, ready, authenticated, performLogin]);
-
-    // This component renders nothing - it just handles the login flow
-    return null;
+  // This component renders nothing - it just handles the login flow
+  return null;
 }
