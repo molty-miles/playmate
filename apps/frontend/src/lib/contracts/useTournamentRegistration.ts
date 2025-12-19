@@ -183,32 +183,39 @@ export function useTournamentRegistration() {
     }, [pendingApprovalCheck, vaultAddress, tournamentAddress, entryFee, refetchAllowance, approveAsync]);
 
     // RACE CONDITION FIX: Execute registration when state is ready
-    // This effect runs AFTER tournamentAddress state has been updated
-    // Uses retry mechanism to wait for config to load
+    // Uses retry mechanism with awaited refetch to ensure config is loaded
     useEffect(() => {
         if (!pendingRegistration) return;
-        if (!tournamentAddress) return; // Wait for state to be set
+        if (!tournamentAddress) return;
         if (!address) {
             setError('Wallet not connected');
             setPendingRegistration(false);
             return;
         }
 
+        let isCancelled = false;
         let retryCount = 0;
         const maxRetries = 10;
-        const baseDelay = 300; // ms
+        const baseDelay = 500; // ms
 
         const executeRegistration = async (): Promise<void> => {
-            // Check if config is loaded, retry if not
-            if (!isConfigLoaded) {
+            if (isCancelled) return;
+
+            // CLOSURE FIX: Await refetchConfig and use its returned data directly
+            // This avoids the stale closure issue with isConfigLoaded
+            console.log(`🔄 Fetching tournament config (attempt ${retryCount + 1}/${maxRetries + 1})...`);
+            const configResult = await refetchConfig();
+
+            if (isCancelled) return;
+
+            // Check if config was successfully fetched
+            if (!configResult.data) {
                 retryCount++;
                 if (retryCount <= maxRetries) {
                     const delay = Math.min(baseDelay * Math.pow(1.5, retryCount - 1), 3000);
-                    console.log(`⏳ Waiting for tournament config to load (attempt ${retryCount}/${maxRetries})...`);
-                    // Force refetch config on retry
-                    refetchConfig();
-                    setTimeout(() => executeRegistration(), delay);
-                    return;
+                    console.log(`⏳ Config not available yet, retrying in ${delay}ms...`);
+                    await new Promise(resolve => setTimeout(resolve, delay));
+                    return executeRegistration();
                 } else {
                     console.error('❌ Tournament config failed to load after max retries');
                     setError('Tournament config failed to load. Please refresh and try again.');
@@ -218,6 +225,8 @@ export function useTournamentRegistration() {
                 }
             }
 
+            console.log('✅ Tournament config loaded successfully');
+
             try {
                 setStep('registering');
                 console.log('📝 Registering player for tournament:', tournamentAddress);
@@ -225,11 +234,7 @@ export function useTournamentRegistration() {
                 let hash: `0x${string}` | null;
 
                 if (passcode) {
-                    // C-3 FIX: Pass raw passcode as bytes32 (padded)
-                    // Contract will hash it with keccak256(abi.encodePacked(passcode))
-                    // We need to convert string to bytes32 (right-padded with zeros)
                     const passcodeBytes = stringToBytes(passcode);
-                    // Pad to 32 bytes and convert to hex
                     const padded = new Uint8Array(32);
                     padded.set(passcodeBytes.slice(0, 32));
                     const paddedPasscode = ('0x' + Array.from(padded).map(b => b.toString(16).padStart(2, '0')).join('')) as `0x${string}`;
@@ -239,29 +244,36 @@ export function useTournamentRegistration() {
                     hash = await registerPlayer();
                 }
 
+                if (isCancelled) return;
+
                 if (hash) {
                     console.log('📤 Registration transaction sent:', hash);
-                    // C-5 FIX: Set hash and wait for confirmation instead of immediately marking complete
                     setStep('confirming');
                     setRegistrationTxHash(hash);
                 } else {
-                    // registerPlayer returns null if config not loaded - this shouldn't happen with retry
                     setError('Registration failed - no transaction hash returned. Please try again.');
                     setStep('idle');
                 }
             } catch (err: unknown) {
+                if (isCancelled) return;
                 console.error('❌ Registration error:', err);
                 const parsedError = parseTransactionError(err);
                 const errorMessage = formatErrorMessage(parsedError);
                 setError(errorMessage);
                 setStep('idle');
             } finally {
-                setPendingRegistration(false);
+                if (!isCancelled) {
+                    setPendingRegistration(false);
+                }
             }
         };
 
         executeRegistration();
-    }, [pendingRegistration, tournamentAddress, address, passcode, registerPlayer, registerPlayerWithPasscode, isConfigLoaded]);
+
+        return () => {
+            isCancelled = true;
+        };
+    }, [pendingRegistration, tournamentAddress, address, passcode, registerPlayer, registerPlayerWithPasscode, refetchConfig]);
 
     const registerForTournament = useCallback(
         async (params: TournamentRegistrationParams) => {
