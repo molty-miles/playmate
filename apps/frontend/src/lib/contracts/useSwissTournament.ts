@@ -175,7 +175,18 @@ const SWISS_TOURNAMENT_ABI = [
             // whitelist is address[] - not directly returned by public getter
             // passcodeHash is bytes32
             { name: 'passcodeHash', type: 'bytes32' },
-            // prizes is a nested struct - handled separately
+            // prizes struct
+            {
+                name: 'prizes',
+                type: 'tuple',
+                components: [
+                    { name: 'firstPlaceBps', type: 'uint256' },
+                    { name: 'secondPlaceBps', type: 'uint256' },
+                    { name: 'thirdPlaceBps', type: 'uint256' },
+                    { name: 'fourthPlaceBps', type: 'uint256' },
+                    { name: 'platformFeeBps', type: 'uint256' },
+                ],
+            },
             { name: 'autoStart', type: 'bool' },
             { name: 'minPlayers', type: 'uint256' },
             // seedList is address[] - not directly returned
@@ -351,16 +362,20 @@ export function useSwissTournament(tournamentAddress: `0x${string}` | undefined)
             try {
                 setError(null);
 
-                // Determine tournament type from config if available
-                // Default to Swiss (0) if config is not loaded - registerPlayer() works for Swiss
-                // For SingleElimination, config MUST be loaded to detect it
-                const tournamentType = configRaw ? Number(configRaw[0]) : 0;
-
+                // RACE CONDITION FIX: Ensure config is loaded before proceeding
+                // This prevents calling the wrong function on SingleElimination tournaments
                 if (!configRaw) {
-                    console.log('⚠️ Config not loaded, defaulting to Swiss registration (registerPlayer)');
-                } else {
-                    console.log('🎯 Detected tournament type:', tournamentType, tournamentType === 1 ? 'SingleElimination' : 'Swiss');
+                    const errorMsg = 'Tournament config not loaded yet. Please wait and try again.';
+                    console.error('❌', errorMsg);
+                    setError(errorMsg);
+                    return null;
                 }
+
+                // Use correct function based on tournament type
+                // 1 = SingleElimination (uses register())
+                // 0 = Swiss (uses registerPlayer())
+                const tournamentType = Number(configRaw[0]);
+                console.log('🎯 Detected tournament type:', tournamentType, tournamentType === 1 ? 'SingleElimination' : 'Swiss');
 
                 if (tournamentType === 1) {
                     // SingleElimination
@@ -413,15 +428,17 @@ export function useSwissTournament(tournamentAddress: `0x${string}` | undefined)
             try {
                 setError(null);
 
-                // Determine tournament type from config if available
-                // Default to Swiss (0) if config is not loaded
-                const tournamentType = configRaw ? Number(configRaw[0]) : 0;
-
+                // RACE CONDITION FIX: Ensure config is loaded before proceeding
                 if (!configRaw) {
-                    console.log('⚠️ Config not loaded, defaulting to Swiss registration (registerPlayer)');
-                } else {
-                    console.log('🎯 Detected tournament type:', tournamentType, tournamentType === 1 ? 'SingleElimination' : 'Swiss');
+                    const errorMsg = 'Tournament config not loaded yet. Please wait and try again.';
+                    console.error('❌', errorMsg);
+                    setError(errorMsg);
+                    return null;
                 }
+
+                // Use correct function based on tournament type
+                const tournamentType = Number(configRaw[0]);
+                console.log('🎯 Detected tournament type:', tournamentType, tournamentType === 1 ? 'SingleElimination' : 'Swiss');
 
                 if (tournamentType === 1) {
                     // SingleElimination

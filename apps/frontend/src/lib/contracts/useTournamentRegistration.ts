@@ -15,6 +15,7 @@ import { useTournamentUSDCApproval } from '../useTournamentUSDCApproval';
 import { useSwissTournament } from './useSwissTournament';
 import { parseTransactionError, formatErrorMessage } from '../parseTransactionError';
 import { stringToBytes } from 'viem';
+import { useQueryClient } from '@tanstack/react-query';
 
 interface TournamentRegistrationParams {
     tournamentAddress: `0x${string}`;
@@ -38,6 +39,7 @@ export function useTournamentRegistration() {
 
     // C-5 FIX: Track registration transaction hash for confirmation
     const [registrationTxHash, setRegistrationTxHash] = useState<`0x${string}` | undefined>();
+    const queryClient = useQueryClient();
 
     // C-1 FIX: Use tournament-specific USDC approval (approves to vault, not escrow)
     const {
@@ -57,8 +59,7 @@ export function useTournamentRegistration() {
     const {
         registerPlayer,
         registerPlayerWithPasscode,
-        refetchTournamentInfo,
-        tournamentInfo,
+        refetchConfig,
         error: registrationError
     } = useSwissTournament(tournamentAddress);
 
@@ -201,30 +202,31 @@ export function useTournamentRegistration() {
         const executeRegistration = async (): Promise<void> => {
             if (isCancelled) return;
 
-            // Use refetchTournamentInfo instead of config - it's more reliable
-            console.log(`🔄 Fetching tournament info (attempt ${retryCount + 1}/${maxRetries + 1})...`);
-            const infoResult = await refetchTournamentInfo();
+            // CLOSURE FIX: Await refetchConfig and use its returned data directly
+            // This avoids the stale closure issue and ensures we have the correct tournamentType
+            console.log(`🔄 Fetching tournament config (attempt ${retryCount + 1}/${maxRetries + 1})...`);
+            const configResult = await refetchConfig();
 
             if (isCancelled) return;
 
-            // Check if tournament info was successfully fetched
-            if (!infoResult.data) {
+            // Check if config was successfully fetched
+            if (!configResult.data) {
                 retryCount++;
                 if (retryCount <= maxRetries) {
                     const delay = Math.min(baseDelay * Math.pow(1.5, retryCount - 1), 3000);
-                    console.log(`⏳ Tournament info not available yet, retrying in ${delay}ms...`);
+                    console.log(`⏳ Config not available yet, retrying in ${delay}ms...`);
                     await new Promise(resolve => setTimeout(resolve, delay));
                     return executeRegistration();
                 } else {
-                    console.error('❌ Tournament info failed to load after max retries');
-                    setError('Tournament info failed to load. Please refresh and try again.');
+                    console.error('❌ Tournament config failed to load after max retries');
+                    setError('Tournament config failed to load. Please refresh and try again.');
                     setStep('idle');
                     setPendingRegistration(false);
                     return;
                 }
             }
 
-            console.log('✅ Tournament info loaded successfully');
+            console.log('✅ Tournament config loaded successfully');
 
             try {
                 setStep('registering');
@@ -249,6 +251,11 @@ export function useTournamentRegistration() {
                     console.log('📤 Registration transaction sent:', hash);
                     setStep('confirming');
                     setRegistrationTxHash(hash);
+
+                    // Optimistic update / Refetch queries
+                    // Invalidate both the list and specific tournament details
+                    queryClient.invalidateQueries({ queryKey: ['tournaments'] });
+                    queryClient.invalidateQueries({ queryKey: ['tournament', tournamentAddress] });
                 } else {
                     setError('Registration failed - no transaction hash returned. Please try again.');
                     setStep('idle');
@@ -272,7 +279,7 @@ export function useTournamentRegistration() {
         return () => {
             isCancelled = true;
         };
-    }, [pendingRegistration, tournamentAddress, address, passcode, registerPlayer, registerPlayerWithPasscode, refetchTournamentInfo]);
+    }, [pendingRegistration, tournamentAddress, address, passcode, registerPlayer, registerPlayerWithPasscode, refetchConfig, queryClient]);
 
     const registerForTournament = useCallback(
         async (params: TournamentRegistrationParams) => {
