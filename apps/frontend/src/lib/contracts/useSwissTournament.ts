@@ -351,32 +351,42 @@ export function useSwissTournament(tournamentAddress: `0x${string}` | undefined)
             try {
                 setError(null);
 
+                // RACE CONDITION FIX: Ensure config is loaded before proceeding
+                // This prevents calling the wrong function on SingleElimination tournaments
+                if (!configRaw) {
+                    const errorMsg = 'Tournament config not loaded yet. Please wait and try again.';
+                    console.error('❌', errorMsg);
+                    setError(errorMsg);
+                    return null;
+                }
+
                 // Use correct function based on tournament type
                 // 1 = SingleElimination (uses register())
                 // 0 = Swiss (uses registerPlayer())
-                const tournamentType = configRaw ? Number(configRaw[0]) : 0;
+                const tournamentType = Number(configRaw[0]);
+                console.log('🎯 Detected tournament type:', tournamentType, tournamentType === 1 ? 'SingleElimination' : 'Swiss');
 
                 if (tournamentType === 1) {
                     // SingleElimination
-                    console.log('Detected SingleElimination tournament, calling register()...');
+                    console.log('Calling register() for SingleElimination tournament...');
                     const hash = await writeContractAsync({
                         address: tournamentAddress,
                         abi: SWISS_TOURNAMENT_ABI,
                         functionName: 'register',
                         args: [],
                     });
-                    console.log('Player registration (SingleElimination) transaction sent:', hash);
+                    console.log('✅ Player registration (SingleElimination) transaction sent:', hash);
                     return hash;
                 } else {
                     // Swiss (default) or RoundRobin
-                    console.log('Detected Swiss tournament, calling registerPlayer()...');
+                    console.log('Calling registerPlayer() for Swiss tournament...');
                     const hash = await writeContractAsync({
                         address: tournamentAddress,
                         abi: SWISS_TOURNAMENT_ABI,
                         functionName: 'registerPlayer',
                         args: [],
                     });
-                    console.log('Player registration (Swiss) transaction sent:', hash);
+                    console.log('✅ Player registration (Swiss) transaction sent:', hash);
                     return hash;
                 }
             } catch (err: unknown) {
@@ -407,30 +417,39 @@ export function useSwissTournament(tournamentAddress: `0x${string}` | undefined)
             try {
                 setError(null);
 
+                // RACE CONDITION FIX: Ensure config is loaded before proceeding
+                if (!configRaw) {
+                    const errorMsg = 'Tournament config not loaded yet. Please wait and try again.';
+                    console.error('❌', errorMsg);
+                    setError(errorMsg);
+                    return null;
+                }
+
                 // Use correct function based on tournament type
-                const tournamentType = configRaw ? Number(configRaw[0]) : 0;
+                const tournamentType = Number(configRaw[0]);
+                console.log('🎯 Detected tournament type:', tournamentType, tournamentType === 1 ? 'SingleElimination' : 'Swiss');
 
                 if (tournamentType === 1) {
                     // SingleElimination
-                    console.log('Detected SingleElimination tournament, calling register(passcode)...');
+                    console.log('Calling register(passcode) for SingleElimination tournament...');
                     const hash = await writeContractAsync({
                         address: tournamentAddress,
                         abi: SWISS_TOURNAMENT_ABI,
                         functionName: 'register',
                         args: [passcodeBytes],
                     });
-                    console.log('Player registration with passcode (SingleElimination) transaction sent:', hash);
+                    console.log('✅ Player registration with passcode (SingleElimination) transaction sent:', hash);
                     return hash;
                 } else {
                     // Swiss (default)
-                    console.log('Detected Swiss tournament, calling registerPlayer(passcode)...');
+                    console.log('Calling registerPlayer(passcode) for Swiss tournament...');
                     const hash = await writeContractAsync({
                         address: tournamentAddress,
                         abi: SWISS_TOURNAMENT_ABI,
                         functionName: 'registerPlayer',
                         args: [passcodeBytes],
                     });
-                    console.log('Player registration with passcode (Swiss) transaction sent:', hash);
+                    console.log('✅ Player registration with passcode (Swiss) transaction sent:', hash);
                     return hash;
                 }
             } catch (err: unknown) {
@@ -528,6 +547,9 @@ export function useSwissTournament(tournamentAddress: `0x${string}` | undefined)
         refetchPlayerInfo,
         refetchPlayerCount,
         refetchMatchCount,
+
+        // Config loading state - important for callers to check before registration
+        isConfigLoaded: !!configRaw,
 
         // Error state
         error,

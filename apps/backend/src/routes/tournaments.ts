@@ -69,6 +69,7 @@ function transformTournamentForFrontend(tournament: any): any {
         // Add camelCase aliases for frontend compatibility
         entryFee: entryFee.toString(),
         maxPlayers: tournament.max_players,
+        playerCount: tournament.playerCount || 0, // Ensure playerCount is passed through
         startTime: toIsoDateTime(tournament.start_time),
         prizePool: prizePool.toString(),
         contractAddress: tournament.contract_address,

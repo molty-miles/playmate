@@ -57,6 +57,7 @@ export function useTournamentRegistration() {
     const {
         registerPlayer,
         registerPlayerWithPasscode,
+        isConfigLoaded,
         error: registrationError
     } = useSwissTournament(tournamentAddress);
 
@@ -181,10 +182,14 @@ export function useTournamentRegistration() {
     }, [pendingApprovalCheck, vaultAddress, tournamentAddress, entryFee, refetchAllowance, approveAsync]);
 
     // RACE CONDITION FIX: Execute registration when state is ready
-    // This effect runs AFTER tournamentAddress state has been updated
+    // This effect runs AFTER tournamentAddress state has been updated AND config is loaded
     useEffect(() => {
         if (!pendingRegistration) return;
         if (!tournamentAddress) return; // Wait for state to be set
+        if (!isConfigLoaded) {
+            console.log('⏳ Waiting for tournament config to load before registration...');
+            return; // Wait for config to be loaded - effect will re-run when it's ready
+        }
         if (!address) {
             setError('Wallet not connected');
             setPendingRegistration(false);
@@ -234,7 +239,7 @@ export function useTournamentRegistration() {
         };
 
         executeRegistration();
-    }, [pendingRegistration, tournamentAddress, address, passcode, registerPlayer, registerPlayerWithPasscode]);
+    }, [pendingRegistration, tournamentAddress, address, passcode, registerPlayer, registerPlayerWithPasscode, isConfigLoaded]);
 
     const registerForTournament = useCallback(
         async (params: TournamentRegistrationParams) => {
