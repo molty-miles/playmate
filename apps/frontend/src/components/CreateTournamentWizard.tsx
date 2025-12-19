@@ -858,7 +858,7 @@ export function CreateTournamentWizard() {
                                         </div>
                                         <div className="flex justify-between">
                                             <span className="text-gray-400">Prize Pool:</span>
-                                            <span className="font-bold text-green-500">{formData.prizePool} USDC</span>
+                                            <span className="font-bold text-amber-500">{formData.prizePool} USDC</span>
                                         </div>
                                         <div className="flex justify-between">
                                             <span className="text-gray-400">Start Time:</span>
@@ -896,14 +896,14 @@ export function CreateTournamentWizard() {
                                 </Card>
 
                                 {isSuccess ? (
-                                    <div className="text-center text-green-500 py-4">
+                                    <div className="text-center text-amber-500 py-4">
                                         <CheckCircle2 className="h-12 w-12 mx-auto mb-2" />
                                         <p>Tournament Created Successfully!</p>
                                         <Button onClick={() => setOpen(false)} className="mt-4">Close</Button>
                                     </div>
                                 ) : (
                                     <Button
-                                        className="w-full bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white shadow-lg hover:shadow-xl border border-green-500/50 transition-all duration-200 mt-4 font-semibold text-lg py-6"
+                                        className="w-full bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white shadow-lg hover:shadow-xl border border-amber-500/50 transition-all duration-200 mt-4 font-semibold text-lg py-6"
                                         onClick={handleDeploy}
                                         disabled={isPending || isConfirming || isApprovingFactory || isConfirmingApproval}
                                     >

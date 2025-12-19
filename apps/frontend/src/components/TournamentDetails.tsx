@@ -114,12 +114,6 @@ export const TournamentDetails = memo(function TournamentDetails({ tournamentId,
     useEffect(() => {
         if (isComplete) {
             toast.success("Successfully registered for the tournament!");
-            // Optimistic update for immediate feedback
-            setTournament(prev => prev ? ({
-                ...prev,
-                playerCount: prev.playerCount + 1
-            }) : null);
-
             loadTournamentDetails();
             setIsDialogOpen(false);
             resetRegistration();
@@ -165,7 +159,7 @@ export const TournamentDetails = memo(function TournamentDetails({ tournamentId,
 
     // Memoize status badge variants to prevent recreation on each render
     const statusVariants = useMemo(() => ({
-        registration: { label: "Open", className: "bg-green-500/20 text-green-400 border-green-500/30" },
+        registration: { label: "Open", className: "bg-[#8B4513]/20 text-amber-600 border-[#8B4513]/30" },
         running: { label: "Live", className: "bg-blue-500/20 text-blue-400 border-blue-500/30" },
         finalized: { label: "Ended", className: "bg-gray-500/20 text-gray-400 border-gray-500/30" },
         completed: { label: "Completed", className: "bg-purple-500/20 text-purple-400 border-purple-500/30" },
@@ -313,7 +307,7 @@ export const TournamentDetails = memo(function TournamentDetails({ tournamentId,
                             <DialogTrigger asChild>
                                 <Button
                                     size="lg"
-                                    className="w-full mt-4 font-bold text-base bg-gradient-to-r from-green-600 to-green-700 hover:from-green-700 hover:to-green-800 text-white shadow-lg hover:shadow-xl border border-green-500/50 transition-all duration-200"
+                                    className="w-full mt-4 font-bold text-base bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white shadow-lg hover:shadow-xl border border-amber-500/50 transition-all duration-200"
                                     disabled={isRegistering || isApproving}
                                     onClick={handleRegisterClick}
                                 >
