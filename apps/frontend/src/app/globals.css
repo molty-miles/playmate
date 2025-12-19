@@ -101,6 +101,11 @@
   --piece-blue-end: #2563eb;
   --piece-blue-border: rgba(29, 78, 216, 0.5);
   --piece-blue-shadow: rgba(59, 130, 246, 0.5);
+
+  /* Brown Branding */
+  --brown-primary: #8B4513;
+  --brown-hover: #A0522D;
+  --brown-shadow: rgb(124 45 18);
 }
 
 [data-theme="dark"] {
@@ -297,7 +302,7 @@ a:hover {
   }
 
   /* ===== ENHANCED LIQUID GLASS SYSTEM ===== */
-  
+
   /* Base glass effect */
   .glass {
     background: var(--glass-bg);
@@ -330,7 +335,7 @@ a:hover {
     backdrop-filter: blur(40px) saturate(200%);
     -webkit-backdrop-filter: blur(40px) saturate(200%);
     border: 1px solid rgba(255, 255, 255, 0.3);
-    box-shadow: 
+    box-shadow:
       0 8px 32px rgba(0, 0, 0, 0.12),
       0 2px 8px rgba(0, 0, 0, 0.08),
       inset 0 1px 1px rgba(255, 255, 255, 0.4);
@@ -342,7 +347,7 @@ a:hover {
     backdrop-filter: blur(40px) saturate(200%);
     -webkit-backdrop-filter: blur(40px) saturate(200%);
     border: 1px solid rgba(255, 255, 255, 0.15);
-    box-shadow: 
+    box-shadow:
       0 8px 32px rgba(0, 0, 0, 0.4),
       0 2px 8px rgba(0, 0, 0, 0.3),
       inset 0 1px 1px rgba(255, 255, 255, 0.1);
@@ -354,7 +359,7 @@ a:hover {
     backdrop-filter: blur(30px) saturate(180%);
     -webkit-backdrop-filter: blur(30px) saturate(180%);
     border: 1px solid rgba(16, 185, 129, 0.2);
-    box-shadow: 
+    box-shadow:
       0 8px 32px rgba(16, 185, 129, 0.25),
       0 2px 8px rgba(0, 0, 0, 0.08),
       inset 0 1px 1px rgba(255, 255, 255, 0.3);
@@ -363,8 +368,29 @@ a:hover {
 
   .glass-green:hover {
     background: rgba(16, 185, 129, 0.25);
-    box-shadow: 
+    box-shadow:
       0 12px 40px rgba(16, 185, 129, 0.35),
+      0 4px 12px rgba(0, 0, 0, 0.1),
+      inset 0 1px 1px rgba(255, 255, 255, 0.4);
+    transform: scale(1.02);
+  }
+
+  .glass-brown {
+    background: rgba(139, 69, 19, 0.15);
+    backdrop-filter: blur(30px) saturate(180%);
+    -webkit-backdrop-filter: blur(30px) saturate(180%);
+    border: 1px solid rgba(139, 69, 19, 0.2);
+    box-shadow:
+      0 8px 32px rgba(139, 69, 19, 0.25),
+      0 2px 8px rgba(0, 0, 0, 0.08),
+      inset 0 1px 1px rgba(255, 255, 255, 0.3);
+    transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .glass-brown:hover {
+    background: rgba(139, 69, 19, 0.25);
+    box-shadow:
+      0 12px 40px rgba(139, 69, 19, 0.35),
       0 4px 12px rgba(0, 0, 0, 0.1),
       inset 0 1px 1px rgba(255, 255, 255, 0.4);
     transform: scale(1.02);
@@ -375,7 +401,7 @@ a:hover {
     backdrop-filter: blur(30px) saturate(180%);
     -webkit-backdrop-filter: blur(30px) saturate(180%);
     border: 1px solid rgba(239, 68, 68, 0.2);
-    box-shadow: 
+    box-shadow:
       0 8px 32px rgba(239, 68, 68, 0.25),
       0 2px 8px rgba(0, 0, 0, 0.08),
       inset 0 1px 1px rgba(255, 255, 255, 0.3);
@@ -384,7 +410,7 @@ a:hover {
 
   .glass-red:hover {
     background: rgba(239, 68, 68, 0.25);
-    box-shadow: 
+    box-shadow:
       0 12px 40px rgba(239, 68, 68, 0.35),
       0 4px 12px rgba(0, 0, 0, 0.1),
       inset 0 1px 1px rgba(255, 255, 255, 0.4);
@@ -395,7 +421,7 @@ a:hover {
     backdrop-filter: blur(25px) saturate(160%);
     -webkit-backdrop-filter: blur(25px) saturate(160%);
     border: 1px solid rgba(255, 255, 255, 0.15);
-    box-shadow: 
+    box-shadow:
       0 4px 16px rgba(0, 0, 0, 0.1),
       0 1px 4px rgba(0, 0, 0, 0.05),
       inset 0 1px 1px rgba(255, 255, 255, 0.2);
@@ -404,7 +430,7 @@ a:hover {
 
   .glass-neutral:hover {
     background: rgba(255, 255, 255, 0.15);
-    box-shadow: 
+    box-shadow:
       0 6px 20px rgba(0, 0, 0, 0.12),
       0 2px 6px rgba(0, 0, 0, 0.08),
       inset 0 1px 1px rgba(255, 255, 255, 0.25);
@@ -414,7 +440,7 @@ a:hover {
   .glass-selected {
     backdrop-filter: blur(35px) saturate(200%);
     -webkit-backdrop-filter: blur(35px) saturate(200%);
-    box-shadow: 
+    box-shadow:
       0 8px 32px rgba(0, 0, 0, 0.15),
       0 2px 8px rgba(0, 0, 0, 0.1),
       inset 0 2px 2px rgba(255, 255, 255, 0.3),
@@ -427,7 +453,7 @@ a:hover {
     backdrop-filter: blur(25px) saturate(180%);
     -webkit-backdrop-filter: blur(25px) saturate(180%);
     transform: translateY(0) scale(0.98);
-    box-shadow: 
+    box-shadow:
       0 4px 16px rgba(0, 0, 0, 0.15),
       inset 0 1px 2px rgba(0, 0, 0, 0.1),
       inset 0 -1px 1px rgba(255, 255, 255, 0.2);
@@ -441,7 +467,7 @@ a:hover {
     -webkit-backdrop-filter: blur(30px) saturate(180%);
     border: 1px solid rgba(255, 255, 255, 0.2);
     border-radius: 50%;
-    box-shadow: 
+    box-shadow:
       0 4px 16px rgba(0, 0, 0, 0.1),
       0 2px 4px rgba(0, 0, 0, 0.05),
       inset 0 1px 1px rgba(255, 255, 255, 0.3);
@@ -455,18 +481,16 @@ a:hover {
     left: 0;
     right: 0;
     height: 40%;
-    background: linear-gradient(
-      to bottom,
-      rgba(255, 255, 255, 0.4),
-      transparent
-    );
+    background: linear-gradient(to bottom,
+        rgba(255, 255, 255, 0.4),
+        transparent);
     border-radius: 50% 50% 0 0;
     pointer-events: none;
   }
 
   .glass-circle:hover {
     background: rgba(255, 255, 255, 0.15);
-    box-shadow: 
+    box-shadow:
       0 6px 20px rgba(0, 0, 0, 0.12),
       0 3px 6px rgba(0, 0, 0, 0.08),
       inset 0 1px 1px rgba(255, 255, 255, 0.4);
@@ -474,10 +498,10 @@ a:hover {
   }
 
   .glass-circle-selected {
-    background: rgba(16, 185, 129, 0.7);
-    border: 2px solid rgba(16, 185, 129, 0.8);
-    box-shadow: 
-      0 8px 25px rgba(16, 185, 129, 0.4),
+    background: rgba(139, 69, 19, 0.7);
+    border: 2px solid rgba(139, 69, 19, 0.8);
+    box-shadow:
+      0 8px 25px rgba(139, 69, 19, 0.4),
       0 4px 8px rgba(0, 0, 0, 0.1),
       inset 0 1px 2px rgba(255, 255, 255, 0.4),
       inset 0 -1px 1px rgba(0, 0, 0, 0.1);
@@ -485,17 +509,15 @@ a:hover {
   }
 
   .glass-circle-selected::before {
-    background: linear-gradient(
-      to bottom,
-      rgba(255, 255, 255, 0.6),
-      transparent
-    );
+    background: linear-gradient(to bottom,
+        rgba(255, 255, 255, 0.6),
+        transparent);
   }
 
   .glass-circle-selected-amber {
     background: rgba(245, 158, 11, 0.7);
     border: 2px solid rgba(245, 158, 11, 0.8);
-    box-shadow: 
+    box-shadow:
       0 8px 25px rgba(245, 158, 11, 0.4),
       0 4px 8px rgba(0, 0, 0, 0.1),
       inset 0 1px 2px rgba(255, 255, 255, 0.4),
@@ -504,11 +526,9 @@ a:hover {
   }
 
   .glass-circle-selected-amber::before {
-    background: linear-gradient(
-      to bottom,
-      rgba(255, 255, 255, 0.6),
-      transparent
-    );
+    background: linear-gradient(to bottom,
+        rgba(255, 255, 255, 0.6),
+        transparent);
   }
 
   /* Input field glass */
@@ -517,7 +537,7 @@ a:hover {
     backdrop-filter: blur(20px) saturate(150%);
     -webkit-backdrop-filter: blur(20px) saturate(150%);
     border: 1px solid rgba(255, 255, 255, 0.15);
-    box-shadow: 
+    box-shadow:
       0 2px 8px rgba(0, 0, 0, 0.05),
       inset 0 1px 1px rgba(255, 255, 255, 0.2);
     transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
@@ -525,31 +545,31 @@ a:hover {
 
   .glass-input:focus {
     background: rgba(255, 255, 255, 0.15);
-    border-color: rgba(16, 185, 129, 0.5);
-    box-shadow: 
-      0 4px 16px rgba(16, 185, 129, 0.15),
+    border-color: rgba(139, 69, 19, 0.5);
+    box-shadow:
+      0 4px 16px rgba(139, 69, 19, 0.15),
       0 2px 4px rgba(0, 0, 0, 0.08),
       inset 0 1px 1px rgba(255, 255, 255, 0.3),
-      0 0 0 2px rgba(16, 185, 129, 0.2);
+      0 0 0 2px rgba(139, 69, 19, 0.2);
     outline: none;
   }
 
   [data-theme="dark"] .glass-input {
     background: rgba(255, 255, 255, 0.05);
     border: 1px solid rgba(255, 255, 255, 0.1);
-    box-shadow: 
+    box-shadow:
       0 2px 8px rgba(0, 0, 0, 0.2),
       inset 0 1px 1px rgba(255, 255, 255, 0.1);
   }
 
   [data-theme="dark"] .glass-input:focus {
     background: rgba(255, 255, 255, 0.08);
-    border-color: rgba(16, 185, 129, 0.6);
-    box-shadow: 
-      0 4px 16px rgba(16, 185, 129, 0.3),
+    border-color: rgba(139, 69, 19, 0.6);
+    box-shadow:
+      0 4px 16px rgba(139, 69, 19, 0.3),
       0 2px 4px rgba(0, 0, 0, 0.3),
       inset 0 1px 1px rgba(255, 255, 255, 0.15),
-      0 0 0 2px rgba(16, 185, 129, 0.3);
+      0 0 0 2px rgba(139, 69, 19, 0.3);
   }
 
   /* Container for groups of glass elements */
@@ -559,7 +579,7 @@ a:hover {
     -webkit-backdrop-filter: blur(20px) saturate(140%);
     border: 1px solid rgba(255, 255, 255, 0.1);
     border-radius: 1rem;
-    box-shadow: 
+    box-shadow:
       0 4px 16px rgba(0, 0, 0, 0.1),
       0 1px 4px rgba(0, 0, 0, 0.05);
     padding: 0.5rem;
@@ -568,7 +588,7 @@ a:hover {
   [data-theme="dark"] .glass-container {
     background: rgba(255, 255, 255, 0.03);
     border: 1px solid rgba(255, 255, 255, 0.08);
-    box-shadow: 
+    box-shadow:
       0 4px 16px rgba(0, 0, 0, 0.3),
       0 1px 4px rgba(0, 0, 0, 0.2);
   }

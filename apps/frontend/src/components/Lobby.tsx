@@ -360,7 +360,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
                 return (
                   <ChoiceChip
                     key={amount}
-                    tone="emerald"
+                    tone="amber"
                     selected={isSelected}
                     onClick={() => {
                       setStake(amount.toString());
@@ -403,9 +403,9 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
               <button
                 onClick={() => setMatchmakingType(MatchmakingType.AUTO)}
                 className={cn(
-                  "flex-1 flex items-center justify-center gap-2 py-3 px-2 rounded-lg transition-all duration-300 font-semibold text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent",
+                  "flex-1 flex items-center justify-center gap-2 py-3 px-2 rounded-lg transition-all duration-300 font-semibold text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B4513] focus-visible:ring-offset-2 focus-visible:ring-offset-transparent",
                   matchmakingType === MatchmakingType.AUTO
-                    ? "bg-emerald-600 text-white shadow-md shadow-emerald-900/20 scale-[1.02]"
+                    ? "bg-[#8B4513] text-white shadow-md shadow-orange-900/20 scale-[1.02]"
                     : "glass-neutral text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] hover:bg-white/5 border border-transparent"
                 )}
               >
@@ -415,9 +415,9 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
               <button
                 onClick={() => setMatchmakingType(MatchmakingType.INVITE)}
                 className={cn(
-                  "flex-1 flex items-center justify-center gap-2 py-3 px-2 rounded-lg transition-all duration-300 font-semibold text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent",
+                  "flex-1 flex items-center justify-center gap-2 py-3 px-2 rounded-lg transition-all duration-300 font-semibold text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B4513] focus-visible:ring-offset-2 focus-visible:ring-offset-transparent",
                   matchmakingType === MatchmakingType.INVITE
-                    ? "bg-emerald-600 text-white shadow-md shadow-emerald-900/20 scale-[1.02]"
+                    ? "bg-[#8B4513] text-white shadow-md shadow-orange-900/20 scale-[1.02]"
                     : "glass-neutral text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] hover:bg-white/5 border border-transparent"
                 )}
               >
@@ -438,7 +438,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
                   onClick={handleCreateGame}
                   disabled={isCreating || !isConnected}
                   size="lg"
-                  className="w-full h-12 text-base font-bold rounded-xl bg-emerald-600 text-white shadow-md shadow-emerald-900/20 hover:bg-emerald-500 hover:shadow-lg hover:shadow-emerald-900/30 hover:scale-[1.02] transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 border border-emerald-500"
+                  className="w-full h-12 text-base font-bold rounded-xl bg-[#8B4513] text-white shadow-md shadow-orange-900/20 hover:bg-[#A0522D] hover:shadow-lg hover:shadow-orange-900/30 hover:scale-[1.02] transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 border border-[#A0522D]"
                 >
                   {isCreating ? (
                     <>
@@ -466,7 +466,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
               onClick={handleCreateGame}
               disabled={isCreating || !isConnected}
               size="lg"
-              className="w-full h-12 mt-2 text-base font-bold rounded-xl bg-emerald-600 text-white shadow-md shadow-emerald-900/20 hover:bg-emerald-500 hover:shadow-lg hover:shadow-emerald-900/30 hover:scale-[1.02] transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 border border-emerald-500"
+              className="w-full h-12 mt-2 text-base font-bold rounded-xl bg-[#8B4513] text-white shadow-md shadow-orange-900/20 hover:bg-[#A0522D] hover:shadow-lg hover:shadow-orange-900/30 hover:scale-[1.02] transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 border border-[#A0522D]"
             >
               {isCreating ? (
                 <>
