@@ -16,6 +16,7 @@ import { useSwissTournament } from './useSwissTournament';
 import { parseTransactionError, formatErrorMessage } from '../parseTransactionError';
 import { stringToBytes } from 'viem';
 import { useQueryClient } from '@tanstack/react-query';
+import confetti from 'canvas-confetti';
 
 interface TournamentRegistrationParams {
     tournamentAddress: `0x${string}`;
@@ -256,6 +257,13 @@ export function useTournamentRegistration() {
                     // Invalidate both the list and specific tournament details
                     queryClient.invalidateQueries({ queryKey: ['tournaments'] });
                     queryClient.invalidateQueries({ queryKey: ['tournament', tournamentAddress] });
+
+                    // Trigger confetti
+                    confetti({
+                        particleCount: 100,
+                        spread: 70,
+                        origin: { y: 0.6 }
+                    });
                 } else {
                     setError('Registration failed - no transaction hash returned. Please try again.');
                     setStep('idle');

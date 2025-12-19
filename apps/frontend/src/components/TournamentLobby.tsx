@@ -9,6 +9,7 @@ import { Trophy, Users, Coins, Loader2, Calendar, Crown, Disc } from "lucide-rea
 import { cn } from "@/lib/utils";
 import { useAccount } from "wagmi";
 import { CreateTournamentWizard } from "./CreateTournamentWizard";
+import { useQuery } from "@tanstack/react-query";
 
 interface Tournament {
     id: string;
@@ -31,20 +32,12 @@ interface TournamentLobbyProps {
 
 export function TournamentLobby({ onTournamentSelected }: TournamentLobbyProps) {
     const { address } = useAccount();
-    const [tournaments, setTournaments] = useState<Tournament[]>([]);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState("");
     const [activeTab, setActiveTab] = useState<"upcoming" | "running" | "finished">("upcoming");
 
-    useEffect(() => {
-        loadTournaments();
-    }, [activeTab]);
-
-    const loadTournaments = async () => {
-        try {
-            setLoading(true);
-            setError("");
-
+    // REFACTOR: Use React Query for data fetching to support automatic updates
+    const { data: tournaments = [], isLoading: loading, error } = useQuery({
+        queryKey: ['tournaments', activeTab],
+        queryFn: async () => {
             const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
             const statusFilter = activeTab === "upcoming" ? "registration" :
                 activeTab === "running" ? "running" :
@@ -57,13 +50,11 @@ export function TournamentLobby({ onTournamentSelected }: TournamentLobbyProps) 
             }
 
             const data = await response.json();
-            setTournaments(data.data || []);
-        } catch (err) {
-            setError(err instanceof Error ? err.message : "Failed to load tournaments");
-        } finally {
-            setLoading(false);
-        }
-    };
+            return (data.data as Tournament[]) || [];
+        },
+        refetchOnWindowFocus: true,
+        staleTime: 10000, // 10 seconds
+    });
 
     const getStatusBadge = (status: Tournament["status"]) => {
         const variants: Record<Tournament["status"], { label: string; className: string }> = {
@@ -151,7 +142,9 @@ export function TournamentLobby({ onTournamentSelected }: TournamentLobbyProps) 
                 <Card className="border border-[color:var(--error)]/60 bg-[color:var(--error)]/5">
                     <CardContent className="flex items-center gap-3 py-4 px-5">
                         <div className="flex h-2 w-2 rounded-full bg-[color:var(--error)] animate-pulse" />
-                        <p className="text-sm font-medium text-[color:var(--error)]">{error}</p>
+                        <p className="text-sm font-medium text-[color:var(--error)]">
+                            {error instanceof Error ? error.message : "Failed to load tournaments"}
+                        </p>
                     </CardContent>
                 </Card>
             )}
