@@ -58,6 +58,7 @@ export function useTournamentRegistration() {
         registerPlayer,
         registerPlayerWithPasscode,
         isConfigLoaded,
+        refetchConfig,
         error: registrationError
     } = useSwissTournament(tournamentAddress);
 
@@ -182,21 +183,41 @@ export function useTournamentRegistration() {
     }, [pendingApprovalCheck, vaultAddress, tournamentAddress, entryFee, refetchAllowance, approveAsync]);
 
     // RACE CONDITION FIX: Execute registration when state is ready
-    // This effect runs AFTER tournamentAddress state has been updated AND config is loaded
+    // This effect runs AFTER tournamentAddress state has been updated
+    // Uses retry mechanism to wait for config to load
     useEffect(() => {
         if (!pendingRegistration) return;
         if (!tournamentAddress) return; // Wait for state to be set
-        if (!isConfigLoaded) {
-            console.log('⏳ Waiting for tournament config to load before registration...');
-            return; // Wait for config to be loaded - effect will re-run when it's ready
-        }
         if (!address) {
             setError('Wallet not connected');
             setPendingRegistration(false);
             return;
         }
 
-        const executeRegistration = async () => {
+        let retryCount = 0;
+        const maxRetries = 10;
+        const baseDelay = 300; // ms
+
+        const executeRegistration = async (): Promise<void> => {
+            // Check if config is loaded, retry if not
+            if (!isConfigLoaded) {
+                retryCount++;
+                if (retryCount <= maxRetries) {
+                    const delay = Math.min(baseDelay * Math.pow(1.5, retryCount - 1), 3000);
+                    console.log(`⏳ Waiting for tournament config to load (attempt ${retryCount}/${maxRetries})...`);
+                    // Force refetch config on retry
+                    refetchConfig();
+                    setTimeout(() => executeRegistration(), delay);
+                    return;
+                } else {
+                    console.error('❌ Tournament config failed to load after max retries');
+                    setError('Tournament config failed to load. Please refresh and try again.');
+                    setStep('idle');
+                    setPendingRegistration(false);
+                    return;
+                }
+            }
+
             try {
                 setStep('registering');
                 console.log('📝 Registering player for tournament:', tournamentAddress);
@@ -224,7 +245,8 @@ export function useTournamentRegistration() {
                     setStep('confirming');
                     setRegistrationTxHash(hash);
                 } else {
-                    setError('Registration failed - no transaction hash returned');
+                    // registerPlayer returns null if config not loaded - this shouldn't happen with retry
+                    setError('Registration failed - no transaction hash returned. Please try again.');
                     setStep('idle');
                 }
             } catch (err: unknown) {
