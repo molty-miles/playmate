@@ -57,8 +57,8 @@ export function useTournamentRegistration() {
     const {
         registerPlayer,
         registerPlayerWithPasscode,
-        isConfigLoaded,
-        refetchConfig,
+        refetchTournamentInfo,
+        tournamentInfo,
         error: registrationError
     } = useSwissTournament(tournamentAddress);
 
@@ -201,31 +201,30 @@ export function useTournamentRegistration() {
         const executeRegistration = async (): Promise<void> => {
             if (isCancelled) return;
 
-            // CLOSURE FIX: Await refetchConfig and use its returned data directly
-            // This avoids the stale closure issue with isConfigLoaded
-            console.log(`🔄 Fetching tournament config (attempt ${retryCount + 1}/${maxRetries + 1})...`);
-            const configResult = await refetchConfig();
+            // Use refetchTournamentInfo instead of config - it's more reliable
+            console.log(`🔄 Fetching tournament info (attempt ${retryCount + 1}/${maxRetries + 1})...`);
+            const infoResult = await refetchTournamentInfo();
 
             if (isCancelled) return;
 
-            // Check if config was successfully fetched
-            if (!configResult.data) {
+            // Check if tournament info was successfully fetched
+            if (!infoResult.data) {
                 retryCount++;
                 if (retryCount <= maxRetries) {
                     const delay = Math.min(baseDelay * Math.pow(1.5, retryCount - 1), 3000);
-                    console.log(`⏳ Config not available yet, retrying in ${delay}ms...`);
+                    console.log(`⏳ Tournament info not available yet, retrying in ${delay}ms...`);
                     await new Promise(resolve => setTimeout(resolve, delay));
                     return executeRegistration();
                 } else {
-                    console.error('❌ Tournament config failed to load after max retries');
-                    setError('Tournament config failed to load. Please refresh and try again.');
+                    console.error('❌ Tournament info failed to load after max retries');
+                    setError('Tournament info failed to load. Please refresh and try again.');
                     setStep('idle');
                     setPendingRegistration(false);
                     return;
                 }
             }
 
-            console.log('✅ Tournament config loaded successfully');
+            console.log('✅ Tournament info loaded successfully');
 
             try {
                 setStep('registering');
@@ -273,7 +272,7 @@ export function useTournamentRegistration() {
         return () => {
             isCancelled = true;
         };
-    }, [pendingRegistration, tournamentAddress, address, passcode, registerPlayer, registerPlayerWithPasscode, refetchConfig]);
+    }, [pendingRegistration, tournamentAddress, address, passcode, registerPlayer, registerPlayerWithPasscode, refetchTournamentInfo]);
 
     const registerForTournament = useCallback(
         async (params: TournamentRegistrationParams) => {
