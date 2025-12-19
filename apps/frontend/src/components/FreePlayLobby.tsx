@@ -28,7 +28,7 @@ const DIFFICULTY_OPTIONS = [
     value: AIDifficulty.EASY,
     label: "Easy",
     description: "Great for learning the basics.",
-    selectedClass: "bg-green-500 text-white shadow-lg shadow-green-500/40 hover:bg-green-500/90",
+    selectedClass: "bg-[#8B4513] text-white shadow-lg shadow-[#8B4513]/40 hover:bg-[#A0522D]/90",
   },
   {
     value: AIDifficulty.MEDIUM,
@@ -177,7 +177,7 @@ export function FreePlayLobby({ onGameCreated }: FreePlayLobbyProps) {
             )}
             <Button
               type="button"
-              variant="success"
+              variant="brown"
               size="lg"
               className="flex-1"
               disabled={!isConnected || isCreating}

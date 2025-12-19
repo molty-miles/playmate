@@ -78,11 +78,11 @@ export function LiveGamePage({ onGameJoined, onTournamentSelected }: LiveGamePag
         const fetchGames = async () => {
             try {
                 setIsLoadingGames(true);
-                
+
                 // Add timeout to prevent hanging requests
                 const controller = new AbortController();
                 timeoutId = setTimeout(() => controller.abort(), 10000);
-                
+
                 const response = await fetch(
                     `${process.env.NEXT_PUBLIC_API_URL}/api/games/active`,
                     { signal: controller.signal }
@@ -98,7 +98,7 @@ export function LiveGamePage({ onGameJoined, onTournamentSelected }: LiveGamePag
                 const data = await response.json();
                 const payload = data?.data ?? data;
                 const gamesList: Game[] = payload?.games ?? [];
-                
+
                 if (!cancelled) {
                     updateGames(gamesList);
                 }
@@ -131,11 +131,11 @@ export function LiveGamePage({ onGameJoined, onTournamentSelected }: LiveGamePag
         const fetchTournaments = async () => {
             try {
                 setIsLoadingTournaments(true);
-                
+
                 // Add timeout to prevent hanging requests
                 const controller = new AbortController();
                 timeoutId = setTimeout(() => controller.abort(), 10000);
-                
+
                 const response = await fetch(
                     `${process.env.NEXT_PUBLIC_API_URL}/api/tournaments`,
                     { signal: controller.signal }
@@ -187,7 +187,7 @@ export function LiveGamePage({ onGameJoined, onTournamentSelected }: LiveGamePag
     // Update socket ref when socket changes
     useEffect(() => {
         socketRef.current = socket;
-        
+
         // Cleanup any existing listeners when socket changes
         if (socketRef.current) {
             // Force cleanup of potential duplicate listeners
@@ -257,7 +257,7 @@ export function LiveGamePage({ onGameJoined, onTournamentSelected }: LiveGamePag
 
     // Memoize virtual items to prevent unnecessary re-renders
     const virtualItems = gamesVirtualizer.getVirtualItems();
-    
+
     // Error boundary for virtual scrolling
     if (gamesVirtualizer.getTotalSize() === 0 && games.length > 0) {
         console.warn("Virtual scrolling calculation issue detected");
@@ -407,7 +407,7 @@ export function LiveGamePage({ onGameJoined, onTournamentSelected }: LiveGamePag
                                         variant="secondary"
                                         className={cn(
                                             "text-xs",
-                                            isFull ? "bg-red-500/20 text-red-400" : "bg-green-500/20 text-green-400"
+                                            isFull ? "bg-red-500/20 text-red-400" : "bg-[#8B4513]/20 text-amber-600"
                                         )}
                                     >
                                         {isFull ? "Full" : `${spotsLeft} spots left`}
@@ -462,7 +462,7 @@ export function LiveGamePage({ onGameJoined, onTournamentSelected }: LiveGamePag
 
                     {/* CTA */}
                     <Button
-                        variant="primary"
+                        variant="brown"
                         className="w-full"
                         disabled={isFull}
                         onClick={() => handleRegisterTournament(tournament.id)}
@@ -479,89 +479,193 @@ export function LiveGamePage({ onGameJoined, onTournamentSelected }: LiveGamePag
     return (
         <ErrorBoundary>
             <div className="mx-auto w-full max-w-7xl space-y-6 px-3 sm:px-4 md:px-6 lg:px-8">
-            {/* Stats Summary */}
-            <div className="no-scrollbar flex gap-4 overflow-x-auto pb-2 lg:grid lg:grid-cols-3 lg:gap-4 lg:overflow-visible">
-                <Card className="p-4 sm:p-5 flex-shrink-0 min-w-[180px] lg:min-w-0">
-                    <div className="flex items-center justify-between">
-                        <div className="space-y-1">
-                            <p className="text-xs font-medium uppercase tracking-wide text-[color:var(--text-muted)] sm:text-sm">
-                                PvP Matches
-                            </p>
-                            <p className="text-2xl font-semibold text-[color:var(--text-primary)] sm:text-3xl">
-                                {stats.pendingPvP}
-                            </p>
+                {/* Stats Summary */}
+                <div className="no-scrollbar flex gap-4 overflow-x-auto pb-2 lg:grid lg:grid-cols-3 lg:gap-4 lg:overflow-visible">
+                    <Card className="p-4 sm:p-5 flex-shrink-0 min-w-[180px] lg:min-w-0">
+                        <div className="flex items-center justify-between">
+                            <div className="space-y-1">
+                                <p className="text-xs font-medium uppercase tracking-wide text-[color:var(--text-muted)] sm:text-sm">
+                                    PvP Matches
+                                </p>
+                                <p className="text-2xl font-semibold text-[color:var(--text-primary)] sm:text-3xl">
+                                    {stats.pendingPvP}
+                                </p>
+                            </div>
+                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[color:var(--text-accent)]/18 shadow-soft sm:h-12 sm:w-12">
+                                <Gamepad2 className="h-5 w-5 sm:h-6 sm:w-6 text-[color:var(--text-accent)]" />
+                            </div>
                         </div>
-                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[color:var(--text-accent)]/18 shadow-soft sm:h-12 sm:w-12">
-                            <Gamepad2 className="h-5 w-5 sm:h-6 sm:w-6 text-[color:var(--text-accent)]" />
+                        <div className="mt-3 flex items-center gap-2 text-xs text-[color:var(--text-muted)]">
+                            <span className="h-2 w-2 rounded-full bg-[color:var(--text-accent)]" />
+                            Awaiting opponents
                         </div>
-                    </div>
-                    <div className="mt-3 flex items-center gap-2 text-xs text-[color:var(--text-muted)]">
-                        <span className="h-2 w-2 rounded-full bg-[color:var(--text-accent)]" />
-                        Awaiting opponents
-                    </div>
-                </Card>
+                    </Card>
 
-                <Card className="p-4 sm:p-5 flex-shrink-0 min-w-[180px] lg:min-w-0">
-                    <div className="flex items-center justify-between">
-                        <div className="space-y-1">
-                            <p className="text-xs font-medium uppercase tracking-wide text-[color:var(--text-muted)] sm:text-sm">
-                                Open Tournaments
-                            </p>
-                            <p className="text-2xl font-semibold text-[color:var(--text-primary)] sm:text-3xl">
-                                {stats.openTournaments}
-                            </p>
+                    <Card className="p-4 sm:p-5 flex-shrink-0 min-w-[180px] lg:min-w-0">
+                        <div className="flex items-center justify-between">
+                            <div className="space-y-1">
+                                <p className="text-xs font-medium uppercase tracking-wide text-[color:var(--text-muted)] sm:text-sm">
+                                    Open Tournaments
+                                </p>
+                                <p className="text-2xl font-semibold text-[color:var(--text-primary)] sm:text-3xl">
+                                    {stats.openTournaments}
+                                </p>
+                            </div>
+                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/18 shadow-soft sm:h-12 sm:w-12">
+                                <Trophy className="h-5 w-5 sm:h-6 sm:w-6 text-amber-500" />
+                            </div>
                         </div>
-                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/18 shadow-soft sm:h-12 sm:w-12">
-                            <Trophy className="h-5 w-5 sm:h-6 sm:w-6 text-amber-500" />
+                        <div className="mt-3 flex items-center gap-2 text-xs text-[color:var(--text-muted)]">
+                            <span className="h-2 w-2 rounded-full bg-amber-500" />
+                            Registration open
                         </div>
-                    </div>
-                    <div className="mt-3 flex items-center gap-2 text-xs text-[color:var(--text-muted)]">
-                        <span className="h-2 w-2 rounded-full bg-amber-500" />
-                        Registration open
-                    </div>
-                </Card>
+                    </Card>
 
-                <Card className="p-4 sm:p-5 flex-shrink-0 min-w-[180px] lg:min-w-0">
-                    <div className="flex items-center justify-between">
-                        <div className="space-y-1">
-                            <p className="text-xs font-medium uppercase tracking-wide text-[color:var(--text-muted)] sm:text-sm">
-                                Total Staked
-                            </p>
-                            <p className="text-2xl font-semibold text-[color:var(--text-primary)] sm:text-3xl">
-                                ${(stats.totalStaked / 1_000_000).toFixed(0)}
-                            </p>
+                    <Card className="p-4 sm:p-5 flex-shrink-0 min-w-[180px] lg:min-w-0">
+                        <div className="flex items-center justify-between">
+                            <div className="space-y-1">
+                                <p className="text-xs font-medium uppercase tracking-wide text-[color:var(--text-muted)] sm:text-sm">
+                                    Total Staked
+                                </p>
+                                <p className="text-2xl font-semibold text-[color:var(--text-primary)] sm:text-3xl">
+                                    ${(stats.totalStaked / 1_000_000).toFixed(0)}
+                                </p>
+                            </div>
+                            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--btn-primary-bg)] text-[color:var(--surface-contrast)] shadow-soft sm:h-12 sm:w-12">
+                                <Coins className="h-5 w-5 sm:h-6 sm:w-6" />
+                            </div>
                         </div>
-                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--btn-primary-bg)] text-[color:var(--surface-contrast)] shadow-soft sm:h-12 sm:w-12">
-                            <Coins className="h-5 w-5 sm:h-6 sm:w-6" />
+                        <div className="mt-3 text-xs uppercase tracking-wide text-[color:var(--text-muted)]">
+                            USDC in PvP matches
                         </div>
-                    </div>
-                    <div className="mt-3 text-xs uppercase tracking-wide text-[color:var(--text-muted)]">
-                        USDC in PvP matches
-                    </div>
-                </Card>
-            </div>
+                    </Card>
+                </div>
 
-            {/* Tabbed Content */}
-            <Tabs defaultValue="pvp" className="w-full">
-                <TabsList className="grid w-full grid-cols-2">
-                    <TabsTrigger value="pvp" className="gap-2">
-                        <Gamepad2 className="h-4 w-4" />
-                        PvP Matches
-                    </TabsTrigger>
-                    <TabsTrigger value="tournaments" className="gap-2">
-                        <Trophy className="h-4 w-4" />
-                        Tournaments
-                    </TabsTrigger>
-                </TabsList>
+                {/* Tabbed Content */}
+                <Tabs defaultValue="pvp" className="w-full">
+                    <TabsList className="grid w-full grid-cols-2">
+                        <TabsTrigger value="pvp" className="gap-2">
+                            <Gamepad2 className="h-4 w-4" />
+                            PvP Matches
+                        </TabsTrigger>
+                        <TabsTrigger value="tournaments" className="gap-2">
+                            <Trophy className="h-4 w-4" />
+                            Tournaments
+                        </TabsTrigger>
+                    </TabsList>
 
-                <TabsContent value="pvp" className="mt-6 space-y-3">
-                    <div className="flex items-center justify-between px-2">
-                        <p className="text-sm text-[color:var(--text-muted)]">
-                            {games.length > 0
-                                ? `${games.length} match${games.length > 1 ? 'es' : ''} waiting for opponents`
-                                : "No pending matches right now"}
-                        </p>
-                        <div className="flex items-center gap-3">
+                    <TabsContent value="pvp" className="mt-6 space-y-3">
+                        <div className="flex items-center justify-between px-2">
+                            <p className="text-sm text-[color:var(--text-muted)]">
+                                {games.length > 0
+                                    ? `${games.length} match${games.length > 1 ? 'es' : ''} waiting for opponents`
+                                    : "No pending matches right now"}
+                            </p>
+                            <div className="flex items-center gap-3">
+                                <Button
+                                    variant="ghost"
+                                    size="sm"
+                                    className="h-7 px-2 text-xs"
+                                    onClick={refreshData}
+                                    disabled={isLoading}
+                                >
+                                    <svg
+                                        className={cn("h-3 w-3 mr-1", isLoading && "animate-spin")}
+                                        fill="none"
+                                        stroke="currentColor"
+                                        viewBox="0 0 24 24"
+                                    >
+                                        <path
+                                            strokeLinecap="round"
+                                            strokeLinejoin="round"
+                                            strokeWidth={2}
+                                            d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
+                                        />
+                                    </svg>
+                                    Refresh
+                                </Button>
+                                <div className="flex items-center gap-2 text-xs text-[color:var(--text-muted)]">
+                                    <span
+                                        className={cn(
+                                            "h-2 w-2 rounded-full",
+                                            isConnected ? "bg-[color:var(--success)] animate-pulse" : "bg-[color:var(--warning)]"
+                                        )}
+                                    />
+                                    {isConnected ? "Live" : "Syncing..."}
+                                </div>
+                            </div>
+                        </div>
+
+                        {isLoadingGames ? (
+                            <div className="flex items-center justify-center py-12">
+                                <Loader2 className="h-8 w-8 animate-spin text-[color:var(--text-muted)]" />
+                            </div>
+                        ) : games.length > 0 ? (
+                            <div className="space-y-3">
+                                <div className="bg-[color:var(--surface-muted)]/50 border border-[color:var(--card-border)] rounded-lg p-3">
+                                    <p className="text-xs text-[color:var(--text-secondary)]">
+                                        🎮 <strong>Join a Match:</strong> Find an opponent instantly by joining any pending match below. Stakes and rules are set by the host.
+                                    </p>
+                                </div>
+                                <div
+                                    ref={gamesParentRef}
+                                    className="max-h-[600px] overflow-auto"
+                                    style={{ contain: 'strict' }}
+                                >
+                                    <div
+                                        style={{
+                                            height: `${gamesVirtualizer.getTotalSize()}px`,
+                                            width: '100%',
+                                            position: 'relative',
+                                        }}
+                                    >
+                                        {virtualItems.map((virtualItem) => (
+                                            <div
+                                                key={virtualItem.key}
+                                                style={{
+                                                    position: 'absolute',
+                                                    top: 0,
+                                                    left: 0,
+                                                    width: '100%',
+                                                    transform: `translateY(${virtualItem.start}px)`,
+                                                }}
+                                            >
+                                                <div className="pb-3">
+                                                    {games[virtualItem.index] ? (
+                                                        renderPvPMatchCard(games[virtualItem.index])
+                                                    ) : (
+                                                        <div className="text-center p-4 text-[color:var(--text-muted)]">
+                                                            Loading game...
+                                                        </div>
+                                                    )}
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+                                </div>
+                            </div>
+                        ) : (
+                            <Card className="p-8 text-center sm:p-10">
+                                <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[color:var(--btn-secondary-bg)]">
+                                    <Gamepad2 className="h-8 w-8 text-[color:var(--text-muted)]" />
+                                </div>
+                                <p className="mb-1 text-lg font-semibold text-[color:var(--text-primary)]">
+                                    No pending matches
+                                </p>
+                                <p className="text-sm text-[color:var(--text-muted)]">
+                                    Create a new match or check back soon!
+                                </p>
+                            </Card>
+                        )}
+                    </TabsContent>
+
+                    <TabsContent value="tournaments" className="mt-6 space-y-3">
+                        <div className="flex items-center justify-between px-2">
+                            <p className="text-sm text-[color:var(--text-muted)]">
+                                {tournaments.length > 0
+                                    ? `${tournaments.length} tournament${tournaments.length > 1 ? 's' : ''} with open registration`
+                                    : "No tournaments with open registration"}
+                            </p>
                             <Button
                                 variant="ghost"
                                 size="sm"
@@ -584,135 +688,31 @@ export function LiveGamePage({ onGameJoined, onTournamentSelected }: LiveGamePag
                                 </svg>
                                 Refresh
                             </Button>
-                            <div className="flex items-center gap-2 text-xs text-[color:var(--text-muted)]">
-                                <span
-                                    className={cn(
-                                        "h-2 w-2 rounded-full",
-                                        isConnected ? "bg-[color:var(--success)] animate-pulse" : "bg-[color:var(--warning)]"
-                                    )}
-                                />
-                                {isConnected ? "Live" : "Syncing..."}
-                            </div>
                         </div>
-                    </div>
 
-                    {isLoadingGames ? (
-                        <div className="flex items-center justify-center py-12">
-                            <Loader2 className="h-8 w-8 animate-spin text-[color:var(--text-muted)]" />
-                        </div>
-                    ) : games.length > 0 ? (
-                        <div className="space-y-3">
-                            <div className="bg-[color:var(--surface-muted)]/50 border border-[color:var(--card-border)] rounded-lg p-3">
-                                <p className="text-xs text-[color:var(--text-secondary)]">
-                                    🎮 <strong>Join a Match:</strong> Find an opponent instantly by joining any pending match below. Stakes and rules are set by the host.
-                                </p>
+                        {isLoadingTournaments ? (
+                            <div className="flex items-center justify-center py-12">
+                                <Loader2 className="h-8 w-8 animate-spin text-[color:var(--text-muted)]" />
                             </div>
-                            <div
-                                ref={gamesParentRef}
-                                className="max-h-[600px] overflow-auto"
-                                style={{ contain: 'strict' }}
-                            >
-                                <div
-                                    style={{
-                                        height: `${gamesVirtualizer.getTotalSize()}px`,
-                                        width: '100%',
-                                        position: 'relative',
-                                    }}
-                                >
-                                    {virtualItems.map((virtualItem) => (
-                                        <div
-                                            key={virtualItem.key}
-                                            style={{
-                                                position: 'absolute',
-                                                top: 0,
-                                                left: 0,
-                                                width: '100%',
-                                                transform: `translateY(${virtualItem.start}px)`,
-                                            }}
-                                        >
-                                            <div className="pb-3">
-                                                {games[virtualItem.index] ? (
-                                                    renderPvPMatchCard(games[virtualItem.index])
-                                                ) : (
-                                                    <div className="text-center p-4 text-[color:var(--text-muted)]">
-                                                        Loading game...
-                                                    </div>
-                                                )}
-                                            </div>
-                                        </div>
-                                    ))}
+                        ) : tournaments.length > 0 ? (
+                            <div className="space-y-4">
+                                {tournaments.map(renderTournamentCard)}
+                            </div>
+                        ) : (
+                            <Card className="p-8 text-center sm:p-10">
+                                <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-500/20">
+                                    <Trophy className="h-8 w-8 text-amber-500" />
                                 </div>
-                            </div>
-                        </div>
-                    ) : (
-                        <Card className="p-8 text-center sm:p-10">
-                            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-[color:var(--btn-secondary-bg)]">
-                                <Gamepad2 className="h-8 w-8 text-[color:var(--text-muted)]" />
-                            </div>
-                            <p className="mb-1 text-lg font-semibold text-[color:var(--text-primary)]">
-                                No pending matches
-                            </p>
-                            <p className="text-sm text-[color:var(--text-muted)]">
-                                Create a new match or check back soon!
-                            </p>
-                        </Card>
-                    )}
-                </TabsContent>
-
-                <TabsContent value="tournaments" className="mt-6 space-y-3">
-                    <div className="flex items-center justify-between px-2">
-                        <p className="text-sm text-[color:var(--text-muted)]">
-                            {tournaments.length > 0
-                                ? `${tournaments.length} tournament${tournaments.length > 1 ? 's' : ''} with open registration`
-                                : "No tournaments with open registration"}
-                        </p>
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-7 px-2 text-xs"
-                            onClick={refreshData}
-                            disabled={isLoading}
-                        >
-                            <svg
-                                className={cn("h-3 w-3 mr-1", isLoading && "animate-spin")}
-                                fill="none"
-                                stroke="currentColor"
-                                viewBox="0 0 24 24"
-                            >
-                                <path
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                    strokeWidth={2}
-                                    d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"
-                                />
-                            </svg>
-                            Refresh
-                        </Button>
-                    </div>
-
-                    {isLoadingTournaments ? (
-                        <div className="flex items-center justify-center py-12">
-                            <Loader2 className="h-8 w-8 animate-spin text-[color:var(--text-muted)]" />
-                        </div>
-                    ) : tournaments.length > 0 ? (
-                        <div className="space-y-4">
-                            {tournaments.map(renderTournamentCard)}
-                        </div>
-                    ) : (
-                        <Card className="p-8 text-center sm:p-10">
-                            <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-500/20">
-                                <Trophy className="h-8 w-8 text-amber-500" />
-                            </div>
-                            <p className="mb-1 text-lg font-semibold text-[color:var(--text-primary)]">
-                                No tournaments open
-                            </p>
-                            <p className="text-sm text-[color:var(--text-muted)]">
-                                Create a tournament or check back for upcoming events!
-                            </p>
-                        </Card>
-                    )}
-                </TabsContent>
-            </Tabs>
+                                <p className="mb-1 text-lg font-semibold text-[color:var(--text-primary)]">
+                                    No tournaments open
+                                </p>
+                                <p className="text-sm text-[color:var(--text-muted)]">
+                                    Create a tournament or check back for upcoming events!
+                                </p>
+                            </Card>
+                        )}
+                    </TabsContent>
+                </Tabs>
             </div>
         </ErrorBoundary>
     );

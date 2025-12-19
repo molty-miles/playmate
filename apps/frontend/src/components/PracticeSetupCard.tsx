@@ -34,9 +34,9 @@ const DIFFICULTY_OPTIONS = [
     label: "Easy",
     description: "Great for learning.",
     selectedClass:
-      "bg-gradient-to-b from-green-500 to-green-600 text-white shadow-[0_14px_34px_rgba(34,197,94,0.35)] ring-1 ring-white/10",
-    accentClass: "text-green-600 dark:text-green-400",
-    accentSurfaceClass: "border-green-500/30 bg-green-500/10",
+      "bg-gradient-to-b from-[#8B4513] to-[#A0522D] text-white shadow-[0_14px_34px_rgba(139,69,19,0.35)] ring-1 ring-white/10",
+    accentClass: "text-[#8B4513] dark:text-[#A0522D]",
+    accentSurfaceClass: "border-[#8B4513]/30 bg-[#8B4513]/10",
   },
   {
     value: AIDifficulty.MEDIUM,
@@ -220,9 +220,9 @@ export function PracticeSetupCard({ game, onGameChange, onGameCreated }: Practic
             )}
             <Button
               type="button"
-              variant="glass-green"
+              variant="glass-brown"
               size="lg"
-              className="flex-1 h-12 text-base font-bold rounded-xl border-2 border-emerald-400/50 bg-gradient-to-br from-emerald-500/80 to-emerald-600/80 backdrop-blur-xl shadow-[0_8px_32px_rgba(16,185,129,0.4)] hover:from-emerald-400/90 hover:to-emerald-500/90 hover:shadow-[0_12px_40px_rgba(16,185,129,0.5)] hover:scale-105 transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
+              className="flex-1 h-12 text-base font-bold rounded-xl disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
               disabled={!isConnected || isCreating}
               onClick={handleCreateGame}
             >
