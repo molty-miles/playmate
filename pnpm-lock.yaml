@@ -120,6 +120,9 @@ importers:
       '@farcaster/miniapp-sdk':
         specifier: ^0.1.4
         version: 0.1.10(typescript@5.9.3)(zod@3.25.76)
+      '@farcaster/miniapp-wagmi-connector':
+        specifier: ^1.1.0
+        version: 1.1.0(@farcaster/miniapp-sdk@0.1.10)(@wagmi/core@2.22.1)(viem@2.38.4)
       '@onchain-checkers/game-engine':
         specifier: workspace:*
         version: link:../../packages/game-engine
@@ -1898,6 +1901,18 @@ packages:
       - typescript
       - utf-8-validate
       - zod
+    dev: false
+
+  /@farcaster/miniapp-wagmi-connector@1.1.0(@farcaster/miniapp-sdk@0.1.10)(@wagmi/core@2.22.1)(viem@2.38.4):
+    resolution: {integrity: sha512-gf0nDx9nNJ6hJXbFBCgiTitb0eEqBvCU/njcyTXf7ebZhT0pzOrarOod2dkeisU5Py+WWjFyOVcqmeo4G3IvDA==}
+    peerDependencies:
+      '@farcaster/miniapp-sdk': ^0.2.0
+      '@wagmi/core': ^2.14.1
+      viem: ^2.21.55
+    dependencies:
+      '@farcaster/miniapp-sdk': 0.1.10(typescript@5.9.3)(zod@3.25.76)
+      '@wagmi/core': 2.22.1(@types/react@18.3.26)(react@18.3.1)(typescript@5.9.3)(use-sync-external-store@1.4.0)(viem@2.38.4)
+      viem: 2.38.4(typescript@5.9.3)(zod@3.25.76)
     dev: false
 
   /@farcaster/quick-auth@0.0.6(typescript@5.9.3):

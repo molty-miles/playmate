@@ -75,6 +75,7 @@ export const TournamentDetails = memo(function TournamentDetails({ tournamentId,
         isRegistering,
         isApproving,
         isSubmittingRegistration,
+        isConfirmingRegistration,
         isComplete,
         error: registrationError,
         step,
@@ -375,7 +376,7 @@ export const TournamentDetails = memo(function TournamentDetails({ tournamentId,
                                 <DialogFooter>
                                     <Button
                                         onClick={confirmRegistration}
-                                        disabled={isRegistering || isApproving || isSubmittingRegistration}
+                                        disabled={isRegistering || isApproving || isSubmittingRegistration || isConfirmingRegistration}
                                         className="w-full bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white shadow-lg hover:shadow-xl border border-blue-500/50 transition-all duration-200 font-bold text-base py-5"
                                     >
                                         {isApproving ? (
@@ -386,7 +387,12 @@ export const TournamentDetails = memo(function TournamentDetails({ tournamentId,
                                         ) : isSubmittingRegistration ? (
                                             <>
                                                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                                Confirming...
+                                                Submitting...
+                                            </>
+                                        ) : isConfirmingRegistration ? (
+                                            <>
+                                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                                Waiting for confirmation...
                                             </>
                                         ) : (
                                             "Confirm Registration"

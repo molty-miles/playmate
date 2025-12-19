@@ -6,10 +6,11 @@
  * - C-1: Uses useTournamentUSDCApproval to approve to vault (not escrow)
  * - C-3: Passes raw passcode string for contract to hash
  * - Uses pendingRegistration flag for proper state sync
+ * - C-5: Wait for transaction confirmation before declaring success
  */
 
 import { useCallback, useState, useEffect } from 'react';
-import { useAccount } from 'wagmi';
+import { useAccount, useWaitForTransactionReceipt } from 'wagmi';
 import { useTournamentUSDCApproval } from '../useTournamentUSDCApproval';
 import { useSwissTournament } from './useSwissTournament';
 import { parseTransactionError, formatErrorMessage } from '../parseTransactionError';
@@ -24,7 +25,7 @@ interface TournamentRegistrationParams {
 export function useTournamentRegistration() {
     const { address } = useAccount();
     const [error, setError] = useState<string | null>(null);
-    const [step, setStep] = useState<'idle' | 'approving' | 'registering' | 'complete'>('idle');
+    const [step, setStep] = useState<'idle' | 'approving' | 'registering' | 'confirming' | 'complete'>('idle');
     const [tournamentAddress, setTournamentAddress] = useState<`0x${string}` | undefined>();
     const [entryFee, setEntryFee] = useState<number>(0);
     const [passcode, setPasscode] = useState<string | undefined>();
@@ -34,6 +35,9 @@ export function useTournamentRegistration() {
 
     // Flag to track when we're waiting for vault address to be available for approval
     const [pendingApprovalCheck, setPendingApprovalCheck] = useState(false);
+
+    // C-5 FIX: Track registration transaction hash for confirmation
+    const [registrationTxHash, setRegistrationTxHash] = useState<`0x${string}` | undefined>();
 
     // C-1 FIX: Use tournament-specific USDC approval (approves to vault, not escrow)
     const {
@@ -56,6 +60,17 @@ export function useTournamentRegistration() {
         error: registrationError
     } = useSwissTournament(tournamentAddress);
 
+    // C-5 FIX: Wait for transaction receipt confirmation
+    const {
+        data: txReceipt,
+        isLoading: isConfirmingTx,
+        isError: isTxError,
+        error: txReceiptError
+    } = useWaitForTransactionReceipt({
+        hash: registrationTxHash,
+        confirmations: 1,
+    });
+
     // Handle approval errors
     useEffect(() => {
         if (approvalError) {
@@ -68,7 +83,7 @@ export function useTournamentRegistration() {
         }
     }, [approvalError]);
 
-    // Handle registration errors
+    // Handle registration errors from the hook
     useEffect(() => {
         if (registrationError) {
             setError(registrationError);
@@ -77,6 +92,34 @@ export function useTournamentRegistration() {
             setPendingApprovalCheck(false);
         }
     }, [registrationError]);
+
+    // C-5 FIX: Handle transaction receipt confirmation
+    useEffect(() => {
+        if (!registrationTxHash) return;
+
+        if (txReceipt) {
+            if (txReceipt.status === 'success') {
+                console.log('✅ Registration transaction confirmed successfully:', registrationTxHash);
+                setStep('complete');
+                setRegistrationTxHash(undefined);
+            } else {
+                // Transaction was mined but reverted
+                console.error('❌ Registration transaction reverted:', registrationTxHash);
+                setError('Transaction reverted. You may already be registered for this tournament.');
+                setStep('idle');
+                setRegistrationTxHash(undefined);
+            }
+        }
+
+        if (isTxError && txReceiptError) {
+            console.error('❌ Error waiting for transaction receipt:', txReceiptError);
+            const parsedError = parseTransactionError(txReceiptError);
+            const errorMessage = formatErrorMessage(parsedError);
+            setError(errorMessage);
+            setStep('idle');
+            setRegistrationTxHash(undefined);
+        }
+    }, [txReceipt, isTxError, txReceiptError, registrationTxHash]);
 
     // Auto-proceed to registration after approval
     useEffect(() => {
@@ -171,8 +214,10 @@ export function useTournamentRegistration() {
                 }
 
                 if (hash) {
-                    console.log('✅ Registration transaction sent:', hash);
-                    setStep('complete');
+                    console.log('📤 Registration transaction sent:', hash);
+                    // C-5 FIX: Set hash and wait for confirmation instead of immediately marking complete
+                    setStep('confirming');
+                    setRegistrationTxHash(hash);
                 } else {
                     setError('Registration failed - no transaction hash returned');
                     setStep('idle');
@@ -202,6 +247,7 @@ export function useTournamentRegistration() {
                 setError(null);
                 setPendingApprovalCheck(false);
                 setPendingRegistration(false);
+                setRegistrationTxHash(undefined);
 
                 // Update state - this will trigger re-render and hook update
                 setTournamentAddress(params.tournamentAddress);
@@ -250,6 +296,7 @@ export function useTournamentRegistration() {
         setPasscode(undefined);
         setPendingRegistration(false);
         setPendingApprovalCheck(false);
+        setRegistrationTxHash(undefined);
     }, []);
 
     return {
@@ -258,6 +305,7 @@ export function useTournamentRegistration() {
         isRegistering: step !== 'idle' && step !== 'complete',
         isApproving: step === 'approving' || isApproving || isApprovingConfirming,
         isSubmittingRegistration: step === 'registering',
+        isConfirmingRegistration: step === 'confirming' || isConfirmingTx,
         isComplete: step === 'complete',
         error,
         step,

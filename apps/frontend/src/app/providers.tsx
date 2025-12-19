@@ -2,9 +2,10 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { WagmiProvider as PrivyWagmiProvider } from "@privy-io/wagmi";
-import { WagmiProvider as WagmiProviderCore, createConfig as createWagmiConfig, http, useAccount } from "wagmi";
+import { WagmiProvider as WagmiProviderCore, createConfig as createWagmiConfig, http, useAccount, useConnect } from "wagmi";
 import { config as privyWagmiConfig } from "@/lib/wagmi";
-import { useState, useEffect, useMemo, useRef } from "react";
+import { farcasterWagmiConfig } from "@/lib/farcasterWagmi";
+import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { ThemeProvider } from "@/lib/ThemeContext";
 import { useSocket } from "@/lib/useSocket";
 import { BackgroundMusic } from "@/components/BackgroundMusic";
@@ -12,10 +13,132 @@ import { usePrivyAuth } from "@/lib/usePrivyAuth";
 import { PrivyProvider } from "@privy-io/react-auth";
 import { base, baseSepolia } from "wagmi/chains";
 import { Toaster } from "sonner";
+import { sdk } from "@farcaster/miniapp-sdk";
 
 // Determine the chain based on environment
 const chainId = Number(process.env.NEXT_PUBLIC_CHAIN_ID) || 84532;
 const defaultChain = chainId === 8453 ? base : baseSepolia;
+
+/**
+ * MiniApp context for sharing state across components
+ */
+interface MiniAppContextType {
+  isMiniApp: boolean;
+  isBaseApp: boolean;
+  farcasterUser: { fid: number; username?: string; displayName?: string; pfpUrl?: string } | null;
+  isReady: boolean;
+}
+
+const MiniAppContext = React.createContext<MiniAppContextType>({
+  isMiniApp: false,
+  isBaseApp: false,
+  farcasterUser: null,
+  isReady: false,
+});
+
+export const useMiniAppContext = () => React.useContext(MiniAppContext);
+
+
+
+/**
+ * MiniApp Initializer - Handles Farcaster/BaseApp SDK initialization
+ * 
+ * Key responsibilities:
+ * 1. Detect if running in MiniApp context (Farcaster or BaseApp)
+ * 2. Call sdk.actions.ready() to dismiss splash screen
+ * 3. Extract user context from SDK
+ * 4. Auto-connect to Farcaster wallet when in MiniApp
+ */
+function MiniAppInitializer({ children }: { children: React.ReactNode }) {
+  const [isMiniApp, setIsMiniApp] = useState(false);
+  const [isBaseApp, setIsBaseApp] = useState(false);
+  const [farcasterUser, setFarcasterUser] = useState<MiniAppContextType["farcasterUser"]>(null);
+  const [isReady, setIsReady] = useState(false);
+  const { connect, connectors } = useConnect();
+  const { isConnected } = useAccount();
+  const initRef = useRef(false);
+
+  useEffect(() => {
+    // Only run once
+    if (initRef.current) return;
+    initRef.current = true;
+
+    const initMiniApp = async () => {
+      try {
+        // Check if we're in a MiniApp context
+        const inMiniApp = await sdk.isInMiniApp();
+        setIsMiniApp(inMiniApp);
+
+        if (inMiniApp) {
+          console.log("🎯 Running in Farcaster MiniApp context");
+
+          // Get context from SDK (contains user info) - context is synchronous after SDK init
+          // but we check if properties exist to be safe
+          const context = sdk.context;
+          if (context && typeof context === 'object' && 'user' in context) {
+            const user = (context as any).user;
+            if (user) {
+              console.log("👤 Farcaster user:", user.username || user.fid);
+              setFarcasterUser({
+                fid: user.fid,
+                username: user.username,
+                displayName: user.displayName,
+                pfpUrl: user.pfpUrl,
+              });
+
+              // Detect BaseApp (Base's version of MiniApps)
+              // BaseApp context can be detected via client info
+              const client = (context as any).client;
+              const isBaseAppContext = client?.clientFid === 9152; // Base's FID
+              setIsBaseApp(isBaseAppContext);
+              if (isBaseAppContext) {
+                console.log("📱 Running in BaseApp context");
+              }
+            }
+          }
+
+          // Auto-connect to Farcaster wallet if not already connected
+          if (!isConnected && connectors.length > 0) {
+            const farcasterConnector = connectors.find(
+              (c) => c.id === "farcasterMiniApp" || c.name === "Farcaster"
+            );
+            if (farcasterConnector) {
+              console.log("🔗 Auto-connecting to Farcaster wallet");
+              try {
+                await connect({ connector: farcasterConnector });
+              } catch (err) {
+                console.warn("Auto-connect failed, user may need to manually connect:", err);
+              }
+            }
+          }
+
+          // CRITICAL: Signal to Farcaster that app is ready to display
+          // This hides the splash screen
+          await sdk.actions.ready();
+          console.log("✅ MiniApp ready signal sent");
+        }
+
+        setIsReady(true);
+      } catch (error) {
+        console.error("MiniApp initialization error:", error);
+        setIsReady(true); // Continue even if detection fails
+      }
+    };
+
+    initMiniApp();
+  }, [connect, connectors, isConnected]);
+
+  const contextValue = useMemo(
+    () => ({ isMiniApp, isBaseApp, farcasterUser, isReady }),
+    [isMiniApp, isBaseApp, farcasterUser, isReady]
+  );
+
+  return (
+    <MiniAppContext.Provider value={contextValue}>
+      {children}
+    </MiniAppContext.Provider>
+  );
+}
 
 function SocketInitializer({ children }: { children: React.ReactNode }) {
   const { address, isConnected } = useAccount();
@@ -163,10 +286,12 @@ export function Providers({ children }: { children: React.ReactNode }) {
       <SelectedWagmiProvider config={selectedWagmiConfig}>
         <ThemeProvider>
           {isMounted ? (
-            <SocketInitializer>
-              {children}
-              <Toaster position="top-center" richColors />
-            </SocketInitializer>
+            <MiniAppInitializer>
+              <SocketInitializer>
+                {children}
+                <Toaster position="top-center" richColors />
+              </SocketInitializer>
+            </MiniAppInitializer>
           ) : (
             children
           )}
