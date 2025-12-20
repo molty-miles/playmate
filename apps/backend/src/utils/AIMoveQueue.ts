@@ -29,6 +29,16 @@ export class AIMoveQueue {
   private maxConcurrent: number;
   private queueTimeout: number; // ms
 
+  // Health tracking for monitoring and debugging
+  private healthMetrics = {
+    totalCompleted: 0,
+    totalFailed: 0,
+    consecutiveFailures: 0,
+    totalWaitTime: 0,
+    lastCompletedAt: 0,
+    lastFailedAt: 0,
+  };
+
   constructor(maxConcurrent = 20, queueTimeout = 30000) {
     this.maxConcurrent = maxConcurrent;
     this.queueTimeout = queueTimeout;
@@ -153,6 +163,48 @@ export class AIMoveQueue {
       maxConcurrent: this.maxConcurrent,
       utilizationPercent: Math.round((this.processing.size / this.maxConcurrent) * 100),
     };
+  }
+
+  /**
+   * Get health status for debugging and monitoring
+   * Useful for identifying patterns in AI move failures
+   */
+  getHealthStatus() {
+    const avgWaitTime = this.healthMetrics.totalCompleted > 0
+      ? Math.round(this.healthMetrics.totalWaitTime / this.healthMetrics.totalCompleted)
+      : 0;
+
+    return {
+      ...this.healthMetrics,
+      avgWaitTimeMs: avgWaitTime,
+      successRate: this.healthMetrics.totalCompleted > 0
+        ? Math.round((this.healthMetrics.totalCompleted / (this.healthMetrics.totalCompleted + this.healthMetrics.totalFailed)) * 100)
+        : 100,
+      isHealthy: this.healthMetrics.consecutiveFailures < 5,
+    };
+  }
+
+  /**
+   * Record a successful completion
+   */
+  recordSuccess(waitTimeMs: number): void {
+    this.healthMetrics.totalCompleted++;
+    this.healthMetrics.consecutiveFailures = 0;
+    this.healthMetrics.totalWaitTime += waitTimeMs;
+    this.healthMetrics.lastCompletedAt = Date.now();
+  }
+
+  /**
+   * Record a failure
+   */
+  recordFailure(): void {
+    this.healthMetrics.totalFailed++;
+    this.healthMetrics.consecutiveFailures++;
+    this.healthMetrics.lastFailedAt = Date.now();
+
+    if (this.healthMetrics.consecutiveFailures >= 5) {
+      logger.warn(`⚠️ AI Move Queue health degraded: ${this.healthMetrics.consecutiveFailures} consecutive failures`);
+    }
   }
 
   /**

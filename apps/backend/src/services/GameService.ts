@@ -68,9 +68,10 @@ export class GameService {
 
   // Memory management configuration
   // SCALED for 1000+ concurrent players on 8GB RAM server
+  // Increased from 100 to 120 for extra headroom during peak load
   private readonly ENGINE_CLEANUP_INTERVAL_MS = 45 * 1000; // 45 seconds (more frequent cleanup)
   private readonly ENGINE_IDLE_TIMEOUT_MS = 90 * 1000; // 1.5 minutes (shorter idle timeout)
-  private readonly MAX_ENGINES_IN_MEMORY = 100; // 100 cached engines (~200MB baseline, 5x increase)
+  private readonly MAX_ENGINES_IN_MEMORY = 120; // 120 cached engines (~240MB baseline)
 
   constructor() {
     // Start periodic cleanup to prevent memory leaks
@@ -1638,7 +1639,7 @@ export class GameService {
   /**
    * Get engine statistics for monitoring (1000+ player support)
    */
-  public getEngineStats(): { 
+  public getEngineStats(): {
     cachedEngines: number;
     maxEngines: number;
     cleanupIntervalMs: number;

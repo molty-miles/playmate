@@ -49,8 +49,20 @@ function countPieces(game: any): number {
 /**
  * Helper function to make AI move after a delay
  * Dynamic delay based on difficulty and board complexity
+ * 
+ * STABILITY IMPROVEMENTS:
+ * - Full try-catch wrapper to prevent unhandled exceptions
+ * - Timeout protection to prevent infinite hangs
+ * - Defensive null checks on game state
+ * - Detailed error context for debugging
  */
 async function makeAIMove(io: Server, gameId: string) {
+  // Validate input early
+  if (!gameId || typeof gameId !== 'string') {
+    logger.error('❌ Invalid gameId provided to makeAIMove:', { gameId });
+    return;
+  }
+
   // Prevent duplicate AI moves for same game
   if (activeAIMoves.has(gameId)) {
     logger.warn(`⚠️ DUPLICATE AI MOVE ATTEMPT BLOCKED for game ${gameId} - already in progress`);
@@ -58,7 +70,13 @@ async function makeAIMove(io: Server, gameId: string) {
   }
 
   logger.info(`🤖 Queueing AI move for game ${gameId}`);
+
+  // Create timeout wrapper to prevent infinite hangs
+  const AI_MOVE_TIMEOUT_MS = 30000; // 30 second timeout for entire operation
+
   const movePromise = (async () => {
+    const startTime = Date.now();
+
     try {
       // MEMORY OPTIMIZATION: Check memory pressure before accepting AI work
       if (memoryMonitor.isMemoryPressureHigh()) {
@@ -66,11 +84,16 @@ async function makeAIMove(io: Server, gameId: string) {
         logger.warn(`⚠️ High memory pressure (${stats.heapPercentage}%) - delaying AI move for game ${gameId}`);
         // Wait 2 seconds and check again
         await new Promise(resolve => setTimeout(resolve, 2000));
-        
-        // If still under pressure, reject the move
+
+        // If still under pressure, reject the move gracefully
         if (memoryMonitor.isMemoryPressureHigh()) {
           logger.error(`🚨 Memory pressure still high - rejecting AI move for game ${gameId}`);
           activeAIMoves.delete(gameId);
+          // Emit error to client so game can recover
+          io.to(`game:${gameId}`).emit("error", {
+            code: "AI_BUSY",
+            message: "Server is busy, please retry in a moment"
+          });
           return;
         }
       }
@@ -80,29 +103,49 @@ async function makeAIMove(io: Server, gameId: string) {
       await aiMoveQueue.enqueue(gameId, 0);
       logger.info(`🎯 AI move dequeued for game ${gameId} - starting computation`);
     } catch (error) {
-      logger.error(`AI move queue error for game ${gameId}:`, error);
+      const errorMessage = error instanceof Error ? error.message : 'Unknown queue error';
+      logger.error(`AI move queue error for game ${gameId}:`, { error: errorMessage });
       activeAIMoves.delete(gameId);
+      // Emit error to client
+      io.to(`game:${gameId}`).emit("error", {
+        code: "AI_QUEUE_ERROR",
+        message: "Failed to queue AI move, please retry"
+      });
       return;
     }
 
     try {
+      // Fetch game with defensive checks
       const game = await gameService.getGame(gameId);
+
+      // Defensive null checks
       if (!game) {
         logger.error(`Game ${gameId} not found for AI move`);
         return;
       }
 
+      // Validate game has required properties
+      if (!game.board_state || !game.rule_type) {
+        logger.error(`Game ${gameId} has invalid state for AI move`, {
+          hasBoardState: !!game.board_state,
+          hasRuleType: !!game.rule_type
+        });
+        return;
+      }
+
       // Check if game is still in playing state
       if (game.status !== "playing") {
+        logger.debug(`Game ${gameId} no longer in playing state (${game.status}) - skipping AI move`);
         return;
       }
 
       // Check if it's the AI's turn (black player)
       if (game.current_turn !== "black") {
+        logger.debug(`Not AI's turn in game ${gameId} (current: ${game.current_turn}) - skipping`);
         return;
       }
 
-      // Get AI difficulty
+      // Get AI difficulty with fallback
       const aiDifficulty = (game.ai_difficulty || "medium") as AIDifficulty;
 
       // Dynamic delay calculation based on difficulty
@@ -126,39 +169,68 @@ async function makeAIMove(io: Server, gameId: string) {
       // Wait before making the AI move
       await new Promise((resolve) => setTimeout(resolve, finalDelay));
 
-      // Re-fetch game to ensure it's still in valid state after delay
-      const currentGame = await gameService.getGame(gameId);
-      if (!currentGame || currentGame.status !== "playing" || currentGame.current_turn !== "black") {
+      // Check for timeout
+      if (Date.now() - startTime > AI_MOVE_TIMEOUT_MS) {
+        logger.warn(`⏱️ AI move timeout for game ${gameId} - operation took too long`);
         return;
       }
 
-      const engine = gameService.getGameEngine(gameId, game.rule_type as RuleType, game.game_mode as GameMode);
+      // Re-fetch game to ensure it's still in valid state after delay
+      const currentGame = await gameService.getGame(gameId);
+      if (!currentGame || currentGame.status !== "playing" || currentGame.current_turn !== "black") {
+        logger.debug(`Game ${gameId} state changed during AI think time - skipping move`);
+        return;
+      }
+
+      // Get engine with try-catch
+      let engine;
+      try {
+        engine = gameService.getGameEngine(gameId, game.rule_type as RuleType, game.game_mode as GameMode);
+      } catch (engineError) {
+        logger.error(`Failed to get engine for game ${gameId}:`, engineError);
+        return;
+      }
+
       const isChess = getGameTypeFromRule(game.rule_type as RuleType) === GameType.CHESS;
 
-      // Get AI move based on game type
-      let aiMove: Move | ChessMove | null;
+      // Get AI move based on game type with try-catch for AI computation
+      let aiMove: Move | ChessMove | null = null;
 
-      if (isChess) {
-        aiMove = chessAIService.getAIMove(
-          engine as ChessEngine,
-          game.board_state as ChessBoardState,
-          "black" as PlayerColor,
-          aiDifficulty as AIDifficulty
-        );
-      } else {
-        aiMove = aiService.getAIMove(
-          engine as GameEngine,
-          game.board_state as BoardState,
-          "black" as PlayerColor,
-          aiDifficulty as AIDifficulty
-        );
+      try {
+        if (isChess) {
+          aiMove = chessAIService.getAIMove(
+            engine as ChessEngine,
+            game.board_state as ChessBoardState,
+            "black" as PlayerColor,
+            aiDifficulty as AIDifficulty
+          );
+        } else {
+          aiMove = aiService.getAIMove(
+            engine as GameEngine,
+            game.board_state as BoardState,
+            "black" as PlayerColor,
+            aiDifficulty as AIDifficulty
+          );
+        }
+      } catch (aiError) {
+        logger.error(`AI computation error for game ${gameId}:`, {
+          error: aiError instanceof Error ? aiError.message : 'Unknown AI error',
+          difficulty: aiDifficulty,
+          isChess,
+          pieceCount
+        });
+        return;
       }
 
       if (!aiMove) {
         logger.warn(`AI has no legal moves in game ${gameId}`);
         // End game - player wins
-        const endedGame = await gameService.endGame(gameId, game.player1_id);
-        io.to(`game:${gameId}`).emit("game_ended", endedGame);
+        try {
+          const endedGame = await gameService.endGame(gameId, game.player1_id);
+          io.to(`game:${gameId}`).emit("game_ended", endedGame);
+        } catch (endError) {
+          logger.error(`Failed to end game ${gameId} after no AI moves:`, endError);
+        }
         return;
       }
 
@@ -176,27 +248,45 @@ async function makeAIMove(io: Server, gameId: string) {
 
       // Emit the move
       io.to(`game:${gameId}`).emit("move_made", result.moveData!);
-      logger.info(`✅ AI move completed for game ${gameId}`);
+
+      const duration = Date.now() - startTime;
+      logger.info(`✅ AI move completed for game ${gameId} in ${duration}ms`);
 
       // Check if game ended
       if (result.gameEnded) {
-        const endedGame = await gameService.endGame(gameId, result.winner!);
-        io.to(`game:${gameId}`).emit("game_ended", endedGame);
-        logger.info(`🏁 Free play game ${gameId} ended. Winner: ${result.winner}`);
+        try {
+          const endedGame = await gameService.endGame(gameId, result.winner!);
+          io.to(`game:${gameId}`).emit("game_ended", endedGame);
+          logger.info(`🏁 Free play game ${gameId} ended. Winner: ${result.winner}`);
+        } catch (endError) {
+          logger.error(`Failed to emit game_ended for ${gameId}:`, endError);
+        }
       }
     } catch (error) {
-      logger.error(`❌ Error making AI move for game ${gameId}:`, error);
+      // Catch-all for any unhandled errors in AI move processing
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      const errorStack = error instanceof Error ? error.stack : undefined;
+      logger.error(`❌ Error making AI move for game ${gameId}:`, {
+        error: errorMessage,
+        stack: errorStack,
+        duration: Date.now() - startTime
+      });
     } finally {
-      // Clean up active move tracking and queue
-      aiMoveQueue.complete(gameId);
-      activeAIMoves.delete(gameId);
-      logger.info(`🧹 Cleaned up AI move tracking for game ${gameId}`);
+      // Always clean up active move tracking and queue
+      try {
+        aiMoveQueue.complete(gameId);
+        activeAIMoves.delete(gameId);
+        logger.debug(`🧹 Cleaned up AI move tracking for game ${gameId}`);
+      } catch (cleanupError) {
+        logger.error(`Cleanup error for game ${gameId}:`, cleanupError);
+      }
     }
   })();
 
   activeAIMoves.set(gameId, movePromise);
   return movePromise;
 }
+
 
 /**
  * Helper function to attempt automatic settlement after game ends

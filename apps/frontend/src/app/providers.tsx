@@ -245,15 +245,18 @@ export function Providers({ children }: { children: React.ReactNode }) {
   const [queryClient] = useState(() => new QueryClient({
     defaultOptions: {
       queries: {
-        staleTime: 30 * 1000, // 30 seconds - reduce unnecessary refetches
+        staleTime: 15 * 1000, // 15 seconds - faster updates for responsive UX
         gcTime: 5 * 60 * 1000, // 5 minutes garbage collection
         retry: 2,
         retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30000),
         refetchOnWindowFocus: false, // Prevent refetch when switching tabs
         refetchOnReconnect: 'always', // Always refetch on reconnect for data freshness
+        networkMode: 'offlineFirst', // Better offline resilience
+        structuralSharing: true, // Enable memo optimization
       },
       mutations: {
         retry: 1,
+        networkMode: 'offlineFirst',
       },
     },
   }));
