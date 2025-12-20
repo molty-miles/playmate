@@ -100,6 +100,7 @@ export const TournamentDetails = memo(function TournamentDetails({ tournamentId,
 
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [passcodeInput, setPasscodeInput] = useState("");
+    const [viewError, setViewError] = useState<string | null>(null);
 
     // Reload when registration completes
     useEffect(() => {
@@ -107,6 +108,7 @@ export const TournamentDetails = memo(function TournamentDetails({ tournamentId,
             toast.success("Successfully registered for the tournament!");
             // Data refresh is handled automatically by useQuery due to invalidation in useTournamentRegistration
             setIsDialogOpen(false);
+            setViewError(null);
             resetRegistration();
         }
     }, [isComplete, resetRegistration]);
@@ -116,11 +118,13 @@ export const TournamentDetails = memo(function TournamentDetails({ tournamentId,
             ensureWalletConnected();
             return;
         }
+        setViewError(null);
         setIsDialogOpen(true);
     };
 
     const confirmRegistration = async () => {
         if (!tournament) return;
+        setViewError(null);
 
         // Use contract address from backend (support both snake_case and camelCase)
         const contractAddr = (tournament as any).contract_address || (tournament as any).contractAddress;
@@ -314,13 +318,13 @@ export const TournamentDetails = memo(function TournamentDetails({ tournamentId,
                                     </DialogDescription>
                                 </DialogHeader>
 
-                                {registrationError && (
+                                { (registrationError || viewError) && (
                                     <div className="flex flex-col gap-1 p-3 text-sm border rounded-lg bg-red-500/20 border-red-500/50 text-white">
                                         <div className="flex items-center gap-2 font-semibold">
                                             <AlertCircle className="h-4 w-4" />
                                             <span>Registration Error</span>
                                         </div>
-                                        <div>{registrationError}</div>
+                                        <div>{registrationError || viewError}</div>
                                     </div>
                                 )}
 
