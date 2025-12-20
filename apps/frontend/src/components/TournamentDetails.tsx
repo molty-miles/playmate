@@ -15,6 +15,7 @@ import { PairingsView } from "./PairingsView";
 import { TournamentChessBoard } from "./TournamentChessBoard";
 import { HostDashboard } from "./HostDashboard";
 import { useTournamentRegistration } from "@/lib/contracts/useTournamentRegistration";
+import { useQuery } from "@tanstack/react-query";
 import {
     Dialog,
     DialogContent,
@@ -63,11 +64,26 @@ interface TournamentDetailsProps {
 export const TournamentDetails = memo(function TournamentDetails({ tournamentId, onBack, onMatchSelected }: TournamentDetailsProps) {
     const { address } = useAccount();
     const { ensureWalletConnected } = usePrivyAuth();
-    const [tournament, setTournament] = useState<Tournament | null>(null);
-    const [loading, setLoading] = useState(true);
-    const [viewError, setViewError] = useState("");
     const [activeTab, setActiveTab] = useState<"info" | "standings" | "matches">("info");
     const [selectedMatchId, setSelectedMatchId] = useState<string | null>(null);
+
+    // Fetch tournament details using React Query
+    const { data: tournament, isLoading: loading, error: queryError, refetch: loadTournamentDetails } = useQuery({
+        queryKey: ['tournament', tournamentId],
+        queryFn: async () => {
+            const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
+            const response = await fetch(`${apiUrl}/api/tournaments/${tournamentId}`);
+
+            if (!response.ok) {
+                throw new Error("Failed to load tournament details");
+            }
+
+            const data = await response.json();
+            return data.data as Tournament;
+        },
+        enabled: !!tournamentId,
+        staleTime: 10000, // 10 seconds
+    });
 
     // Registration hook
     const {
@@ -85,40 +101,15 @@ export const TournamentDetails = memo(function TournamentDetails({ tournamentId,
     const [isDialogOpen, setIsDialogOpen] = useState(false);
     const [passcodeInput, setPasscodeInput] = useState("");
 
-    const loadTournamentDetails = useCallback(async () => {
-        try {
-            setLoading(true);
-            setViewError("");
-
-            const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
-            const response = await fetch(`${apiUrl}/api/tournaments/${tournamentId}`);
-
-            if (!response.ok) {
-                throw new Error("Failed to load tournament details");
-            }
-
-            const data = await response.json();
-            setTournament(data.data);
-        } catch (err) {
-            setViewError(err instanceof Error ? err.message : "Failed to load tournament");
-        } finally {
-            setLoading(false);
-        }
-    }, [tournamentId]);
-
-    useEffect(() => {
-        loadTournamentDetails();
-    }, [loadTournamentDetails]);
-
     // Reload when registration completes
     useEffect(() => {
         if (isComplete) {
             toast.success("Successfully registered for the tournament!");
-            loadTournamentDetails();
+            // Data refresh is handled automatically by useQuery due to invalidation in useTournamentRegistration
             setIsDialogOpen(false);
             resetRegistration();
         }
-    }, [isComplete, loadTournamentDetails, resetRegistration]);
+    }, [isComplete, resetRegistration]);
 
     const handleRegisterClick = () => {
         if (!address) {
@@ -185,7 +176,8 @@ export const TournamentDetails = memo(function TournamentDetails({ tournamentId,
         );
     }
 
-    if (viewError || !tournament) {
+    if (queryError || !tournament) {
+        const errorMessage = queryError instanceof Error ? queryError.message : "Tournament not found";
         return (
             <div className="space-y-4">
                 <Button variant="ghost" size="sm" onClick={onBack} className="gap-2">
@@ -195,7 +187,7 @@ export const TournamentDetails = memo(function TournamentDetails({ tournamentId,
                 <Card className="border border-[color:var(--error)]/60 bg-[color:var(--error)]/5">
                     <CardContent className="flex items-center gap-3 py-3 text-sm font-medium text-[color:var(--error)]">
                         <span className="flex h-2 w-2 rounded-full bg-[color:var(--error)] animate-pulse" />
-                        {viewError || "Tournament not found"}
+                        {errorMessage}
                     </CardContent>
                 </Card>
             </div>
