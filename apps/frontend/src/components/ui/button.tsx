@@ -38,7 +38,7 @@ const buttonVariants = cva(
         brown:
           "bg-[#8B4513] text-white hover:bg-[#A0522D] shadow-[0_4px_14px_rgba(139,69,19,0.3)] hover:shadow-[0_6px_20px_rgba(139,69,19,0.4)] transition-all active:scale-95",
         "glass-brown":
-          "border border-[#8B4513]/30 bg-[#8B4513]/20 backdrop-blur-xl shadow-[0_8px_32px_rgba(139,69,19,0.25)] hover:bg-[#8B4513]/30 hover:shadow-[0_12px_40px_rgba(139,69,19,0.35)] hover:scale-105 transition-all duration-300",
+          "bg-[#8B4513] text-white hover:bg-[#A0522D] shadow-[0_4px_14px_rgba(139,69,19,0.3)] hover:shadow-[0_6px_20px_rgba(139,69,19,0.4)] transition-all active:scale-95",
       },
       size: {
         default: "h-10 px-4 py-2",
