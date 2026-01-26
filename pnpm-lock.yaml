@@ -38,13 +38,13 @@ importers:
       '@noble/hashes':
         specifier: ^1.8.0
         version: 1.8.0
-      '@onchain-checkers/chess-engine':
+      '@playmate/chess-engine':
         specifier: workspace:*
         version: link:../../packages/chess-engine
-      '@onchain-checkers/game-engine':
+      '@playmate/game-engine':
         specifier: workspace:*
         version: link:../../packages/game-engine
-      '@onchain-checkers/shared-types':
+      '@playmate/shared-types':
         specifier: workspace:*
         version: link:../../packages/shared-types
       '@upstash/redis':
@@ -123,10 +123,10 @@ importers:
       '@farcaster/miniapp-wagmi-connector':
         specifier: ^1.1.0
         version: 1.1.0(@farcaster/miniapp-sdk@0.1.10)(@wagmi/core@2.22.1)(viem@2.38.4)
-      '@onchain-checkers/game-engine':
+      '@playmate/game-engine':
         specifier: workspace:*
         version: link:../../packages/game-engine
-      '@onchain-checkers/shared-types':
+      '@playmate/shared-types':
         specifier: workspace:*
         version: link:../../packages/shared-types
       '@privy-io/react-auth':
@@ -271,7 +271,7 @@ importers:
 
   packages/chess-engine:
     dependencies:
-      '@onchain-checkers/shared-types':
+      '@playmate/shared-types':
         specifier: workspace:*
         version: link:../shared-types
     devDependencies:
@@ -351,7 +351,7 @@ importers:
 
   packages/game-engine:
     dependencies:
-      '@onchain-checkers/shared-types':
+      '@playmate/shared-types':
         specifier: workspace:*
         version: link:../shared-types
     devDependencies:
