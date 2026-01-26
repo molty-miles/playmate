@@ -1,0 +1,31 @@
+import React from "react";
+import { cn } from "@/lib/utils";
+import { ButtonHTMLAttributes, forwardRef } from "react";
+
+export interface BrutalistButtonProps
+  extends ButtonHTMLAttributes<HTMLButtonElement> {
+  active?: boolean;
+}
+
+export const BrutalistButton = forwardRef<HTMLButtonElement, BrutalistButtonProps>(
+  ({ className, active, children, ...props }, ref) => {
+    return (
+      <button
+        ref={ref}
+        className={cn(
+          "relative inline-flex items-center justify-center border-2 border-neo-black bg-neo-white px-6 py-3 font-mono text-sm font-bold uppercase tracking-wider text-neo-black transition-all",
+          "shadow-neo hover:-translate-y-1 hover:shadow-[10px_10px_0px_0px_rgba(0,0,0,1)]",
+          "active:translate-x-[2px] active:translate-y-[2px] active:shadow-none",
+          active && "bg-neo-black text-neo-white shadow-none translate-x-[2px] translate-y-[2px]",
+          "disabled:opacity-50 disabled:pointer-events-none",
+          className
+        )}
+        {...props}
+      >
+        {children}
+      </button>
+    );
+  }
+);
+
+BrutalistButton.displayName = "BrutalistButton";

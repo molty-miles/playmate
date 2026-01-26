@@ -8,14 +8,12 @@ import {
   Game,
   GameMode,
   GameStatus,
-  GameType,
   MatchmakingType,
   Move,
   MoveData,
   PlayerColor,
   Position,
   RuleType,
-  isChessBoardState,
 } from "@playmate/shared-types";
 
 import { CheckersBoard } from "./CheckersBoard";
@@ -23,7 +21,8 @@ import { ChessBoard } from "./ChessBoard";
 import { ChatPanel } from "./ChatPanel";
 import { SettlementButton } from "./SettlementButton";
 import { useExistingSocket } from "@/lib/useSocket";
-import { Button } from "@/components/ui/button";
+import { BrutalistButton } from "@/components/ui/neo/BrutalistButton";
+import { MacWindow } from "@/components/ui/neo/MacWindow";
 import { cn } from "@/lib/utils";
 import { AlertCircle, Crown, DoorOpen, Loader2, MessageCircle, Pause, Play, Trophy, WifiOff, X, Check, Equal, RotateCcw } from "lucide-react";
 import { gameStateCache } from "@/lib/gameStateCache";
@@ -765,15 +764,15 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
 
     const turnIndicatorText = gameStatus === GameStatus.COMPLETED
       ? winner === null
-        ? "Match complete — Draw"
+        ? "MATCH DRAW"
         : didIWin
-          ? "Match complete — You won!"
-          : "Match complete — Opponent takes it"
+          ? "YOU WON"
+          : "YOU LOST"
       : isMyTurn
-        ? `Your move (${myColorLabel})`
+        ? `YOUR TURN (${myColorLabel})`
         : isAIOpponent && gameStatus === GameStatus.PLAYING
-          ? "AI is planning its move"
-          : "Opponent's move";
+          ? "AI THINKING..."
+          : "OPPONENT'S TURN";
 
     return {
       isMyTurn,
@@ -790,13 +789,13 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
 
   if (!gameData) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[color:var(--bg-primary)] px-4">
-        <div className="w-full max-w-sm rounded-3xl border border-[color:var(--card-border)] bg-[color:var(--card)] px-6 py-8 text-center shadow-[0_25px_60px_rgba(0,0,0,0.15)]">
+      <div className="min-h-screen flex items-center justify-center bg-neo-platinum px-4 font-mono">
+        <div className="w-full max-w-sm border-2 border-neo-black bg-neo-white px-6 py-8 text-center shadow-neo">
           <div className="flex flex-col items-center gap-4">
-            <Loader2 className="h-10 w-10 animate-spin text-[color:var(--primary)]" />
+            <Loader2 className="h-10 w-10 animate-spin text-neo-black" />
             <div className="space-y-1">
-              <p className="text-xl font-semibold text-[color:var(--text-primary)]">Loading match</p>
-              <p className="text-sm text-[color:var(--text-muted)]">Fetching the latest board state…</p>
+              <p className="text-xl font-bold uppercase tracking-wider">Loading System...</p>
+              <p className="text-sm font-mono text-gray-600">Initializing board state...</p>
             </div>
           </div>
         </div>
@@ -807,10 +806,10 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
   const { isMyTurn, playerUserId, didIWin, isRedPlayer, isFreePlay, isAIOpponent, myColorLabel, prizeAmount, turnIndicatorText } = gameData;
 
   return (
-    <div className="min-h-screen bg-[color:var(--bg-primary)] pb-20 md:pb-20">
+    <div className="min-h-screen bg-neo-platinum pb-20 md:pb-20 font-mono">
       <div className="mx-auto flex w-full max-w-6xl flex-col items-center gap-3 px-2 py-4 md:px-4 md:gap-6 md:justify-center md:min-h-[calc(100vh-10rem)]">
         {error && (
-          <div className="w-full max-w-2xl rounded-2xl border border-[color:var(--destructive)]/40 bg-[color:var(--card)] px-4 py-3 text-sm font-medium text-[color:var(--destructive)]">
+          <div className="w-full max-w-2xl border-2 border-red-500 bg-red-100 px-4 py-3 text-sm font-bold text-red-700">
             <div className="flex items-center gap-2">
               <AlertCircle className="h-4 w-4" />
               <span>{error}</span>
@@ -819,213 +818,146 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
         )}
 
         {!isConnected && (
-          <div className="w-full max-w-2xl rounded-2xl border border-[color:var(--warning)]/40 bg-[color:var(--card)] px-4 py-3 text-sm font-medium text-[color:var(--warning)]">
+          <div className="w-full max-w-2xl border-2 border-yellow-500 bg-yellow-100 px-4 py-3 text-sm font-bold text-yellow-700">
             <div className="flex items-center gap-2">
               <WifiOff className="h-4 w-4" />
-              <span>Reconnecting…</span>
+              <span>CONNECTION LOST - RECONNECTING...</span>
             </div>
           </div>
         )}
 
         {!isFreePlay && !opponentConnected && gameStatus === GameStatus.PLAYING && (
-          <div className="w-full max-w-2xl rounded-2xl border border-[color:var(--muted)]/40 bg-[color:var(--card)] px-4 py-3 text-sm font-medium text-[color:var(--text-muted)]">
+          <div className="w-full max-w-2xl border-2 border-gray-500 bg-gray-100 px-4 py-3 text-sm font-bold text-gray-700">
             <div className="flex items-center gap-2">
               <WifiOff className="h-4 w-4" />
-              <span>Opponent disconnected — waiting for reconnection…</span>
+              <span>OPPONENT DISCONNECTED</span>
             </div>
           </div>
         )}
 
         {/* Desktop: Buttons side by side */}
         <div className="hidden md:flex w-full max-w-2xl items-center justify-between gap-3">
-          <button
-            type="button"
+          <div
             className={cn(
-              "flex-1 rounded-2xl px-6 py-4 text-center text-sm font-semibold uppercase tracking-wider transition-all",
-              "border shadow-lg",
+              "flex-1 border-2 border-neo-black px-6 py-4 text-center text-sm font-bold uppercase tracking-wider transition-all",
               gameStatus === GameStatus.PAUSED
-                ? "border-[color:var(--warning)]/50 bg-[color:var(--warning)]/20 text-[color:var(--warning)]"
+                ? "bg-yellow-100 text-yellow-800"
                 : isMyTurn && gameStatus === GameStatus.PLAYING
-                  ? "border-[color:var(--primary)]/50 bg-[color:var(--primary)]/20 text-[color:var(--primary)] animate-pulse shadow-[color:var(--primary)]/30"
+                  ? "bg-neo-black text-neo-white shadow-neo"
                   : isAIOpponent && !isMyTurn && gameStatus === GameStatus.PLAYING
-                    ? "border-[color:var(--secondary)]/50 bg-[color:var(--secondary)]/20 text-[color:var(--secondary)] animate-pulse shadow-[color:var(--secondary)]/30"
-                    : "border-[color:var(--border)] bg-[color:var(--muted)]/30 text-[color:var(--muted-foreground)]"
+                    ? "bg-gray-200 text-gray-500 animate-pulse"
+                    : "bg-neo-white text-neo-black"
             )}
-            disabled
-            title={turnIndicatorText}
           >
-            {gameStatus === GameStatus.PAUSED
-              ? "Game Paused"
-              : gameStatus === GameStatus.COMPLETED
-                ? winner === null
-                  ? "Draw"
-                  : didIWin
-                    ? "Victory"
-                    : "Defeated"
-                : isMyTurn
-                  ? `Your Turn (${myColorLabel})`
-                  : isAIOpponent && gameStatus === GameStatus.PLAYING
-                    ? "AI Thinking"
-                    : `Opponent's Turn`}
-          </button>
+            {turnIndicatorText}
+          </div>
 
-          {/* Replay button - only show for practice mode or completed competitive games */}
+          {/* Replay button */}
           {(isFreePlay || gameStatus === GameStatus.COMPLETED) && (
-            <Button
-              type="button"
-              variant="ghost"
-              className="flex items-center justify-center gap-2 rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] px-6 py-4 text-sm font-semibold text-[color:var(--primary)] shadow-lg transition hover:bg-[color:var(--primary)]/10 min-w-[160px]"
+            <BrutalistButton
+              className="flex items-center justify-center gap-2 min-w-[160px]"
               onClick={handleReplay}
-              title={isFreePlay ? "Restart practice" : "Replay with same settings"}
-              aria-label={isFreePlay ? "Restart practice" : "Replay match"}
             >
               <RotateCcw className="h-5 w-5" />
-              <span>Replay</span>
-            </Button>
+              <span>REPLAY</span>
+            </BrutalistButton>
           )}
 
           {gameStatus === GameStatus.PAUSED ? (
-            <Button
-              type="button"
-              variant="ghost"
-              className="flex items-center justify-center gap-2 rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] px-6 py-4 text-sm font-semibold text-[color:var(--success)] shadow-lg transition hover:bg-[color:var(--success)]/10 min-w-[160px]"
+            <BrutalistButton
+              className="flex items-center justify-center gap-2 min-w-[160px] bg-green-200"
               onClick={handleResumeGame}
-              title="Resume game"
-              aria-label="Resume game"
             >
               <Play className="h-5 w-5" />
-              <span>Resume</span>
-            </Button>
+              <span>RESUME</span>
+            </BrutalistButton>
           ) : gameStatus === GameStatus.PLAYING ? (
-            <Button
-              type="button"
-              variant="ghost"
-              className="flex items-center justify-center gap-2 rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] px-6 py-4 text-sm font-semibold text-[color:var(--warning)] shadow-lg transition hover:bg-[color:var(--warning)]/10 min-w-[160px]"
+            <BrutalistButton
+              className="flex items-center justify-center gap-2 min-w-[160px] bg-yellow-100"
               onClick={handlePauseGame}
-              title="Pause game"
-              aria-label="Pause game"
             >
               <Pause className="h-5 w-5" />
-              <span>Pause</span>
-            </Button>
+              <span>PAUSE</span>
+            </BrutalistButton>
           ) : null}
 
-          {/* Draw Offer UI - Only for competitive mode */}
+          {/* Draw Offer UI */}
           {game && game.game_mode !== GameMode.FREE_PLAY && gameStatus === GameStatus.PLAYING && (
             <>
               {drawOfferedBy && drawOfferedBy !== game.player1_id && drawOfferedBy !== game.player2_id ? null : drawOfferedBy && drawOfferedBy !== address ? (
-                // Opponent offered draw - show accept/decline
+                // Opponent offered draw
                 <div className="flex items-center gap-2">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="flex items-center justify-center gap-2 rounded-2xl border border-[color:var(--success)] bg-[color:var(--success)]/10 px-6 py-4 text-sm font-semibold text-[color:var(--success)] shadow-lg transition hover:bg-[color:var(--success)]/20"
+                  <BrutalistButton
+                    className="flex items-center justify-center gap-2 bg-green-200"
                     onClick={handleAcceptDraw}
-                    title="Accept draw offer"
-                    aria-label="Accept draw offer"
                   >
                     <Check className="h-5 w-5" />
-                    <span>Accept Draw</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="flex items-center justify-center gap-2 rounded-2xl border border-[color:var(--destructive)] bg-[color:var(--destructive)]/10 px-6 py-4 text-sm font-semibold text-[color:var(--destructive)] shadow-lg transition hover:bg-[color:var(--destructive)]/20"
+                    <span>ACCEPT</span>
+                  </BrutalistButton>
+                  <BrutalistButton
+                    className="flex items-center justify-center gap-2 bg-red-200"
                     onClick={handleDeclineDraw}
-                    title="Decline draw offer"
-                    aria-label="Decline draw offer"
                   >
                     <X className="h-5 w-5" />
-                    <span>Decline</span>
-                  </Button>
+                    <span>DECLINE</span>
+                  </BrutalistButton>
                 </div>
               ) : drawOfferedBy ? (
-                // You offered draw - waiting for response
-                <div className="flex items-center justify-center gap-2 rounded-2xl border border-[color:var(--muted)] bg-[color:var(--muted)]/20 px-6 py-4 text-sm font-semibold text-[color:var(--muted-foreground)] shadow-lg min-w-[160px]">
+                // You offered draw
+                <div className="flex items-center justify-center gap-2 border-2 border-neo-black bg-gray-200 px-6 py-4 text-sm font-bold shadow-neo-sm min-w-[160px]">
                   <Equal className="h-5 w-5" />
-                  <span>Draw Offered</span>
+                  <span>OFFER PENDING</span>
                 </div>
               ) : (
-                // No draw offer - show offer button
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="flex items-center justify-center gap-2 rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] px-6 py-4 text-sm font-semibold text-[color:var(--text-secondary)] shadow-lg transition hover:bg-[color:var(--muted)]/20 min-w-[160px]"
+                // No draw offer
+                <BrutalistButton
+                  className="flex items-center justify-center gap-2 min-w-[160px]"
                   onClick={handleOfferDraw}
-                  title="Offer draw"
-                  aria-label="Offer draw"
                 >
                   <Equal className="h-5 w-5" />
-                  <span>Offer Draw</span>
-                </Button>
+                  <span>DRAW</span>
+                </BrutalistButton>
               )}
             </>
           )}
 
-          <Button
-            type="button"
-            variant="ghost"
-            className="flex items-center justify-center gap-2 rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] px-6 py-4 text-sm font-semibold text-[color:var(--destructive)] shadow-lg transition hover:bg-[color:var(--destructive)]/10 min-w-[160px]"
+          <BrutalistButton
+            className="flex items-center justify-center gap-2 min-w-[160px] bg-red-100 border-red-900"
             onClick={handleExitMatch}
-            title="Leave game"
-            aria-label="Leave game"
           >
             <DoorOpen className="h-5 w-5" />
-            <span>Exit Match</span>
-          </Button>
+            <span>EXIT</span>
+          </BrutalistButton>
         </div>
 
-        {/* Mobile: Turn indicator and replay button at top */}
+        {/* Mobile: Turn indicator */}
         <div className="w-full max-w-2xl md:hidden flex gap-3">
-          <button
-            type="button"
+          <div
             className={cn(
-              "flex-1 rounded-2xl px-6 py-4 text-center text-sm font-semibold uppercase tracking-wider transition-all",
-              "border shadow-lg",
+              "flex-1 border-2 border-neo-black px-4 py-3 text-center text-xs font-bold uppercase tracking-wider transition-all",
               gameStatus === GameStatus.PAUSED
-                ? "border-[color:var(--warning)]/50 bg-[color:var(--warning)]/20 text-[color:var(--warning)]"
+                ? "bg-yellow-100 text-yellow-800"
                 : isMyTurn && gameStatus === GameStatus.PLAYING
-                  ? "border-[color:var(--primary)]/50 bg-[color:var(--primary)]/20 text-[color:var(--primary)] animate-pulse shadow-[color:var(--primary)]/30"
-                  : isAIOpponent && !isMyTurn && gameStatus === GameStatus.PLAYING
-                    ? "border-[color:var(--secondary)]/50 bg-[color:var(--secondary)]/20 text-[color:var(--secondary)] animate-pulse shadow-[color:var(--secondary)]/30"
-                    : "border-[color:var(--border)] bg-[color:var(--muted)]/30 text-[color:var(--muted-foreground)]"
+                  ? "bg-neo-black text-neo-white"
+                  : "bg-neo-white text-neo-black"
             )}
-            disabled
-            title={turnIndicatorText}
           >
-            {gameStatus === GameStatus.PAUSED
-              ? "Game Paused"
-              : gameStatus === GameStatus.COMPLETED
-                ? winner === null
-                  ? "Draw"
-                  : didIWin
-                    ? "Victory"
-                    : "Defeated"
-                : isMyTurn
-                  ? `Your Turn (${myColorLabel})`
-                  : isAIOpponent && gameStatus === GameStatus.PLAYING
-                    ? "AI Thinking"
-                    : `Opponent's Turn`}
-          </button>
+            {turnIndicatorText}
+          </div>
 
-          {/* Replay button - only show for practice mode or completed competitive games */}
           {(isFreePlay || gameStatus === GameStatus.COMPLETED) && (
-            <Button
-              type="button"
-              variant="ghost"
-              className="flex items-center justify-center gap-2 rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] px-4 py-4 text-sm font-semibold text-[color:var(--primary)] shadow-lg transition hover:bg-[color:var(--primary)]/10"
+            <BrutalistButton
+              className="flex items-center justify-center gap-2 w-12 px-0"
               onClick={handleReplay}
-              title={isFreePlay ? "Restart practice" : "Replay with same settings"}
-              aria-label={isFreePlay ? "Restart practice" : "Replay match"}
             >
               <RotateCcw className="h-5 w-5" />
-            </Button>
+            </BrutalistButton>
           )}
         </div>
 
-        {/* Game board container with chat button */}
+        {/* Game board container */}
         <div className="relative w-full max-w-[min(96vw,512px)] md:max-w-2xl overflow-visible">
-          <div className="rounded-2xl md:rounded-3xl border border-[color:var(--card-border)]/40 bg-[color:var(--card)] p-1 md:p-6 shadow-[0_20px_50px_rgba(0,0,0,0.12)] dark:shadow-[0_20px_50px_rgba(0,0,0,0.5)]">
+          <div className="border-4 border-neo-black bg-neo-white p-1 md:p-6 shadow-neo">
             {boardState && game && currentTurn && playerColor && (
               isChessGame ? (
                 <ChessBoard
@@ -1087,312 +1019,192 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
             )}
           </div>
 
-          {/* Chat Toggle Button - Positioned below mobile control buttons */}
+          {/* Chat Toggle Button */}
           {game && game.game_mode === GameMode.COMPETITIVE && address && !isChatOpen && (
-            <Button
-              type="button"
-              variant="ghost"
+            <BrutalistButton
               className={cn(
-                "absolute z-40 flex items-center justify-center rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] shadow-lg transition hover:bg-[color:var(--primary)]/10",
-                "bottom-[-180px] right-4",
+                "absolute z-40 flex items-center justify-center bg-neo-white hover:bg-neo-platinum",
+                "bottom-[-160px] right-4",
                 "h-12 w-12 md:h-auto md:w-auto md:px-6 md:py-4 md:gap-2 md:bottom-[-60px] md:right-0"
               )}
               onClick={() => {
                 setIsChatOpen(true);
                 setUnreadChatCount(0);
               }}
-              title="Open chat"
-              aria-label="Open chat"
             >
-              <MessageCircle className="h-5 w-5 text-[color:var(--primary)]" />
-              <span className="hidden md:inline text-sm font-semibold text-[color:var(--primary)]">Chat</span>
+              <MessageCircle className="h-5 w-5" />
+              <span className="hidden md:inline text-sm font-bold">CHAT</span>
               {unreadChatCount > 0 && (
-                <span className="absolute -top-1 -right-1 flex h-5 w-5 items-center justify-center rounded-full bg-red-500 text-xs font-bold text-white shadow-lg animate-pulse">
+                <span className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center border-2 border-neo-black bg-red-500 text-xs font-bold text-white shadow-sm">
                   {unreadChatCount > 9 ? "9+" : unreadChatCount}
                 </span>
               )}
-            </Button>
+            </BrutalistButton>
           )}
         </div>
 
-        {/* Mobile: Control buttons at bottom - reorganized for better fit */}
-        <div className="w-full max-w-2xl md:hidden space-y-3">
-          {/* Row 1: Pause/Resume and Exit buttons */}
+        {/* Mobile: Control buttons */}
+        <div className="w-full max-w-2xl md:hidden space-y-3 mt-4">
           <div className="flex gap-3">
             {gameStatus === GameStatus.PAUSED ? (
-              <Button
-                type="button"
-                variant="ghost"
-                className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] px-4 py-3 text-sm font-semibold text-[color:var(--success)] shadow-lg transition hover:bg-[color:var(--success)]/10"
+              <BrutalistButton
+                className="flex-1 bg-green-200"
                 onClick={handleResumeGame}
-                title="Resume game"
-                aria-label="Resume game"
               >
-                <Play className="h-5 w-5" />
-                <span>Resume</span>
-              </Button>
+                <Play className="h-4 w-4 mr-1" /> RESUME
+              </BrutalistButton>
             ) : gameStatus === GameStatus.PLAYING ? (
-              <Button
-                type="button"
-                variant="ghost"
-                className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] px-4 py-3 text-sm font-semibold text-[color:var(--warning)] shadow-lg transition hover:bg-[color:var(--warning)]/10"
+              <BrutalistButton
+                className="flex-1 bg-yellow-100"
                 onClick={handlePauseGame}
-                title="Pause game"
-                aria-label="Pause game"
               >
-                <Pause className="h-5 w-5" />
-                <span>Pause</span>
-              </Button>
+                <Pause className="h-4 w-4 mr-1" /> PAUSE
+              </BrutalistButton>
             ) : null}
 
-            <Button
-              type="button"
-              variant="ghost"
-              className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] px-4 py-3 text-sm font-semibold text-[color:var(--destructive)] shadow-lg transition hover:bg-[color:var(--destructive)]/10"
+            <BrutalistButton
+              className="flex-1 bg-red-100 border-red-900"
               onClick={handleExitMatch}
-              title="Leave game"
-              aria-label="Leave game"
             >
-              <DoorOpen className="h-5 w-5" />
-              <span>Exit</span>
-            </Button>
+              <DoorOpen className="h-4 w-4 mr-1" /> EXIT
+            </BrutalistButton>
           </div>
-
-          {/* Row 2: Draw Offer UI - Only for competitive mode */}
-          {game && game.game_mode !== GameMode.FREE_PLAY && gameStatus === GameStatus.PLAYING && (
-            <div className="flex gap-3">
-              {drawOfferedBy && drawOfferedBy !== game.player1_id && drawOfferedBy !== game.player2_id ? null : drawOfferedBy && drawOfferedBy !== address ? (
-                // Opponent offered draw - show accept/decline
-                <>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-[color:var(--success)] bg-[color:var(--success)]/10 px-4 py-3 text-sm font-semibold text-[color:var(--success)] shadow-lg transition hover:bg-[color:var(--success)]/20"
-                    onClick={handleAcceptDraw}
-                    title="Accept draw offer"
-                    aria-label="Accept draw offer"
-                  >
-                    <Check className="h-5 w-5" />
-                    <span>Accept</span>
-                  </Button>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-[color:var(--destructive)] bg-[color:var(--destructive)]/10 px-4 py-3 text-sm font-semibold text-[color:var(--destructive)] shadow-lg transition hover:bg-[color:var(--destructive)]/20"
-                    onClick={handleDeclineDraw}
-                    title="Decline draw offer"
-                    aria-label="Decline draw offer"
-                  >
-                    <X className="h-5 w-5" />
-                    <span>Decline</span>
-                  </Button>
-                </>
-              ) : drawOfferedBy ? (
-                // You offered draw - waiting for response
-                <div className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-[color:var(--muted)] bg-[color:var(--muted)]/20 px-4 py-3 text-sm font-semibold text-[color:var(--muted-foreground)] shadow-lg">
-                  <Equal className="h-5 w-5" />
-                  <span>Draw Offered</span>
-                </div>
-              ) : (
-                // No draw offer - show offer button
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="flex flex-1 items-center justify-center gap-2 rounded-2xl border border-[color:var(--border)] bg-[color:var(--card)] px-4 py-3 text-sm font-semibold text-[color:var(--text-secondary)] shadow-lg transition hover:bg-[color:var(--muted)]/20"
-                  onClick={handleOfferDraw}
-                  title="Offer draw"
-                  aria-label="Offer draw"
-                >
-                  <Equal className="h-5 w-5" />
-                  <span>Draw</span>
-                </Button>
-              )}
-            </div>
-          )}
         </div>
       </div>
 
       {gameStatus === GameStatus.COMPLETED && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[color:var(--bg-overlay)] p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-[32px] border border-[color:var(--card-border)] bg-[color:var(--card)] px-6 py-8 text-center shadow-[0_35px_80px_rgba(0,0,0,0.3)]">
-            <div className="space-y-4">
-              <div className="flex items-center justify-center gap-3 text-2xl font-semibold text-[color:var(--text-primary)]">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <MacWindow title="GAME OVER" className="w-full max-w-md bg-neo-white shadow-2xl">
+            <div className="text-center space-y-4">
+              <div className="flex items-center justify-center gap-3 text-2xl font-bold uppercase tracking-wider text-neo-black">
                 {winner === null ? (
-                  <Equal className="h-7 w-7 text-[color:var(--text-secondary)]" />
+                  <Equal className="h-8 w-8" />
                 ) : didIWin ? (
-                  <Trophy className="h-7 w-7 text-[color:var(--warning)]" />
+                  <Trophy className="h-8 w-8 text-yellow-500" />
                 ) : (
-                  <Crown className="h-7 w-7 text-[color:var(--primary)]" />
+                  <Crown className="h-8 w-8 text-neo-black" />
                 )}
-                <span>{winner === null ? "Draw" : didIWin ? "Victory" : "Good Game"}</span>
+                <span>{winner === null ? "DRAW" : didIWin ? "VICTORY" : "GAME OVER"}</span>
               </div>
-              <p className="text-sm text-[color:var(--text-secondary)]">
+              <p className="font-mono text-sm text-gray-700">
                 {winner === null
-                  ? isFreePlay
-                    ? "The game ended in a draw."
-                    : "Game ended in a draw. Stakes returned to both players."
+                  ? "Stakes returned to both players."
                   : didIWin
-                    ? isFreePlay
-                      ? "You outplayed your opponent."
-                      : `You won ${prizeAmount.toFixed(2)} USDC!`
-                    : isFreePlay
-                      ? "Practice makes perfect—try another match."
-                      : "Your opponent takes the prize this time."}
+                    ? `You won ${prizeAmount.toFixed(2)} USDC!`
+                    : "Better luck next time."}
               </p>
 
-              {/* Settlement Button for Competitive Games */}
               {!isFreePlay && game?.contract_game_id && (
                 <div className="py-2">
                   <SettlementButton
                     gameId={game.contract_game_id}
-                    winner={
-                      winner === null
-                        ? 'draw'
-                        : didIWin
-                          ? playerColor === PlayerColor.RED
-                            ? 'host'
-                            : 'opponent'
-                          : playerColor === PlayerColor.RED
-                            ? 'opponent'
-                            : 'host'
-                    }
+                    winner={winner === null ? 'draw' : didIWin ? (playerColor === PlayerColor.RED ? 'host' : 'opponent') : (playerColor === PlayerColor.RED ? 'opponent' : 'host')}
                     isWinner={didIWin}
-                    onSuccess={() => {
-                      console.log('Game settled successfully!');
-                    }}
+                    onSuccess={() => console.log('Settled!')}
                   />
                 </div>
               )}
 
               <div className="flex gap-3">
-                <Button
-                  variant="outline"
-                  className="flex-1 rounded-3xl py-4 text-base font-semibold"
+                <BrutalistButton
+                  className="flex-1 bg-neo-white"
                   onClick={handleReplay}
                 >
                   <RotateCcw className="h-5 w-5 mr-2" />
-                  {isFreePlay ? "Restart" : "Replay"}
-                </Button>
-                <Button
-                  className="flex-1 rounded-3xl py-4 text-base font-semibold"
+                  {isFreePlay ? "RESTART" : "REPLAY"}
+                </BrutalistButton>
+                <BrutalistButton
+                  className="flex-1 bg-neo-black text-neo-white"
                   onClick={handleExitMatch}
                 >
-                  Lobby
-                </Button>
+                  LOBBY
+                </BrutalistButton>
               </div>
             </div>
-          </div>
+          </MacWindow>
         </div>
       )}
 
       {/* Forfeit Confirmation Dialog */}
       {showForfeitDialog && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[color:var(--bg-overlay)] p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-[32px] border border-[color:var(--destructive)]/40 bg-[color:var(--card)] px-6 py-8 text-center shadow-[0_35px_80px_rgba(0,0,0,0.3)]">
-            <div className="space-y-4">
-              <div className="flex items-center justify-center gap-3 text-2xl font-semibold text-[color:var(--destructive)]">
-                <AlertCircle className="h-7 w-7" />
-                <span>Forfeit Game?</span>
-              </div>
-              <p className="text-sm text-[color:var(--text-secondary)]">
-                Exiting this competitive game will result in an automatic forfeit. Your opponent will be declared the winner and will receive your stake.
-              </p>
-              <p className="text-sm font-semibold text-[color:var(--text-primary)]">
-                Are you sure you want to forfeit?
-              </p>
-              <div className="flex gap-3">
-                <Button
-                  variant="outline"
-                  className="flex-1 rounded-3xl py-4 text-base font-semibold"
-                  onClick={handleCancelForfeit}
-                >
-                  Cancel
-                </Button>
-                <Button
-                  variant="destructive"
-                  className="flex-1 rounded-3xl py-4 text-base font-semibold"
-                  onClick={handleConfirmForfeit}
-                >
-                  Forfeit Game
-                </Button>
-              </div>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <MacWindow title="WARNING" className="w-full max-w-md bg-neo-white shadow-2xl">
+            <div className="flex items-center gap-4 mb-4 border-2 border-neo-black p-4 bg-red-100">
+                <AlertCircle className="h-8 w-8 text-red-600" />
+                <h3 className="font-mono font-bold text-lg uppercase text-red-900">Forfeit Match?</h3>
             </div>
-          </div>
+            <p className="font-mono text-sm mb-6 px-2">
+              Exiting now will result in an AUTOMATIC FORFEIT. Your opponent will be declared the winner.
+            </p>
+            <div className="flex gap-3">
+              <BrutalistButton
+                className="flex-1 bg-neo-white"
+                onClick={handleCancelForfeit}
+              >
+                CANCEL
+              </BrutalistButton>
+              <BrutalistButton
+                className="flex-1 bg-red-600 text-white border-red-900"
+                onClick={handleConfirmForfeit}
+              >
+                FORFEIT
+              </BrutalistButton>
+            </div>
+          </MacWindow>
         </div>
       )}
 
       {/* Rematch Request Dialog */}
       {rematchRequestedBy && rematchRequestedBy !== address && gameStatus === GameStatus.COMPLETED && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[color:var(--bg-overlay)] p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-[32px] border border-[color:var(--primary)]/40 bg-[color:var(--card)] px-6 py-8 text-center shadow-[0_35px_80px_rgba(0,0,0,0.3)]">
-            <div className="space-y-4">
-              <div className="flex items-center justify-center gap-3 text-2xl font-semibold text-[color:var(--primary)]">
-                <RotateCcw className="h-7 w-7" />
-                <span>Rematch Request</span>
-              </div>
-              <p className="text-sm text-[color:var(--text-secondary)]">
-                Your opponent wants a rematch with the same rules and stake. Do you accept?
-              </p>
-              {game && (
-                <div className="rounded-2xl bg-[color:var(--muted)]/30 p-3 text-sm">
-                  <div className="flex items-center justify-between">
-                    <span className="text-[color:var(--text-muted)]">Rule Type:</span>
-                    <span className="font-semibold text-[color:var(--text-primary)] uppercase">{game.rule_type}</span>
-                  </div>
-                  <div className="flex items-center justify-between mt-2">
-                    <span className="text-[color:var(--text-muted)]">Stake:</span>
-                    <span className="font-semibold text-[color:var(--text-primary)]">${(Number(game.stake) / 1_000_000).toFixed(2)} USDC</span>
-                  </div>
-                </div>
-              )}
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <MacWindow title="INCOMING TRANSMISSION" className="w-full max-w-md bg-neo-white">
+            <div className="text-center space-y-4">
+              <h3 className="font-bold uppercase text-lg">REMATCH REQUESTED</h3>
+              <p className="font-mono text-sm">Opponent wants to run it back.</p>
+              
               <div className="flex gap-3">
-                <Button
-                  variant="outline"
-                  className="flex-1 rounded-3xl py-4 text-base font-semibold"
+                <BrutalistButton
+                  className="flex-1 bg-neo-white"
                   onClick={handleDeclineRematch}
                 >
-                  Decline
-                </Button>
-                <Button
-                  className="flex-1 rounded-3xl py-4 text-base font-semibold"
+                  DECLINE
+                </BrutalistButton>
+                <BrutalistButton
+                  className="flex-1 bg-neo-black text-neo-white"
                   onClick={handleAcceptRematch}
                 >
-                  Accept Rematch
-                </Button>
+                  ACCEPT
+                </BrutalistButton>
               </div>
             </div>
-          </div>
+          </MacWindow>
         </div>
       )}
 
       {/* Waiting for Rematch Response */}
       {rematchRequestedBy && rematchRequestedBy === address && gameStatus === GameStatus.COMPLETED && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[color:var(--bg-overlay)] p-4 backdrop-blur-sm">
-          <div className="w-full max-w-md rounded-[32px] border border-[color:var(--card-border)] bg-[color:var(--card)] px-6 py-8 text-center shadow-[0_35px_80px_rgba(0,0,0,0.3)]">
-            <div className="space-y-4">
-              <div className="flex items-center justify-center gap-3 text-2xl font-semibold text-[color:var(--text-primary)]">
-                <Loader2 className="h-7 w-7 animate-spin text-[color:var(--primary)]" />
-                <span>Waiting for Opponent</span>
-              </div>
-              <p className="text-sm text-[color:var(--text-secondary)]">
-                Rematch request sent. Waiting for your opponent to accept...
-              </p>
-              <Button
-                variant="outline"
-                className="w-full rounded-3xl py-4 text-base font-semibold"
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+          <MacWindow title="STATUS" className="w-full max-w-md bg-neo-white">
+            <div className="text-center space-y-4">
+               <div className="flex items-center justify-center gap-3">
+                  <Loader2 className="h-6 w-6 animate-spin" />
+                  <span className="font-bold uppercase">WAITING FOR OPPONENT...</span>
+               </div>
+              <BrutalistButton
+                className="w-full mt-4"
                 onClick={() => {
                   setRematchRequestedBy(null);
                   handleExitMatch();
                 }}
               >
-                Cancel & Return to Lobby
-              </Button>
+                CANCEL REQUEST
+              </BrutalistButton>
             </div>
-          </div>
+          </MacWindow>
         </div>
       )}
 
-      {/* Chat Panel - Only for competitive mode */}
+      {/* Chat Panel */}
       {game && game.game_mode === GameMode.COMPETITIVE && address && (
         <ChatPanel
           gameId={gameId}
@@ -1400,7 +1212,6 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
           isOpen={isChatOpen}
           onToggle={() => {
             setIsChatOpen(!isChatOpen);
-            // Reset unread count when opening chat
             if (!isChatOpen) {
               setUnreadChatCount(0);
             }

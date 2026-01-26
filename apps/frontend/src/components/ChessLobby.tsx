@@ -6,11 +6,10 @@ import { MatchmakingType, RuleType } from "@playmate/shared-types";
 import { useExistingSocket } from "@/lib/useSocket";
 import { InviteCodeDisplay } from "./InviteCodeDisplay";
 import { Button } from "@/components/ui/button";
-import { ChoiceChip } from "@/components/ui/choice-chip";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { BrutalistButton } from "@/components/ui/neo/BrutalistButton";
+import { BrutalistInput } from "@/components/ui/neo/BrutalistInput";
 import { cn } from "@/lib/utils";
-import { Crown, Users, UserPlus, Loader2 } from "lucide-react";
+import { Crown, Users, UserPlus, Loader2, DollarSign } from "lucide-react";
 
 interface ChessLobbyProps {
   onGameCreated: (gameId: string) => void;
@@ -18,9 +17,6 @@ interface ChessLobbyProps {
 }
 
 const QUICK_STAKES = [5, 10, 25, 50];
-
-const SOLID_SELECTED_BUTTON_CLASSES =
-  "border-transparent bg-[#8B4513] text-white !shadow-md shadow-orange-900/30 hover:bg-[#A0522D] hover:!shadow-lg hover:shadow-orange-900/40 focus-visible:ring-[#8B4513]";
 
 export function ChessLobby({ onGameCreated, onGameJoined }: ChessLobbyProps) {
   const { socket, isConnected } = useExistingSocket();
@@ -175,185 +171,154 @@ export function ChessLobby({ onGameCreated, onGameJoined }: ChessLobbyProps) {
   }, [socket, isConnected, inviteCode]);
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6 p-2">
       {error && (
-        <Card className="border border-[var(--error)]/60">
-          <CardContent className="flex items-center gap-3 py-3 text-sm font-medium text-white">
-            <span className="flex h-2 w-2 rounded-full bg-red-400 animate-pulse" />
-            {error}
-          </CardContent>
-        </Card>
+        <div className="border-2 border-red-500 bg-red-100 p-3 text-sm font-bold text-red-700">
+          ERROR: {error}
+        </div>
       )}
 
-      {/* Unified Match Configuration Card */}
-      <Card className="glass">
-        <CardHeader className="pb-4 pt-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-[#8B4513] shadow-md shadow-orange-900/30">
-              <Crown className="h-5 w-5 text-white" />
-            </div>
-            <div>
-              <CardTitle className="text-base">Match Configuration</CardTitle>
-              <CardDescription className="text-xs">Standard Chess • FIDE Rules</CardDescription>
-            </div>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-5 pt-0">
+      {/* Header */}
+      <div className="flex items-center gap-3 border-b-2 border-neo-black pb-4">
+        <div className="flex h-10 w-10 items-center justify-center border-2 border-neo-black bg-neo-black text-neo-white">
+            <Crown className="h-5 w-5" />
+        </div>
+        <div>
+            <h3 className="font-mono text-sm font-bold uppercase tracking-wider text-neo-black">Match Configuration</h3>
+            <p className="font-mono text-xs text-gray-600">Standard Chess • FIDE Rules</p>
+        </div>
+      </div>
 
-          {/* Stake */}
-          <div className="space-y-3">
-            <label className="text-xs font-semibold uppercase tracking-wider text-[color:var(--text-muted)]">
-              Stake (USDC)
-            </label>
-
-            <div className="flex flex-nowrap gap-2 overflow-x-auto pb-2 no-scrollbar sm:flex-wrap sm:overflow-visible sm:pb-0">
-              {QUICK_STAKES.map((amount) => {
-                const isSelected = !isCustomStake && parseFloat(stake) === amount;
-                return (
-                  <ChoiceChip
-                    key={amount}
-                    tone="amber"
-                    selected={isSelected}
-                    onClick={() => {
-                      setStake(amount.toString());
-                      setIsCustomStake(false);
-                    }}
-                    className="min-w-[4.5rem] flex-shrink-0"
-                  >
-                    ${amount}
-                  </ChoiceChip>
-                );
-              })}
-            </div>
-
-            {/* Custom Stake Input */}
-            <div className="relative">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--text-muted)] text-sm font-semibold">
-                $
-              </span>
-              <Input
+      {/* Stake */}
+      <div className="space-y-3">
+        <label className="font-mono text-xs font-bold uppercase tracking-wider text-neo-black">
+          Stake (USDC)
+        </label>
+        <div className="flex flex-wrap gap-2">
+          {QUICK_STAKES.map((amount) => {
+            const isSelected = !isCustomStake && parseFloat(stake) === amount;
+            return (
+              <BrutalistButton
+                key={amount}
+                active={isSelected}
+                onClick={() => {
+                  setStake(amount.toString());
+                  setIsCustomStake(false);
+                }}
+                className="h-10 px-4 min-w-[60px]"
+              >
+                ${amount}
+              </BrutalistButton>
+            );
+          })}
+        </div>
+        <div className="relative">
+           <BrutalistInput 
                 type="number"
                 value={isCustomStake ? stake : ""}
                 onChange={(e) => {
                   setStake(e.target.value);
                   setIsCustomStake(true);
                 }}
-                placeholder="Custom amount"
-                min="1"
-                step="1"
-                className="pl-6 h-10 text-sm font-semibold"
-              />
-            </div>
-          </div>
+                placeholder="CUSTOM AMOUNT"
+                className="pl-10"
+           />
+           <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-white" />
+        </div>
+      </div>
 
-          {/* Matchmaking Tabs */}
-          <div className="space-y-3">
-            <label className="text-xs font-semibold uppercase tracking-wider text-[color:var(--text-muted)]">
-              Matchmaking
-            </label>
-            <div className="flex gap-2 bg-[color:var(--surface-muted)]/40 p-1.5 rounded-lg">
-              <button
-                onClick={() => setMatchmakingType(MatchmakingType.AUTO)}
-                className={cn(
-                  "flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-md transition-all duration-200 font-semibold text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
-                  matchmakingType === MatchmakingType.AUTO
-                    ? "bg-[#8B4513] text-white shadow-md shadow-orange-900/30 focus-visible:ring-[#8B4513] focus-visible:ring-offset-[color:var(--surface-base)]"
-                    : "text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] focus-visible:ring-[#8B4513]/50 focus-visible:ring-offset-[color:var(--surface-base)]"
-                )}
-              >
-                <Users className="h-4 w-4" />
-                <span>Auto</span>
-              </button>
-              <button
-                onClick={() => setMatchmakingType(MatchmakingType.INVITE)}
-                className={cn(
-                  "flex-1 flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-md transition-all duration-200 font-semibold text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2",
-                  matchmakingType === MatchmakingType.INVITE
-                    ? "bg-[#8B4513] text-white shadow-md shadow-orange-900/30 focus-visible:ring-[#8B4513] focus-visible:ring-offset-[color:var(--surface-base)]"
-                    : "text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] focus-visible:ring-[#8B4513]/50 focus-visible:ring-offset-[color:var(--surface-base)]"
-                )}
-              >
-                <UserPlus className="h-4 w-4" />
-                <span>Invite</span>
-              </button>
-            </div>
-          </div>
+      {/* Matchmaking Tabs */}
+      <div className="space-y-3">
+        <label className="font-mono text-xs font-bold uppercase tracking-wider text-neo-black">
+          Matchmaking
+        </label>
+        <div className="flex gap-2">
+          <BrutalistButton
+            active={matchmakingType === MatchmakingType.AUTO}
+            onClick={() => setMatchmakingType(MatchmakingType.AUTO)}
+            className="flex-1 gap-2"
+          >
+            <Users className="h-4 w-4" />
+            <span>Auto</span>
+          </BrutalistButton>
+          <BrutalistButton
+            active={matchmakingType === MatchmakingType.INVITE}
+            onClick={() => setMatchmakingType(MatchmakingType.INVITE)}
+            className="flex-1 gap-2"
+          >
+            <UserPlus className="h-4 w-4" />
+            <span>Invite</span>
+          </BrutalistButton>
+        </div>
+      </div>
 
-          {/* Conditional Sections Based on Matchmaking Type */}
-          {matchmakingType === MatchmakingType.INVITE && (
-            <div className="space-y-3 pt-2 border-t border-[color:var(--border)]/30">
-              <label className="text-xs font-semibold uppercase tracking-wider text-[color:var(--text-muted)]">
-                Share Your Invite Code
-              </label>
-              {!createdGame ? (
-                <Button
-                  onClick={handleCreateGame}
-                  disabled={isCreating || !isConnected}
-                  size="lg"
-                  className={cn("w-full font-bold", SOLID_SELECTED_BUTTON_CLASSES)}
-                >
-                  {isCreating ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      Creating...
-                    </>
-                  ) : (
-                    "Create Invite"
-                  )}
-                </Button>
-              ) : (
-                <InviteCodeDisplay inviteCode={createdGame.invite_code!} />
-              )}
-            </div>
-          )}
-
-          {/* Auto Matchmaking - Find Match Button */}
-          {matchmakingType === MatchmakingType.AUTO && (
-            <Button
+      {/* Actions */}
+      {matchmakingType === MatchmakingType.INVITE && (
+        <div className="space-y-3 pt-4 border-t-2 border-neo-black border-dashed">
+          <label className="font-mono text-xs font-bold uppercase tracking-wider text-neo-black">
+            Invite Code
+          </label>
+          {!createdGame ? (
+            <BrutalistButton
               onClick={handleCreateGame}
               disabled={isCreating || !isConnected}
-              size="lg"
-              className={cn("w-full font-bold mt-2", SOLID_SELECTED_BUTTON_CLASSES)}
+              className="w-full h-14 text-lg bg-neo-black text-neo-white hover:bg-gray-800"
             >
               {isCreating ? (
                 <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  Searching...
+                  <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                  CREATING...
                 </>
               ) : (
-                "Find Match"
+                "CREATE INVITE"
               )}
-            </Button>
+            </BrutalistButton>
+          ) : (
+            <InviteCodeDisplay inviteCode={createdGame.invite_code!} />
           )}
-        </CardContent>
-      </Card>
+        </div>
+      )}
 
-      {/* Join Code Section - Demoted */}
-      <Card className="glass border-dashed opacity-90">
-        <CardHeader className="pb-3 pt-4">
-          <CardTitle className="text-sm">Join by Code</CardTitle>
-        </CardHeader>
-        <CardContent className="pt-0">
-          <div className="flex gap-2">
-            <Input
-              type="text"
-              value={inviteCode}
-              onChange={(e) => setInviteCode(e.target.value.toUpperCase().slice(0, 8))}
-              placeholder="ABCD1234"
-              maxLength={8}
-              className="font-mono text-center tracking-wider uppercase h-9 text-sm"
-            />
-            <Button
-              onClick={handleJoinWithCode}
-              disabled={isJoining || inviteCode.length !== 8 || !isConnected}
-              size="sm"
-              className="shrink-0"
-            >
-              {isJoining ? <Loader2 className="h-4 w-4 animate-spin" /> : "Join"}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+      {matchmakingType === MatchmakingType.AUTO && (
+        <BrutalistButton
+          onClick={handleCreateGame}
+          disabled={isCreating || !isConnected}
+          className="w-full h-14 mt-4 text-lg bg-neo-black text-neo-white hover:bg-gray-800"
+        >
+          {isCreating ? (
+            <>
+              <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+              SEARCHING...
+            </>
+          ) : (
+            "FIND OPPONENT"
+          )}
+        </BrutalistButton>
+      )}
+
+      {/* Join Section */}
+      <div className="mt-8 pt-6 border-t-4 border-double border-neo-black">
+        <label className="font-mono text-xs font-bold uppercase tracking-wider text-neo-black mb-2 block">
+          Join Existing Match
+        </label>
+        <div className="flex gap-2">
+          <BrutalistInput
+            type="text"
+            value={inviteCode}
+            onChange={(e) => setInviteCode(e.target.value.toUpperCase().slice(0, 8))}
+            placeholder="ENTER CODE"
+            maxLength={8}
+            className="text-center tracking-widest uppercase"
+          />
+          <BrutalistButton
+            onClick={handleJoinWithCode}
+            disabled={isJoining || inviteCode.length !== 8 || !isConnected}
+            className="w-24 bg-neo-white"
+          >
+            {isJoining ? <Loader2 className="h-5 w-5 animate-spin" /> : "JOIN"}
+          </BrutalistButton>
+        </div>
+      </div>
     </div>
   );
 }

@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import { PerformanceStats } from "./account/PerformanceStats";
 import { PlayHistory } from "./account/PlayHistory";
@@ -64,46 +63,36 @@ export function AccountPage() {
     };
 
     return (
-        <div id="tour-account" className="mx-auto w-full max-w-4xl space-y-4 px-3 sm:px-4 md:px-6">
-            {/* Header */}
-            <div className="mb-6">
-                <h1 className="text-2xl font-bold text-[color:var(--text-primary)] sm:text-3xl">
-                    Account
-                </h1>
-                <p className="text-sm text-[color:var(--text-muted)] mt-1">
-                    Manage your profile, stats, and wallet
-                </p>
-            </div>
-
+        <div id="tour-account" className="mx-auto w-full space-y-4 px-2">
             {/* Collapsible Sections */}
             {SECTIONS.map((section) => {
                 const isExpanded = expandedSections.has(section.id);
                 const Icon = section.icon;
 
                 return (
-                    <Card key={section.id} className="overflow-hidden">
+                    <div key={section.id} className="border-2 border-neo-black bg-neo-white shadow-neo-sm transition-all hover:shadow-neo">
                         {/* Section Header - Always visible */}
                         <button
                             onClick={() => toggleSection(section.id)}
-                            className="w-full flex items-center justify-between p-4 sm:p-5 hover:bg-[color:var(--surface-muted)]/30 transition-colors"
+                            className="w-full flex items-center justify-between p-4 hover:bg-neo-platinum transition-colors"
                         >
-                            <div className="flex items-center gap-3">
-                                <div className="w-10 h-10 rounded-xl bg-[color:var(--surface-muted)] flex items-center justify-center">
-                                    <Icon className="w-5 h-5 text-[color:var(--text-muted)]" />
+                            <div className="flex items-center gap-4">
+                                <div className="flex h-12 w-12 items-center justify-center border-2 border-neo-black bg-neo-black text-neo-white">
+                                    <Icon className="w-6 h-6" />
                                 </div>
                                 <div className="text-left">
-                                    <p className="text-base font-semibold text-[color:var(--text-primary)]">
+                                    <p className="font-mono text-base font-bold uppercase tracking-wider text-neo-black">
                                         {section.label}
                                     </p>
-                                    <p className="text-xs text-[color:var(--text-muted)]">
+                                    <p className="font-mono text-xs text-gray-600">
                                         {section.description}
                                     </p>
                                 </div>
                             </div>
                             <ChevronDown
                                 className={cn(
-                                    "w-5 h-5 text-[color:var(--text-muted)] transition-transform",
-                                    isExpanded && "rotate-180"
+                                    "w-6 h-6 border-2 border-neo-black transition-transform bg-neo-white text-neo-black p-0.5",
+                                    isExpanded && "rotate-180 bg-neo-black text-neo-white"
                                 )}
                             />
                         </button>
@@ -113,11 +102,11 @@ export function AccountPage() {
                             "overflow-hidden transition-all duration-300",
                             isExpanded ? "max-h-[2000px] opacity-100" : "max-h-0 opacity-0"
                         )}>
-                            <div className="p-4 sm:p-5 pt-0 border-t border-[color:var(--divider)]">
+                            <div className="p-4 border-t-2 border-neo-black bg-neo-white">
                                 {renderSectionContent(section.id)}
                             </div>
                         </div>
-                    </Card>
+                    </div>
                 );
             })}
         </div>

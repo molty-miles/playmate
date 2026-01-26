@@ -4,11 +4,9 @@ import { useState } from "react";
 import { AIDifficulty, GameMode, MatchmakingType, RuleType } from "@playmate/shared-types";
 
 import { useExistingSocket } from "@/lib/useSocket";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { BrutalistButton } from "@/components/ui/neo/BrutalistButton";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 
 export type PracticeGame = "checkers" | "chess";
@@ -31,30 +29,18 @@ const CHECKERS_RULE_OPTIONS = [
 const DIFFICULTY_OPTIONS = [
   {
     value: AIDifficulty.EASY,
-    label: "Easy",
+    label: "EASY",
     description: "Great for learning.",
-    selectedClass:
-      "bg-gradient-to-b from-[#8B4513] to-[#A0522D] text-white shadow-[0_14px_34px_rgba(139,69,19,0.35)] ring-1 ring-white/10",
-    accentClass: "text-[#8B4513] dark:text-[#A0522D]",
-    accentSurfaceClass: "border-[#8B4513]/30 bg-[#8B4513]/10",
   },
   {
     value: AIDifficulty.MEDIUM,
-    label: "Medium",
+    label: "MEDIUM",
     description: "A balanced challenge.",
-    selectedClass:
-      "bg-gradient-to-b from-yellow-500 to-yellow-600 text-white shadow-[0_14px_34px_rgba(234,179,8,0.35)] ring-1 ring-white/10",
-    accentClass: "text-yellow-600 dark:text-yellow-400",
-    accentSurfaceClass: "border-yellow-500/30 bg-yellow-500/10",
   },
   {
     value: AIDifficulty.HARD,
-    label: "Hard",
+    label: "HARD",
     description: "Test yourself against our toughest AI.",
-    selectedClass:
-      "bg-gradient-to-b from-red-500 to-red-600 text-white shadow-[0_16px_40px_rgba(239,68,68,0.45)] ring-1 ring-white/10",
-    accentClass: "text-red-600 dark:text-red-400",
-    accentSurfaceClass: "border-red-500/30 bg-red-500/10",
   },
 ];
 
@@ -64,8 +50,6 @@ export function PracticeSetupCard({ game, onGameChange, onGameCreated }: Practic
   const [difficulty, setDifficulty] = useState<AIDifficulty>(AIDifficulty.HARD);
   const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-
 
   const handleCreateGame = () => {
     if (!socket) {
@@ -110,127 +94,82 @@ export function PracticeSetupCard({ game, onGameChange, onGameCreated }: Practic
   };
 
   return (
-    <div className="mx-auto w-full max-w-xl">
-      <Card className="glass">
-        <CardHeader className="space-y-4">
-          <div className="space-y-1">
-            <CardTitle className="text-2xl">Match setup</CardTitle>
-            <CardDescription>Pick a game, choose settings, and start instantly.</CardDescription>
-          </div>
+    <div className="mx-auto w-full max-w-xl space-y-6">
+      
+      {error && (
+        <div className="border-2 border-red-500 bg-red-100 px-4 py-3 text-sm font-bold text-red-700">
+          {error}
+        </div>
+      )}
 
-          <Tabs value={game} onValueChange={(value) => onGameChange(value as PracticeGame)} className="w-full">
-            <TabsList className="!grid w-full grid-cols-2">
-              <TabsTrigger value="checkers" className="gap-2">
-                <span className="text-base" aria-hidden>
-                  ⚫
-                </span>
-                <span>Checkers</span>
-              </TabsTrigger>
-              <TabsTrigger value="chess" className="gap-2">
-                <span className="text-base" aria-hidden>
-                  ♟️
-                </span>
-                <span>Chess</span>
-              </TabsTrigger>
-            </TabsList>
-          </Tabs>
-        </CardHeader>
-
-        <CardContent className="space-y-6">
-          {error && (
-            <div className="rounded-2xl border border-error/60 bg-error/5 px-4 py-3 text-sm font-medium text-error">
-              {error}
+      <div className="space-y-2">
+        <Label className="font-mono text-xs font-bold uppercase tracking-wider text-neo-black">Game rules</Label>
+        {game === "checkers" ? (
+          <Select value={ruleType} onValueChange={(value) => setRuleType(value as RuleType)}>
+            <SelectTrigger className="h-12 w-full border-2 border-neo-black bg-neo-white font-mono rounded-none focus:ring-0">
+              <SelectValue placeholder="Select rule set" />
+            </SelectTrigger>
+            <SelectContent className="border-2 border-neo-black bg-neo-white rounded-none shadow-neo">
+              {CHECKERS_RULE_OPTIONS.map((rule) => (
+                <SelectItem key={rule.value} value={rule.value} className="font-mono focus:bg-neo-black focus:text-neo-white rounded-none cursor-pointer p-2">
+                  <div className="flex flex-col gap-1 text-left">
+                    <span className="text-sm font-bold uppercase">
+                      <span className="mr-2" role="img" aria-hidden>
+                        {rule.flag}
+                      </span>
+                      {rule.name}
+                    </span>
+                    <span className="text-xs">{rule.description}</span>
+                  </div>
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : (
+          <div className="flex h-12 w-full items-center justify-between gap-2 border-2 border-neo-black bg-gray-100 px-4 text-sm font-mono opacity-70">
+            <div className="flex items-center gap-2">
+              <span aria-hidden>📘</span>
+              <span className="uppercase font-bold">Standard FIDE rules</span>
             </div>
-          )}
+            <span className="text-xs uppercase">Locked</span>
+          </div>
+        )}
+      </div>
 
-          <div className="space-y-2">
-            <Label>Game rules</Label>
-            {game === "checkers" ? (
-              <Select value={ruleType} onValueChange={(value) => setRuleType(value as RuleType)}>
-                <SelectTrigger className="glass-input h-11 rounded-xl border-0 bg-white/10 backdrop-blur-md text-[color:var(--text-primary)]">
-                  <SelectValue placeholder="Select rule set" />
-                </SelectTrigger>
-                <SelectContent className="glass-enhanced rounded-xl border-0 backdrop-blur-xl">
-                  {CHECKERS_RULE_OPTIONS.map((rule) => (
-                    <SelectItem key={rule.value} value={rule.value} className="rounded-lg">
-                      <div className="flex flex-col gap-1 text-left">
-                        <span className="text-sm font-semibold text-[color:var(--text-primary)]">
-                          <span className="mr-2" role="img" aria-hidden>
-                            {rule.flag}
-                          </span>
-                          {rule.name}
-                        </span>
-                        <span className="text-xs text-[color:var(--text-muted)]">{rule.description}</span>
-                      </div>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : (
-              <div
-                className={cn(
-                  "glass-input flex h-11 w-full items-center justify-between gap-2 rounded-xl px-4 text-sm font-medium",
-                  "text-[color:var(--text-primary)] opacity-70"
-                )}
-                aria-disabled
+      <div className="space-y-3">
+        <Label className="font-mono text-xs font-bold uppercase tracking-wider text-neo-black">AI difficulty</Label>
+        <div className="grid grid-cols-3 gap-2">
+          {DIFFICULTY_OPTIONS.map((option) => {
+            const isSelected = option.value === difficulty;
+            return (
+              <BrutalistButton
+                key={option.value}
+                active={isSelected}
+                onClick={() => setDifficulty(option.value)}
+                className="h-12 text-xs"
               >
-                <div className="flex items-center gap-2">
-                  <span aria-hidden>📘</span>
-                  <span>Standard FIDE rules</span>
-                </div>
-                <span className="text-xs text-[color:var(--text-muted)]">Locked</span>
-              </div>
-            )}
-          </div>
+                {option.label}
+              </BrutalistButton>
+            );
+          })}
+        </div>
+      </div>
 
-          <div className="space-y-3">
-            <Label>AI difficulty</Label>
-            <div className="glass-container">
-              <div className="grid grid-cols-3 gap-1">
-                {DIFFICULTY_OPTIONS.map((option) => {
-                  const isSelected = option.value === difficulty;
-                  return (
-                    <button
-                      key={option.value}
-                      type="button"
-                      onClick={() => setDifficulty(option.value)}
-                      className={cn(
-                        "relative inline-flex items-center justify-center rounded-xl px-4 py-3 text-sm font-semibold transition-all duration-300",
-                        "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-transparent",
-                        isSelected
-                          ? option.selectedClass
-                          : "glass-neutral text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] hover:scale-[1.02] border border-white/10"
-                      )}
-                      aria-pressed={isSelected}
-                    >
-                      {option.label}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-
-          <div className="flex items-center gap-2">
-            {!isConnected && (
-              <span
-                className="flex h-2 w-2 rounded-full bg-yellow-400 animate-pulse"
-                title="Connecting to server..."
-              />
-            )}
-            <Button
-              type="button"
-              variant="glass-brown"
-              size="lg"
-              className="flex-1 h-12 text-base font-bold rounded-xl disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100"
-              disabled={!isConnected || isCreating}
-              onClick={handleCreateGame}
-            >
-              {isCreating ? "Setting up..." : "Start"}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+      <div className="flex items-center gap-2 pt-4">
+        {!isConnected && (
+          <span
+            className="flex h-3 w-3 rounded-full bg-yellow-400 animate-pulse border border-black"
+            title="Connecting to server..."
+          />
+        )}
+        <BrutalistButton
+          className="flex-1 h-14 text-lg bg-neo-black text-neo-white disabled:opacity-50"
+          disabled={!isConnected || isCreating}
+          onClick={handleCreateGame}
+        >
+          {isCreating ? "INITIALIZING..." : "START MATCH"}
+        </BrutalistButton>
+      </div>
     </div>
   );
 }

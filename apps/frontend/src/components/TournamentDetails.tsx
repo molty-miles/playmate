@@ -2,9 +2,8 @@
 
 import { useCallback, useEffect, useState, memo, useMemo } from "react";
 import { toast } from "sonner";
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
+import { BrutalistButton } from "@/components/ui/neo/BrutalistButton";
+import { BrutalistInput } from "@/components/ui/neo/BrutalistInput";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Trophy, Users, Clock, Coins, Loader2, ArrowLeft, Calendar, Target, Crown, Disc } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -25,7 +24,6 @@ import {
     DialogTitle,
     DialogTrigger,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 
 import { AlertCircle } from "lucide-react";
@@ -154,46 +152,44 @@ export const TournamentDetails = memo(function TournamentDetails({ tournamentId,
 
     // Memoize status badge variants to prevent recreation on each render
     const statusVariants = useMemo(() => ({
-        registration: { label: "Open", className: "bg-[#8B4513]/20 text-amber-600 border-[#8B4513]/30" },
-        running: { label: "Live", className: "bg-blue-500/20 text-blue-400 border-blue-500/30" },
-        finalized: { label: "Ended", className: "bg-gray-500/20 text-gray-400 border-gray-500/30" },
-        completed: { label: "Completed", className: "bg-purple-500/20 text-purple-400 border-purple-500/30" },
-        cancelled: { label: "Cancelled", className: "bg-red-500/20 text-red-400 border-red-500/30" },
+        registration: { label: "OPEN", className: "bg-green-300 text-neo-black" },
+        running: { label: "LIVE", className: "bg-blue-300 text-neo-black" },
+        finalized: { label: "ENDED", className: "bg-gray-300 text-gray-600" },
+        completed: { label: "DONE", className: "bg-purple-300 text-neo-black" },
+        cancelled: { label: "VOID", className: "bg-red-300 text-neo-black" },
     }), []);
 
     const getStatusBadge = useCallback((status: Tournament["status"]) => {
         const variant = statusVariants[status];
         return (
-            <Badge variant="outline" className={cn("text-xs font-semibold", variant.className)}>
+            <span className={cn("border-2 border-neo-black px-2 py-0.5 font-mono text-xs font-bold uppercase", variant.className)}>
                 {variant.label}
-            </Badge>
+            </span>
         );
     }, [statusVariants]);
 
     if (loading) {
         return (
-            <Card className="glass">
-                <CardContent className="flex items-center justify-center py-12">
-                    <Loader2 className="h-8 w-8 animate-spin text-[color:var(--text-muted)]" />
-                </CardContent>
-            </Card>
+            <div className="flex items-center justify-center py-12 border-2 border-neo-black bg-neo-white">
+                <Loader2 className="h-8 w-8 animate-spin text-neo-black" />
+            </div>
         );
     }
 
     if (queryError || !tournament) {
         const errorMessage = queryError instanceof Error ? queryError.message : "Tournament not found";
         return (
-            <div className="space-y-4">
-                <Button variant="ghost" size="sm" onClick={onBack} className="gap-2">
+            <div className="space-y-4 font-mono">
+                <BrutalistButton onClick={onBack} className="gap-2">
                     <ArrowLeft className="h-4 w-4" />
-                    Back
-                </Button>
-                <Card className="border border-[color:var(--error)]/60 bg-[color:var(--error)]/5">
-                    <CardContent className="flex items-center gap-3 py-3 text-sm font-medium text-[color:var(--error)]">
-                        <span className="flex h-2 w-2 rounded-full bg-[color:var(--error)] animate-pulse" />
-                        {errorMessage}
-                    </CardContent>
-                </Card>
+                    BACK
+                </BrutalistButton>
+                <div className="border-2 border-red-500 bg-red-100 p-4 text-sm font-bold text-red-700">
+                    <div className="flex items-center gap-2">
+                        <AlertCircle className="h-4 w-4" />
+                        <span>{errorMessage}</span>
+                    </div>
+                </div>
             </div>
         );
     }
@@ -210,211 +206,202 @@ export const TournamentDetails = memo(function TournamentDetails({ tournamentId,
     }
 
     return (
-        <div className="space-y-4">
+        <div className="space-y-4 font-mono">
             {/* Back Button */}
-            <Button variant="ghost" size="sm" onClick={onBack} className="gap-2">
+            <BrutalistButton onClick={onBack} className="gap-2 h-10 px-4 text-xs">
                 <ArrowLeft className="h-4 w-4" />
-                Back to Tournaments
-            </Button>
+                BACK TO LIST
+            </BrutalistButton>
 
             {/* Host Dashboard */}
             <HostDashboard tournament={tournament} onRefresh={loadTournamentDetails} />
 
             {/* Tournament Header */}
-            <Card className="glass border-[color:var(--border)]">
-                <CardHeader className="pb-3 pt-4">
-                    <div className="flex items-start justify-between">
-                        <div className="flex-1">
-                            <div className="flex items-center gap-2 mb-1">
-                                <Trophy className="h-5 w-5 text-yellow-500" />
-                                <CardTitle className="text-lg">{tournament.name}</CardTitle>
-                                {getStatusBadge(tournament.status)}
-                            </div>
-                            <CardDescription className="text-xs">
-                                {tournament.status === "running" && (
-                                    <span>Round {tournament.currentRound} of {tournament.totalRounds}</span>
-                                )}
-                                {tournament.status === "registration" && (
-                                    <span>Registration open • {tournament.playerCount}/{tournament.maxPlayers} players</span>
-                                )}
-                            </CardDescription>
+            <div className="border-2 border-neo-black bg-neo-white p-4">
+                <div className="flex items-start justify-between border-b-2 border-neo-black pb-4 mb-4">
+                    <div className="flex-1">
+                        <div className="flex items-center gap-3 mb-1">
+                            <Trophy className="h-6 w-6 text-neo-black" />
+                            <h1 className="text-xl font-bold uppercase">{tournament.name}</h1>
+                            {getStatusBadge(tournament.status)}
                         </div>
-                        <Button
-                            variant="outline"
-                            size="sm"
-                            className="gap-2 ml-auto hidden md:flex"
-                            onClick={() => window.open(`/tournaments/${tournamentId}/broadcast`, '_blank')}
-                        >
+                        <p className="text-xs text-gray-600 uppercase tracking-wide">
+                            {tournament.status === "running" && (
+                                <span>Round {tournament.currentRound} of {tournament.totalRounds}</span>
+                            )}
+                            {tournament.status === "registration" && (
+                                <span>Registration open • {tournament.playerCount}/{tournament.maxPlayers} players</span>
+                            )}
+                        </p>
+                    </div>
+                    <BrutalistButton
+                        className="gap-2 hidden md:flex h-10 text-xs"
+                        onClick={() => window.open(`/tournaments/${tournamentId}/broadcast`, '_blank')}
+                    >
+                        <Trophy className="h-4 w-4" />
+                        STREAM
+                    </BrutalistButton>
+                </div>
+                
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-4 text-sm">
+                    <div className="flex flex-col gap-1">
+                        <span className="text-xs font-bold uppercase text-gray-500">Game</span>
+                        <div className="flex items-center gap-1.5 font-bold uppercase">
+                            {(tournament.gameType || tournament.game_type) === "chess" ? (
+                                <>
+                                    <Crown className="h-4 w-4" />
+                                    <span>Chess</span>
+                                </>
+                            ) : (
+                                <>
+                                    <Disc className="h-4 w-4" />
+                                    <span>Checkers</span>
+                                </>
+                            )}
+                        </div>
+                    </div>
+                    <div className="flex flex-col gap-1">
+                        <span className="text-xs font-bold uppercase text-gray-500">Entry Fee</span>
+                        <div className="flex items-center gap-1.5 font-bold">
+                            <Coins className="h-4 w-4" />
+                            <span>{Number(tournament.entryFee) > 0 ? `${tournament.entryFee}` : "FREE"}</span>
+                        </div>
+                    </div>
+                    <div className="flex flex-col gap-1">
+                        <span className="text-xs font-bold uppercase text-gray-500">Prize Pool</span>
+                        <div className="flex items-center gap-1.5 font-bold">
                             <Trophy className="h-4 w-4" />
-                            Watch Stream
-                        </Button>
-                    </div>
-                </CardHeader>
-                <CardContent className="pt-0 pb-4">
-                    <div className="grid grid-cols-2 md:grid-cols-5 gap-3 text-sm">
-                        <div className="flex flex-col gap-1">
-                            <span className="text-[color:var(--text-muted)] text-xs">Game</span>
-                            <div className="flex items-center gap-1.5 font-semibold">
-                                {(tournament.gameType || tournament.game_type) === "chess" ? (
-                                    <>
-                                        <Crown className="h-4 w-4 text-blue-500" />
-                                        <span>Chess</span>
-                                    </>
-                                ) : (
-                                    <>
-                                        <Disc className="h-4 w-4 text-red-500" />
-                                        <span>Checkers</span>
-                                    </>
-                                )}
-                            </div>
-                        </div>
-                        <div className="flex flex-col gap-1">
-                            <span className="text-[color:var(--text-muted)] text-xs">Entry Fee</span>
-                            <div className="flex items-center gap-1.5 font-semibold">
-                                <Coins className="h-4 w-4 text-yellow-500" />
-                                <span>{Number(tournament.entryFee) > 0 ? `${tournament.entryFee}` : "Free"}</span>
-                            </div>
-                        </div>
-                        <div className="flex flex-col gap-1">
-                            <span className="text-[color:var(--text-muted)] text-xs">Prize Pool</span>
-                            <div className="flex items-center gap-1.5 font-semibold">
-                                <Trophy className="h-4 w-4 text-yellow-500" />
-                                <span>${tournament.prizePool}</span>
-                            </div>
-                        </div>
-                        <div className="flex flex-col gap-1">
-                            <span className="text-[color:var(--text-muted)] text-xs">Players</span>
-                            <div className="flex items-center gap-1.5 font-semibold">
-                                <Users className="h-4 w-4" />
-                                <span>{tournament.playerCount}/{tournament.maxPlayers}</span>
-                            </div>
-                        </div>
-                        <div className="flex flex-col gap-1">
-                            <span className="text-[color:var(--text-muted)] text-xs">Format</span>
-                            <div className="flex items-center gap-1.5 font-semibold">
-                                <Target className="h-4 w-4" />
-                                <span>{tournament.tournamentType === 1 ? "Single Elim" : "Swiss"}</span>
-                            </div>
+                            <span>${tournament.prizePool}</span>
                         </div>
                     </div>
+                    <div className="flex flex-col gap-1">
+                        <span className="text-xs font-bold uppercase text-gray-500">Players</span>
+                        <div className="flex items-center gap-1.5 font-bold">
+                            <Users className="h-4 w-4" />
+                            <span>{tournament.playerCount}/{tournament.maxPlayers}</span>
+                        </div>
+                    </div>
+                    <div className="flex flex-col gap-1">
+                        <span className="text-xs font-bold uppercase text-gray-500">Format</span>
+                        <div className="flex items-center gap-1.5 font-bold uppercase">
+                            <Target className="h-4 w-4" />
+                            <span>{tournament.tournamentType === 1 ? "Elimination" : "Swiss"}</span>
+                        </div>
+                    </div>
+                </div>
 
-                    {tournament.status === "registration" && (
-                        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-                            <DialogTrigger asChild>
-                                <Button
-                                    size="lg"
-                                    className="w-full mt-4 font-bold text-base bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white shadow-lg hover:shadow-xl border border-amber-500/50 transition-all duration-200"
-                                    disabled={isRegistering || isApproving}
-                                    onClick={handleRegisterClick}
-                                >
-                                    Register for Tournament
-                                </Button>
-                            </DialogTrigger>
-                            <DialogContent className="bg-[color:var(--card-bg)] border-2 border-[color:var(--border)] shadow-2xl text-[color:var(--text-primary)] sm:max-w-[425px]">
-                                <DialogHeader className="border-b border-[color:var(--border)] pb-4">
-                                    <DialogTitle className="text-2xl font-bold">Tournament Registration</DialogTitle>
-                                    <DialogDescription className="text-base text-[color:var(--text-muted)] mt-1">
-                                        Join {tournament.name}
-                                    </DialogDescription>
-                                </DialogHeader>
+                {tournament.status === "registration" && (
+                    <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+                        <DialogTrigger asChild>
+                            <BrutalistButton
+                                className="w-full mt-6 h-14 text-lg bg-neo-black text-neo-white hover:bg-gray-800"
+                                disabled={isRegistering || isApproving}
+                                onClick={handleRegisterClick}
+                            >
+                                REGISTER NOW
+                            </BrutalistButton>
+                        </DialogTrigger>
+                        <DialogContent className="border-2 border-neo-black bg-neo-white shadow-neo p-0 sm:max-w-[425px]">
+                            <DialogHeader className="border-b-2 border-neo-black p-4 bg-neo-platinum">
+                                <DialogTitle className="text-xl font-bold uppercase">Tournament Registration</DialogTitle>
+                                <DialogDescription className="text-xs font-mono text-neo-black mt-1">
+                                    Join {tournament.name}
+                                </DialogDescription>
+                            </DialogHeader>
 
-                                { (registrationError || viewError) && (
-                                    <div className="flex flex-col gap-1 p-3 text-sm border rounded-lg bg-red-500/20 border-red-500/50 text-white">
-                                        <div className="flex items-center gap-2 font-semibold">
-                                            <AlertCircle className="h-4 w-4" />
-                                            <span>Registration Error</span>
-                                        </div>
-                                        <div>{registrationError || viewError}</div>
+                            { (registrationError || viewError) && (
+                                <div className="mx-4 mt-4 p-3 text-sm border-2 border-red-500 bg-red-100 text-red-700 font-bold">
+                                    <div className="flex items-center gap-2 mb-1">
+                                        <AlertCircle className="h-4 w-4" />
+                                        <span>ERROR</span>
                                     </div>
-                                )}
+                                    <div>{registrationError || viewError}</div>
+                                </div>
+                            )}
 
-                                <div className="grid gap-4 py-4">
-                                    <div className="flex flex-col gap-2">
-                                        <Label className="text-sm font-medium">Entry Fee</Label>
-                                        <div className="text-2xl font-bold flex items-center gap-2">
-                                            <Coins className="h-6 w-6 text-yellow-500" />
-                                            {Number(tournament.entryFee) > 0 ? (
-                                                <div className="flex flex-col">
-                                                    <span>${tournament.entryFee} USDC</span>
-                                                    <span className="text-xs font-normal text-[color:var(--text-muted)]">USDC approval required</span>
-                                                </div>
-                                            ) : (
-                                                <span>Free</span>
-                                            )}
-                                        </div>
-                                    </div>
-
-                                    {/* Only show passcode field for private tournaments */}
-                                    {((tournament as any).is_private ||
-                                        ((tournament as any).passcode_hash &&
-                                            (tournament as any).passcode_hash !== "0x0000000000000000000000000000000000000000000000000000000000000000")) && (
-                                            <div className="flex flex-col gap-2">
-                                                <Label htmlFor="passcode" className="text-sm font-medium">
-                                                    Passcode <span className="text-red-400">(Required)</span>
-                                                </Label>
-                                                <Input
-                                                    id="passcode"
-                                                    placeholder="Enter passcode for private tournament"
-                                                    value={passcodeInput}
-                                                    onChange={(e) => setPasscodeInput(e.target.value)}
-                                                    className="bg-black/20 border-[color:var(--border)]"
-                                                />
+                            <div className="grid gap-4 p-4">
+                                <div className="flex flex-col gap-2 border-2 border-neo-black p-3 bg-neo-platinum/20">
+                                    <Label className="text-xs font-bold uppercase">Entry Fee</Label>
+                                    <div className="text-2xl font-bold flex items-center gap-2">
+                                        <Coins className="h-6 w-6" />
+                                        {Number(tournament.entryFee) > 0 ? (
+                                            <div className="flex flex-col">
+                                                <span>${tournament.entryFee} USDC</span>
+                                                <span className="text-xs font-normal text-gray-500 uppercase">Approval required</span>
                                             </div>
+                                        ) : (
+                                            <span>FREE</span>
                                         )}
+                                    </div>
                                 </div>
 
-                                <DialogFooter>
-                                    <Button
-                                        onClick={confirmRegistration}
-                                        disabled={isRegistering || isApproving || isSubmittingRegistration || isConfirmingRegistration}
-                                        className="w-full bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white shadow-lg hover:shadow-xl border border-blue-500/50 transition-all duration-200 font-bold text-base py-5"
-                                    >
-                                        {isApproving ? (
-                                            <>
-                                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                                Approving USDC...
-                                            </>
-                                        ) : isSubmittingRegistration ? (
-                                            <>
-                                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                                Submitting...
-                                            </>
-                                        ) : isConfirmingRegistration ? (
-                                            <>
-                                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                                Waiting for confirmation...
-                                            </>
-                                        ) : (
-                                            "Confirm Registration"
-                                        )}
-                                    </Button>
-                                </DialogFooter>
-                            </DialogContent>
-                        </Dialog>
-                    )}
-                </CardContent>
-            </Card>
+                                {/* Only show passcode field for private tournaments */}
+                                {((tournament as any).is_private ||
+                                    ((tournament as any).passcode_hash &&
+                                        (tournament as any).passcode_hash !== "0x0000000000000000000000000000000000000000000000000000000000000000")) && (
+                                        <div className="flex flex-col gap-2">
+                                            <Label htmlFor="passcode" className="text-xs font-bold uppercase">
+                                                Passcode <span className="text-red-500">*</span>
+                                            </Label>
+                                            <BrutalistInput
+                                                id="passcode"
+                                                placeholder="ENTER PASSCODE"
+                                                value={passcodeInput}
+                                                onChange={(e) => setPasscodeInput(e.target.value)}
+                                            />
+                                        </div>
+                                    )}
+                            </div>
+
+                            <DialogFooter className="p-4 border-t-2 border-neo-black bg-neo-platinum/50">
+                                <BrutalistButton
+                                    onClick={confirmRegistration}
+                                    disabled={isRegistering || isApproving || isSubmittingRegistration || isConfirmingRegistration}
+                                    className="w-full bg-neo-black text-neo-white hover:bg-gray-800"
+                                >
+                                    {isApproving ? (
+                                        <>
+                                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                            APPROVING USDC...
+                                        </>
+                                    ) : isSubmittingRegistration ? (
+                                        <>
+                                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                            SUBMITTING...
+                                        </>
+                                    ) : isConfirmingRegistration ? (
+                                        <>
+                                            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                                            CONFIRMING...
+                                        </>
+                                    ) : (
+                                        "CONFIRM ENTRY"
+                                    )}
+                                </BrutalistButton>
+                            </DialogFooter>
+                        </DialogContent>
+                    </Dialog>
+                )}
+            </div>
 
             {/* Tabs */}
             <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as typeof activeTab)} className="w-full">
-                <TabsList className="grid w-full grid-cols-3 glass">
-                    <TabsTrigger value="info" className="text-xs">Info</TabsTrigger>
-                    <TabsTrigger value="standings" className="text-xs">Standings</TabsTrigger>
-                    <TabsTrigger value="matches" className="text-xs">Matches</TabsTrigger>
+                <TabsList className="grid w-full grid-cols-3 bg-neo-white border-2 border-neo-black p-0 h-12">
+                    <TabsTrigger value="info" className="text-xs font-bold uppercase h-full data-[state=active]:bg-neo-black data-[state=active]:text-neo-white rounded-none border-r-2 border-neo-black last:border-r-0">Info</TabsTrigger>
+                    <TabsTrigger value="standings" className="text-xs font-bold uppercase h-full data-[state=active]:bg-neo-black data-[state=active]:text-neo-white rounded-none border-r-2 border-neo-black last:border-r-0">Standings</TabsTrigger>
+                    <TabsTrigger value="matches" className="text-xs font-bold uppercase h-full data-[state=active]:bg-neo-black data-[state=active]:text-neo-white rounded-none last:border-r-0">Matches</TabsTrigger>
                 </TabsList>
 
                 <TabsContent value="info" className="mt-4">
-                    <Card className="glass">
-                        <CardHeader className="pb-3 pt-4">
-                            <CardTitle className="text-sm">Tournament Rules</CardTitle>
-                        </CardHeader>
-                        <CardContent className="text-xs text-[color:var(--text-muted)] space-y-2">
+                    <div className="border-2 border-neo-black bg-neo-white p-4">
+                        <h3 className="font-bold uppercase text-sm mb-2 border-b-2 border-neo-black pb-2">Tournament Rules</h3>
+                        <div className="text-xs font-mono space-y-2">
                             <p>• {tournament.tournamentType === 1 ? "Single Elimination bracket" : `Swiss system format with ${tournament.totalRounds} rounds`}</p>
                             <p>• 5-minute time limit per move</p>
                             <p>• {tournament.tournamentType === 1 ? "Winner advances" : "Buchholz tiebreak system"}</p>
                             <p>• Prize distribution: 1st (55%), 2nd (20%), 3rd (10%)</p>
-                        </CardContent>
-                    </Card>
+                        </div>
+                    </div>
                 </TabsContent>
 
                 <TabsContent value="standings" className="mt-4">

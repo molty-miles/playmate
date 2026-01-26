@@ -55,12 +55,17 @@ const config: Config = {
         warning: "var(--warning)",
         info: "var(--info)",
         danger: "var(--error)",
+        'neo-black': '#000000',
+        'neo-white': '#FFFFFF',
+        'neo-platinum': '#E1E1E1',
       },
       boxShadow: {
         soft: "var(--shadow-soft)",
         glow: "var(--shadow-glow)",
         card: "var(--card-shadow)",
         popover: "var(--shadow-popover)",
+        'neo': '8px 8px 0px 0px rgba(0,0,0,1)',
+        'neo-sm': '4px 4px 0px 0px rgba(0,0,0,1)',
       },
       borderRadius: {
         xl: "0.75rem",
@@ -68,7 +73,8 @@ const config: Config = {
         "3xl": "1.5rem",
       },
       fontFamily: {
-        sans: ["-apple-system", "BlinkMacSystemFont", '"Segoe UI"', "Roboto", "sans-serif"],
+        sans: ["var(--font-space-grotesk)", "-apple-system", "BlinkMacSystemFont", "sans-serif"],
+        mono: ["var(--font-space-mono)", "monospace"],
       },
       transitionTimingFunction: {
         standard: "cubic-bezier(0.4, 0, 0.2, 1)",

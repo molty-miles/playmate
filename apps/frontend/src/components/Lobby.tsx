@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect, useState, useCallback, useRef } from "react";
 import { MatchmakingType, RuleType } from "@playmate/shared-types";
 import { useCreateCompetitiveGame } from "@/lib/useCreateCompetitiveGame";
@@ -8,9 +6,8 @@ import { useExistingSocket } from "@/lib/useSocket";
 import { InviteCodeDisplay } from "./InviteCodeDisplay";
 import { LoadingWave } from "./LoadingWave";
 import { Button } from "@/components/ui/button";
-import { ChoiceChip } from "@/components/ui/choice-chip";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
+import { BrutalistButton } from "@/components/ui/neo/BrutalistButton";
+import { BrutalistInput } from "@/components/ui/neo/BrutalistInput";
 import {
   Select,
   SelectContent,
@@ -19,7 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { Users, UserPlus, Loader2 } from "lucide-react";
+import { Users, UserPlus, Loader2, DollarSign } from "lucide-react";
 import { useAccount } from "wagmi";
 import { usePrivyAuth } from "@/lib/usePrivyAuth";
 
@@ -102,33 +99,24 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
 
     const handleGameCreated = (game: any) => {
       console.log("📨 Received game_created from backend:", game);
-
-      // Don't show invite code yet - wait for game_updated with contract_game_id
-      // For automatch games, keep waiting for game_matched
-      // The on-chain creation is handled inside useCreateCompetitiveGame hook
     };
 
     const handleGameUpdated = (game: any) => {
       console.log("📨 Received game_updated from backend:", game);
-
-      // Now show invite code for invite games (after on-chain creation is complete)
       if (game.matchmaking_type === "invite" && game.invite_code && game.contract_game_id) {
         setCreatedGame({
           id: game.id,
           invite_code: game.invite_code,
           contract_game_id: game.contract_game_id
         });
-        console.log("✅ Invite game ready with contract_game_id:", game.contract_game_id);
       }
     };
 
     const handleGameMatched = (game: any) => {
-      console.log("📨 Received game_matched from backend:", game);
       onGameJoined(game.id);
     };
 
     const handleSocketError = (socketError: any) => {
-      console.error("❌ Socket error:", socketError);
       setError(socketError.message || "An error occurred");
       setIsWaitingForJoinBackend(false);
     };
@@ -149,13 +137,10 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
   // Listen for game_matched event after join completes
   useEffect(() => {
     if (joinStep === 'complete' && socket && gameToJoin && !isWaitingForJoinBackend) {
-      console.log("✅ Contract game joined, waiting for backend match...");
       setIsWaitingForJoinBackend(true);
-
-      // Set timeout in case backend doesn't respond
       const timeoutId = setTimeout(() => {
         setIsWaitingForJoinBackend(false);
-        setError("Server took too long to respond. Your on-chain join succeeded. Please refresh and try again.");
+        setError("Server took too long to respond. Please refresh.");
       }, 10000);
 
       const handleGameMatched = () => {
@@ -181,78 +166,47 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
     }
   }, [joinStep, socket, gameToJoin, isWaitingForJoinBackend]);
 
-  // Display errors from hooks
   useEffect(() => {
-    if (createError) {
-      setError(createError);
-    }
+    if (createError) setError(createError);
   }, [createError]);
 
   useEffect(() => {
-    if (joinError) {
-      setError(joinError);
-    }
+    if (joinError) setError(joinError);
   }, [joinError]);
 
   const handleCreateGame = useCallback(async () => {
     if (!address) {
-      // Trigger wallet connection flow for anonymous users
       ensureWalletConnected();
       return;
     }
-
-    if (!socket) {
-      setError("Connection not initialized. Please refresh the page.");
-      return;
-    }
-
-    if (!isConnected) {
-      setError("Connecting to server... Please wait a moment and try again.");
+    if (!socket || !isConnected) {
+      setError("Connecting to server...");
       return;
     }
 
     try {
       setError("");
       const normalizedStake = Math.max(parseFloat(stake) || 0, 1);
-
-      console.log("🎮 Starting game creation flow:", {
-        rule_type: ruleType,
-        stake: normalizedStake,
-        matchmaking_type: matchmakingType,
-      });
-
-      // Use high-level hook to handle approval → contract creation
       await createCompetitiveGame({
         stakeUSDC: normalizedStake,
         isPrivate: false,
         ruleType,
         matchmakingType,
       });
-
-      // After this completes, the useEffect above will notify backend
     } catch (err) {
-      console.error("Error creating game", err);
-      setError(err instanceof Error ? err.message : "Failed to create game. Please try again.");
+      setError(err instanceof Error ? err.message : "Failed to create game.");
     }
   }, [address, socket, isConnected, stake, ruleType, matchmakingType, createCompetitiveGame, ensureWalletConnected]);
 
   const handleJoinWithCode = useCallback(async () => {
     if (!address) {
-      // Trigger wallet connection flow for anonymous users
       ensureWalletConnected();
       return;
     }
-
-    if (!socket) {
-      setError("Connection not initialized. Please refresh the page.");
+    if (!socket || !isConnected) {
+      setError("Connecting to server...");
       return;
     }
-
-    if (!isConnected) {
-      setError("Connecting to server... Please wait a moment and try again.");
-      return;
-    }
-
     if (inviteCode.length !== 8) {
       setError("Invite code must be 8 characters");
       return;
@@ -260,269 +214,195 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
 
     try {
       setError("");
-      console.log("🎮 Fetching game details for invite code:", inviteCode);
-
-      // Step 1: Fetch game details from backend
       const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
       const response = await fetch(`${apiUrl}/api/games/by-invite/${inviteCode}`);
 
-      if (!response.ok) {
-        const errorData = await response.json().catch(() => ({}));
-        throw new Error(errorData.error?.message || 'Game not found');
-      }
-
+      if (!response.ok) throw new Error('Game not found');
       const data = await response.json();
       const gameDetails = data.data;
 
-      console.log("📋 Game details:", gameDetails);
+      if (!gameDetails.contract_game_id) throw new Error("Game not on-chain.");
 
-      if (!gameDetails.contract_game_id) {
-        throw new Error("Game does not have a contract game ID. This game cannot be joined on-chain.");
-      }
-
-      // Store game details for later use
       setGameToJoin(gameDetails);
-
-      // Parse stake amount correctly - backend returns stakeUSDC as formatted USDC amount
       const stakeUSDC = typeof gameDetails.stakeUSDC === "number"
         ? gameDetails.stakeUSDC
         : Number(gameDetails.stakeUSDC ?? Number(gameDetails.stake) / 1_000_000);
 
-      // Step 2: Use high-level hook to handle approval → contract join
       await joinCompetitiveGame({
         backendGameId: gameDetails.id,
         contractGameId: gameDetails.contract_game_id,
         stakeUSDC,
         inviteCode,
       });
-
-      // After this completes, the useEffect above will notify backend
     } catch (err) {
-      console.error("Error joining game", err);
-      setError(err instanceof Error ? err.message : "Failed to join game. Please try again.");
+      setError(err instanceof Error ? err.message : "Failed to join game.");
       setGameToJoin(null);
     }
   }, [address, socket, isConnected, inviteCode, joinCompetitiveGame, ensureWalletConnected]);
 
   const isCreating = isCreatingOnChain;
   const isJoining = isJoiningOnChain || isWaitingForJoinBackend;
-
   const showLoadingWave = matchmakingType === MatchmakingType.AUTO && createStep === 'complete';
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6 p-2">
       {showLoadingWave && <LoadingWave />}
       {error && (
-        <Card className="border border-[var(--error)]/60">
-          <CardContent className="flex items-center gap-3 py-3 text-sm font-medium text-white">
-            <span className="flex h-2 w-2 rounded-full bg-red-400 animate-pulse" />
-            {error}
-          </CardContent>
-        </Card>
+        <div className="border-2 border-red-500 bg-red-100 p-3 text-sm font-bold text-red-700">
+          ERROR: {error}
+        </div>
       )}
 
-      {/* Unified Match Configuration Card */}
-      <Card id="tour-pvp-match" className="glass">
-        <CardHeader className="pb-4 pt-4">
-          <CardTitle className="text-base">Match Configuration</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-5 pt-0">
+      {/* Game Rules Section */}
+      <div className="space-y-2">
+        <label className="font-mono text-xs font-bold uppercase tracking-wider text-neo-black">
+          Game Rules
+        </label>
+        <Select value={ruleType} onValueChange={(value) => setRuleType(value as RuleType)}>
+          <SelectTrigger className="h-12 w-full border-2 border-neo-black bg-neo-white font-mono rounded-none focus:ring-0">
+            <SelectValue placeholder="Select rule set" />
+          </SelectTrigger>
+          <SelectContent className="border-2 border-neo-black bg-neo-white rounded-none">
+            {RULE_OPTIONS.map((rule) => (
+              <SelectItem key={rule.value} value={rule.value} className="font-mono focus:bg-neo-black focus:text-neo-white rounded-none cursor-pointer">
+                <span className="mr-2">{rule.flag}</span>
+                {rule.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
 
-          {/* Game Rules Section */}
-          <div className="space-y-2">
-            <label className="text-xs font-semibold uppercase tracking-wider text-[color:var(--text-muted)]">
-              Game Rules
-            </label>
-            <Select value={ruleType} onValueChange={(value) => setRuleType(value as RuleType)}>
-              <SelectTrigger className="glass-input h-11 rounded-xl border-0 bg-white/10 backdrop-blur-md">
-                <SelectValue placeholder="Select rule set" />
-              </SelectTrigger>
-              <SelectContent className="glass-enhanced rounded-xl border-0 backdrop-blur-xl">
-                {RULE_OPTIONS.map((rule) => (
-                  <SelectItem key={rule.value} value={rule.value} className="rounded-lg">
-                    <span className="mr-2">{rule.flag}</span>
-                    {rule.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Stake */}
-          <div className="space-y-3">
-            <label className="text-xs font-semibold uppercase tracking-wider text-[color:var(--text-muted)]">
-              Stake (USDC)
-            </label>
-
-            <div className="flex flex-nowrap gap-2 overflow-x-auto pb-2 no-scrollbar sm:flex-wrap sm:overflow-visible sm:pb-0">
-              {QUICK_STAKES.map((amount) => {
-                const isSelected = !isCustomStake && parseFloat(stake) === amount;
-                return (
-                  <ChoiceChip
-                    key={amount}
-                    tone="amber"
-                    selected={isSelected}
-                    onClick={() => {
-                      setStake(amount.toString());
-                      setIsCustomStake(false);
-                    }}
-                    className="min-w-[4.5rem] flex-shrink-0"
-                  >
-                    ${amount}
-                  </ChoiceChip>
-                );
-              })}
-            </div>
-
-            {/* Custom Stake Input */}
-            <div className="relative">
-              <span className="absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--text-muted)] text-sm font-semibold z-10">
-                $
-              </span>
-              <Input
+      {/* Stake */}
+      <div className="space-y-3">
+        <label className="font-mono text-xs font-bold uppercase tracking-wider text-neo-black">
+          Stake (USDC)
+        </label>
+        <div className="flex flex-wrap gap-2">
+          {QUICK_STAKES.map((amount) => {
+            const isSelected = !isCustomStake && parseFloat(stake) === amount;
+            return (
+              <BrutalistButton
+                key={amount}
+                active={isSelected}
+                onClick={() => {
+                  setStake(amount.toString());
+                  setIsCustomStake(false);
+                }}
+                className="h-10 px-4 min-w-[60px]"
+              >
+                ${amount}
+              </BrutalistButton>
+            );
+          })}
+        </div>
+        <div className="relative">
+           <BrutalistInput 
                 type="number"
                 value={isCustomStake ? stake : ""}
                 onChange={(e) => {
                   setStake(e.target.value);
                   setIsCustomStake(true);
                 }}
-                placeholder="Custom amount"
-                min="1"
-                step="1"
-                className="glass-input pl-6 h-11 text-sm font-semibold rounded-xl border-0 backdrop-blur-md"
-              />
-            </div>
-          </div>
+                placeholder="CUSTOM AMOUNT"
+                className="pl-10"
+           />
+           <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-white" />
+        </div>
+      </div>
 
-          {/* Matchmaking Tabs */}
-          <div className="space-y-3">
-            <label className="text-xs font-semibold uppercase tracking-wider text-[color:var(--text-muted)]">
-              Matchmaking
-            </label>
-            <div className="glass-container flex gap-1 p-1">
-              <button
-                onClick={() => setMatchmakingType(MatchmakingType.AUTO)}
-                className={cn(
-                  "flex-1 flex items-center justify-center gap-2 py-3 px-2 rounded-lg transition-all duration-300 font-semibold text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B4513] focus-visible:ring-offset-2 focus-visible:ring-offset-transparent",
-                  matchmakingType === MatchmakingType.AUTO
-                    ? "bg-[#8B4513] text-white shadow-md shadow-orange-900/20 scale-[1.02]"
-                    : "glass-neutral text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] hover:bg-white/5 border border-transparent"
-                )}
-              >
-                <Users className="h-4 w-4 shrink-0" />
-                <span>Auto</span>
-              </button>
-              <button
-                onClick={() => setMatchmakingType(MatchmakingType.INVITE)}
-                className={cn(
-                  "flex-1 flex items-center justify-center gap-2 py-3 px-2 rounded-lg transition-all duration-300 font-semibold text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#8B4513] focus-visible:ring-offset-2 focus-visible:ring-offset-transparent",
-                  matchmakingType === MatchmakingType.INVITE
-                    ? "bg-[#8B4513] text-white shadow-md shadow-orange-900/20 scale-[1.02]"
-                    : "glass-neutral text-[color:var(--text-secondary)] hover:text-[color:var(--text-primary)] hover:bg-white/5 border border-transparent"
-                )}
-              >
-                <UserPlus className="h-4 w-4 shrink-0" />
-                <span>Invite</span>
-              </button>
-            </div>
-          </div>
+      {/* Matchmaking Tabs */}
+      <div className="space-y-3">
+        <label className="font-mono text-xs font-bold uppercase tracking-wider text-neo-black">
+          Matchmaking
+        </label>
+        <div className="flex gap-2">
+          <BrutalistButton
+            active={matchmakingType === MatchmakingType.AUTO}
+            onClick={() => setMatchmakingType(MatchmakingType.AUTO)}
+            className="flex-1 gap-2"
+          >
+            <Users className="h-4 w-4" />
+            <span>Auto</span>
+          </BrutalistButton>
+          <BrutalistButton
+            active={matchmakingType === MatchmakingType.INVITE}
+            onClick={() => setMatchmakingType(MatchmakingType.INVITE)}
+            className="flex-1 gap-2"
+          >
+            <UserPlus className="h-4 w-4" />
+            <span>Invite</span>
+          </BrutalistButton>
+        </div>
+      </div>
 
-          {/* Conditional Sections Based on Matchmaking Type */}
-          {matchmakingType === MatchmakingType.INVITE && (
-            <div className="space-y-3 pt-2 border-t border-[color:var(--border)]/30">
-              <label className="text-xs font-semibold uppercase tracking-wider text-[color:var(--text-muted)]">
-                Share Your Invite Code
-              </label>
-              {!createdGame ? (
-                <Button
-                  onClick={handleCreateGame}
-                  disabled={isCreating || !isConnected}
-                  size="lg"
-                  className="w-full h-12 text-base font-bold rounded-xl bg-[#8B4513] text-white shadow-md shadow-orange-900/20 hover:bg-[#A0522D] hover:shadow-lg hover:shadow-orange-900/30 hover:scale-[1.02] transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 border border-[#A0522D]"
-                >
-                  {isCreating ? (
-                    <>
-                      <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                      {createStep === 'requesting_backend' && 'Creating game...'}
-                      {createStep === 'approving' && 'Approving USDC...'}
-                      {createStep === 'creating' && 'Creating on-chain...'}
-                      {createStep === 'notifying' && 'Finalizing...'}
-                      {createStep === 'complete' && 'Waiting...'}
-                      {createStep === 'idle' && 'Preparing...'}
-                    </>
-                  ) : (
-                    "Create Invite"
-                  )}
-                </Button>
-              ) : (
-                <InviteCodeDisplay inviteCode={createdGame.invite_code!} />
-              )}
-            </div>
-          )}
-
-          {/* Auto Matchmaking - Find Match Button */}
-          {matchmakingType === MatchmakingType.AUTO && (
-            <Button
+      {/* Actions */}
+      {matchmakingType === MatchmakingType.INVITE && (
+        <div className="space-y-3 pt-4 border-t-2 border-neo-black border-dashed">
+          <label className="font-mono text-xs font-bold uppercase tracking-wider text-neo-black">
+            Invite Code
+          </label>
+          {!createdGame ? (
+            <BrutalistButton
               onClick={handleCreateGame}
               disabled={isCreating || !isConnected}
-              size="lg"
-              className="w-full h-12 mt-2 text-base font-bold rounded-xl bg-[#8B4513] text-white shadow-md shadow-orange-900/20 hover:bg-[#A0522D] hover:shadow-lg hover:shadow-orange-900/30 hover:scale-[1.02] transition-all duration-300 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:scale-100 border border-[#A0522D]"
+              className="w-full h-14 text-lg bg-neo-black text-neo-white hover:bg-gray-800"
             >
               {isCreating ? (
                 <>
-                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                  {createStep === 'requesting_backend' && 'Creating game...'}
-                  {createStep === 'approving' && 'Approving USDC...'}
-                  {createStep === 'creating' && 'Creating on-chain...'}
-                  {createStep === 'notifying' && 'Finalizing...'}
-                  {createStep === 'complete' && 'Searching...'}
-                  {createStep === 'idle' && 'Preparing...'}
+                  <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                  PROCESSING...
                 </>
               ) : (
-                "Find Match"
+                "GENERATE INVITE"
               )}
-            </Button>
+            </BrutalistButton>
+          ) : (
+            <InviteCodeDisplay inviteCode={createdGame.invite_code!} />
           )}
-        </CardContent>
-      </Card>
+        </div>
+      )}
 
-      {/* Join Code Section - Demoted */}
-      <Card className="glass border-dashed border-white/20 opacity-90">
-        <CardHeader className="pb-3 pt-4">
-          <CardTitle className="text-sm">Join by Code</CardTitle>
-        </CardHeader>
-        <CardContent className="pt-0">
-          <div className="flex gap-2">
-            <Input
-              type="text"
-              value={inviteCode}
-              onChange={(e) => setInviteCode(e.target.value.toUpperCase().slice(0, 8))}
-              placeholder="ABCD1234"
-              maxLength={8}
-              className="glass-input font-mono text-center tracking-wider uppercase h-10 text-sm rounded-xl border-0 backdrop-blur-md"
-            />
-            <Button
-              onClick={handleJoinWithCode}
-              disabled={isJoining || inviteCode.length !== 8 || !isConnected}
-              size="sm"
-              variant="glass-enhanced"
-              className="shrink-0 h-10 px-4 rounded-xl font-semibold text-sm border border-white/20 hover:border-white/30 transition-all duration-300"
-            >
-              {isJoining ? (
-                <>
-                  <Loader2 className="h-4 w-4 animate-spin mr-1" />
-                  {joinStep === 'approving' && 'Approve'}
-                  {joinStep === 'joining' && 'Joining'}
-                  {joinStep === 'complete' && 'Done'}
-                  {joinStep === 'idle' && 'Join'}
-                </>
-              ) : (
-                "Join"
-              )}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
+      {matchmakingType === MatchmakingType.AUTO && (
+        <BrutalistButton
+          onClick={handleCreateGame}
+          disabled={isCreating || !isConnected}
+          className="w-full h-14 mt-4 text-lg bg-neo-black text-neo-white hover:bg-gray-800"
+        >
+          {isCreating ? (
+            <>
+              <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+              SEARCHING...
+            </>
+          ) : (
+            "FIND OPPONENT"
+          )}
+        </BrutalistButton>
+      )}
+
+      {/* Join Section */}
+      <div className="mt-8 pt-6 border-t-4 border-double border-neo-black">
+        <label className="font-mono text-xs font-bold uppercase tracking-wider text-neo-black mb-2 block">
+          Join Existing Match
+        </label>
+        <div className="flex gap-2">
+          <BrutalistInput
+            type="text"
+            value={inviteCode}
+            onChange={(e) => setInviteCode(e.target.value.toUpperCase().slice(0, 8))}
+            placeholder="ENTER CODE"
+            maxLength={8}
+            className="text-center tracking-widest uppercase"
+          />
+          <BrutalistButton
+            onClick={handleJoinWithCode}
+            disabled={isJoining || inviteCode.length !== 8 || !isConnected}
+            className="w-24 bg-neo-white"
+          >
+            {isJoining ? <Loader2 className="h-5 w-5 animate-spin" /> : "JOIN"}
+          </BrutalistButton>
+        </div>
+      </div>
     </div>
   );
 }
