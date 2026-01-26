@@ -13,8 +13,8 @@ export const BrutalistButton = forwardRef<HTMLButtonElement, BrutalistButtonProp
       <button
         ref={ref}
         className={cn(
-          "relative inline-flex items-center justify-center border-2 border-neo-black bg-neo-white px-6 py-3 font-mono text-sm font-bold uppercase tracking-wider text-neo-black transition-all",
-          "shadow-neo hover:-translate-y-1 hover:shadow-[10px_10px_0px_0px_rgba(0,0,0,1)]",
+          "relative inline-flex items-center justify-center border-2 border-neo-black bg-neo-white px-4 py-2 font-mono text-sm font-bold uppercase tracking-wider text-neo-black transition-all",
+          "shadow-neo hover:-translate-y-0.5 hover:shadow-[6px_6px_0px_0px_var(--neo-shadow-color)]",
           "active:translate-x-[2px] active:translate-y-[2px] active:shadow-none",
           active && "bg-neo-black text-neo-white shadow-none translate-x-[2px] translate-y-[2px]",
           "disabled:opacity-50 disabled:pointer-events-none",

@@ -237,37 +237,33 @@ export default function Home() {
         )}
 
         {currentView === "play" && (
-          <div className="grid gap-6 md:gap-8 lg:grid-cols-12">
-            {/* Game Selection Window */}
-            <div className="lg:col-span-12">
-                <MacWindow title="Game Select">
-                    <div className="flex flex-row gap-2 md:gap-4">
-                        <BrutalistButton 
-                            active={playGameTab === "checkers"}
-                            onClick={() => setPlayGameTab("checkers")}
-                            className={cn(
-                              "flex-1 h-24 md:h-32 text-lg md:text-2xl border-2 md:border-4",
-                              playGameTab === "checkers" && "bg-amber-100"
-                            )}
-                        >
-                            ⚫ CHECKERS
-                        </BrutalistButton>
-                        <BrutalistButton 
-                            active={playGameTab === "chess"}
-                            onClick={() => setPlayGameTab("chess")}
-                            className={cn(
-                              "flex-1 h-24 md:h-32 text-lg md:text-2xl border-2 md:border-4",
-                              playGameTab === "chess" && "bg-blue-100"
-                            )}
-                        >
-                            ♟️ CHESS
-                        </BrutalistButton>
-                    </div>
-                </MacWindow>
-            </div>
+          <div className="grid gap-4 md:gap-8 lg:grid-cols-12">
+            {/* Game Selection & Lobby Combined or Split but smaller */}
+            <div className="lg:col-span-12 space-y-4">
+                {/* Game Select - Compact */}
+                <div className="flex gap-2 md:gap-4">
+                    <BrutalistButton 
+                        active={playGameTab === "checkers"}
+                        onClick={() => setPlayGameTab("checkers")}
+                        className={cn(
+                          "flex-1 h-12 md:h-14 text-sm md:text-base font-bold border-2",
+                          playGameTab === "checkers" && "bg-amber-100"
+                        )}
+                    >
+                        ⚫ CHECKERS
+                    </BrutalistButton>
+                    <BrutalistButton 
+                        active={playGameTab === "chess"}
+                        onClick={() => setPlayGameTab("chess")}
+                        className={cn(
+                          "flex-1 h-12 md:h-14 text-sm md:text-base font-bold border-2",
+                          playGameTab === "chess" && "bg-blue-100"
+                        )}
+                    >
+                        ♟️ CHESS
+                    </BrutalistButton>
+                </div>
 
-            {/* Lobby Window */}
-            <div className="lg:col-span-12">
                <MacWindow title={`Match Config: ${playGameTab.toUpperCase()}`}>
                  {playGameTab === "checkers" ? (
                     <Lobby onGameCreated={handleGameCreated} onGameJoined={handleGameJoined} />
