@@ -38,6 +38,6 @@ export type {
   Piece,
   RuleConfig,
   ValidMove,
-} from "@onchain-checkers/shared-types";
+} from "@playmate/shared-types";
 
-export { RuleType, PlayerColor, PlayerColor as Color, PieceType } from "@onchain-checkers/shared-types";
+export { RuleType, PlayerColor, PlayerColor as Color, PieceType } from "@playmate/shared-types";

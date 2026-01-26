@@ -28,7 +28,7 @@ export default function JoinPage() {
             Joining game…
           </h1>
           <p className="text-[color:var(--text-secondary)]">
-            Redirecting you to Onchain Checkers
+            Redirecting you to Playmate
           </p>
         </div>
       </div>

@@ -1,13 +1,13 @@
 {
-  "name": "@onchain-checkers/backend",
+  "name": "@playmate/backend",
   "version": "1.0.0",
-  "description": "Backend API and Socket.io server for Onchain Checkers",
+  "description": "Backend API and Socket.io server for Playmate",
   "main": "dist/index.js",
   "engines": {
     "node": ">=22.11.0"
   },
   "scripts": {
-    "build": "pnpm --filter @onchain-checkers/chess-engine build && tsc",
+    "build": "pnpm --filter @playmate/chess-engine build && tsc",
     "dev": "tsx watch src/index.ts",
     "start": "node --max-old-space-size=7168 --expose-gc --optimize-for-size --gc-interval=100 dist/index.js",
     "clean": "rm -rf dist",
@@ -17,9 +17,9 @@
   },
   "dependencies": {
     "@noble/hashes": "^1.8.0",
-    "@onchain-checkers/chess-engine": "workspace:*",
-    "@onchain-checkers/game-engine": "workspace:*",
-    "@onchain-checkers/shared-types": "workspace:*",
+    "@playmate/chess-engine": "workspace:*",
+    "@playmate/game-engine": "workspace:*",
+    "@playmate/shared-types": "workspace:*",
     "@upstash/redis": "^1.35.6",
     "cors": "^2.8.5",
     "dotenv": "^16.3.1",

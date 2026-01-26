@@ -2,7 +2,7 @@ import { ImageResponse } from 'next/og';
 
 export const runtime = 'edge';
 
-export const alt = 'Onchain Checkers - Play for Real Money';
+export const alt = 'Playmate - Play for Real Money';
 export const size = {
   width: 1200,
   height: 800,
@@ -35,7 +35,7 @@ export default async function Image() {
             marginBottom: 20,
           }}
         >
-          🎯 Onchain Checkers
+          🎯 Playmate
         </div>
         <div
           style={{

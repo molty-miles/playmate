@@ -1,8 +1,8 @@
-// Service Worker for Onchain Checkers
+// Service Worker for Playmate
 // Provides offline support and asset caching
 
-const CACHE_NAME = 'onchain-checkers-v1';
-const RUNTIME_CACHE = 'onchain-checkers-runtime-v1';
+const CACHE_NAME = 'playmate-v1';
+const RUNTIME_CACHE = 'playmate-runtime-v1';
 
 // Assets to cache on install
 const STATIC_ASSETS = [

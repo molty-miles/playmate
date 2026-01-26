@@ -1,8 +1,8 @@
 import { db, games, moves, users, type Game as DBGame, type Move as DBMove } from "../db";
 import { desc, eq, or, sql, max } from "drizzle-orm";
-import { GameEngine, getRuleConfig } from "@onchain-checkers/game-engine";
-import { ChessEngine } from "@onchain-checkers/chess-engine";
-import { GameMode, GameType, getGameTypeFromRule } from "@onchain-checkers/shared-types";
+import { GameEngine, getRuleConfig } from "@playmate/game-engine";
+import { ChessEngine } from "@playmate/chess-engine";
+import { GameMode, GameType, getGameTypeFromRule } from "@playmate/shared-types";
 import type {
   Game,
   Move,
@@ -16,7 +16,7 @@ import type {
   RuleType,
   AIDifficulty,
   Position,
-} from "@onchain-checkers/shared-types";
+} from "@playmate/shared-types";
 import { createLogger } from "../utils/logger";
 import { AppError } from "../middleware/errorHandler";
 import crypto from "crypto";

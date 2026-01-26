@@ -3,7 +3,7 @@
  * Implements LRU cache with localStorage persistence
  */
 
-import { BoardState, Game, GameStatus, PlayerColor } from "@onchain-checkers/shared-types";
+import { BoardState, Game, GameStatus, PlayerColor } from "@playmate/shared-types";
 
 interface CachedGameState {
   game: Game;
@@ -22,7 +22,7 @@ interface CacheEntry {
 class GameStateCache {
   private cache: Map<string, CacheEntry> = new Map();
   private readonly maxEntries = 10; // Keep only 10 most recent games in memory
-  private readonly storageKey = "onchain_checkers_cache";
+  private readonly storageKey = "playmate_cache";
   private readonly maxStorageAge = 24 * 60 * 60 * 1000; // 24 hours
   private isClient: boolean = false;
 

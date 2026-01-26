@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback, useRef } from "react";
-import { MatchmakingType, RuleType } from "@onchain-checkers/shared-types";
+import { MatchmakingType, RuleType } from "@playmate/shared-types";
 import { useCreateCompetitiveGame } from "@/lib/useCreateCompetitiveGame";
 import { useJoinCompetitiveGame } from "@/lib/useJoinCompetitiveGame";
 import { useExistingSocket } from "@/lib/useSocket";

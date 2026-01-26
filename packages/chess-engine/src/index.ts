@@ -13,4 +13,4 @@ export {
   getGameTypeFromRule,
   isChessGame,
   isChessBoardState
-} from '@onchain-checkers/shared-types';
+} from '@playmate/shared-types';

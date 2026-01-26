@@ -14,7 +14,7 @@ import {
 import type {
   ServerToClientEvents,
   ClientToServerEvents,
-} from "@onchain-checkers/shared-types";
+} from "@playmate/shared-types";
 
 type TypedSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 

@@ -11,7 +11,7 @@ import "@openzeppelin/contracts/utils/cryptography/MerkleProof.sol";
 
 /**
  * @title SingleEliminationTournamentFixed
- * @author OnChain Checkers Team
+ * @author Playmate Team
  * @notice Production-grade single elimination tournament with Remix-compatible stack management.
  * @dev Uses block scoping and internal functions similar to SwissTournamentFixed.
  * 

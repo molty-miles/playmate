@@ -12,7 +12,7 @@ RED='\033[0;31m'
 YELLOW='\033[1;33m'
 NC='\033[0m' # No Color
 
-DOMAIN="onchain-checkers.vercel.app"
+DOMAIN="playmate-dev.vercel.app"
 MANIFEST_URL="https://${DOMAIN}/.well-known/farcaster.json"
 
 echo "📍 Testing manifest endpoint..."

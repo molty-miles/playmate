@@ -1,9 +1,9 @@
-import { ChessEngine } from "@onchain-checkers/chess-engine";
+import { ChessEngine } from "@playmate/chess-engine";
 import {
     type ChessBoardState,
     type ChessMove,
     PlayerColor,
-} from "@onchain-checkers/shared-types";
+} from "@playmate/shared-types";
 import { createLogger } from "../utils/logger";
 import { db } from "../db";
 import { tournament_matches, tournament_evidence } from "../db/schema";

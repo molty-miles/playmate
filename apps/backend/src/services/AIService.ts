@@ -1,5 +1,5 @@
-import { GameEngine } from "@onchain-checkers/game-engine";
-import { ChessEngine } from "@onchain-checkers/chess-engine";
+import { GameEngine } from "@playmate/game-engine";
+import { ChessEngine } from "@playmate/chess-engine";
 import type {
   BoardState,
   Move,
@@ -11,8 +11,8 @@ import type {
   ChessBoardState,
   ChessMove,
   ChessPiece,
-} from "@onchain-checkers/shared-types";
-import { ChessPieceType } from "@onchain-checkers/shared-types";
+} from "@playmate/shared-types";
+import { ChessPieceType } from "@playmate/shared-types";
 import { createLogger } from "../utils/logger";
 
 const logger = createLogger("AIService");

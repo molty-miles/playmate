@@ -1,10 +1,10 @@
-const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://onchain-checkers.vercel.app";
+const appUrl = process.env.NEXT_PUBLIC_APP_URL ?? "https://playmate-dev.vercel.app";
 const normalizedAppUrl = appUrl.endsWith("/") ? appUrl.slice(0, -1) : appUrl;
 const previewImageUrl = `${normalizedAppUrl}/preview-1200x630.png`;
 const iconUrl = `${normalizedAppUrl}/icon-512.png`;
 
 export default function Head() {
-  const title = "Onchain Checkers";
+  const title = "Playmate";
   const description = "Skill-based real-money checkers on Base. Play for real money with USDC stakes.";
 
   return (
@@ -19,7 +19,7 @@ export default function Head() {
       <meta property="og:title" content={title} />
       <meta property="og:description" content={description} />
       <meta property="og:url" content={normalizedAppUrl} />
-      <meta property="og:site_name" content="Onchain Checkers" />
+      <meta property="og:site_name" content="Playmate" />
       <meta property="og:type" content="website" />
       <meta property="og:image" content={previewImageUrl} />
       <meta property="og:image:secure_url" content={previewImageUrl} />
@@ -32,8 +32,8 @@ export default function Head() {
       <meta name="twitter:description" content={description} />
       <meta name="twitter:image" content={previewImageUrl} />
       <meta name="twitter:url" content={normalizedAppUrl} />
-      <meta name="twitter:site" content="@onchain_checkers" />
-      <meta name="twitter:creator" content="@onchain_checkers" />
+      <meta name="twitter:site" content="@playmate" />
+      <meta name="twitter:creator" content="@playmate" />
     </>
   );
 }

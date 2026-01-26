@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { AIDifficulty, GameMode, MatchmakingType, RuleType } from "@onchain-checkers/shared-types";
+import { AIDifficulty, GameMode, MatchmakingType, RuleType } from "@playmate/shared-types";
 
 import { useExistingSocket } from "@/lib/useSocket";
 import { Button } from "@/components/ui/button";

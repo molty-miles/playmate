@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useAccount } from "wagmi";
-import { Game } from "@onchain-checkers/shared-types";
+import { Game } from "@playmate/shared-types";
 import { useIsMobile } from "../hooks/useMediaQuery";
 import { useTheme } from "@/lib/ThemeContext";
 import { useExistingSocket } from "@/lib/useSocket";

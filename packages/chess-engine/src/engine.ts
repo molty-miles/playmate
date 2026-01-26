@@ -7,7 +7,7 @@ import {
   PlayerColor,
   Move,
   ChessEndReason
-} from '@onchain-checkers/shared-types';
+} from '@playmate/shared-types';
 
 export interface ChessGameResult {
   isGameOver: boolean;

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 /**
- * 1000+ Player Load Test for Onchain Checkers
+ * 1000+ Player Load Test for Playmate
  * 
  * Tests system capacity with 1000 concurrent players:
  * - 500 practice games vs AI (most demanding scenario)
@@ -455,7 +455,7 @@ class LoadTestOrchestrator {
 
 // Main execution
 async function main() {
-  console.log('🎯 Onchain Checkers - 1000+ Player Load Test');
+  console.log('🎯 Playmate - 1000+ Player Load Test');
   console.log('===========================================\n');
 
   const orchestrator = new LoadTestOrchestrator();

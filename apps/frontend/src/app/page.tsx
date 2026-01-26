@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { ComponentType, SVGProps } from "react";
-import type { Game } from "@onchain-checkers/shared-types";
+import type { Game } from "@playmate/shared-types";
 import { useAccount, useDisconnect } from "wagmi";
 import Link from "next/link";
 import Image from "next/image";
@@ -271,7 +271,7 @@ export default function Home() {
         <div className="flex flex-col items-center gap-4">
           <Image
             src="/logo.png"
-            alt="Onchain Checkers Logo"
+            alt="Playmate Logo"
             width={64}
             height={64}
             className="w-16 h-16 animate-pulse"
@@ -308,14 +308,14 @@ export default function Home() {
             >
               <Image
                 src="/logo.png"
-                alt="Onchain Checkers Logo"
+                alt="Playmate Logo"
                 width={40}
                 height={40}
                 className="w-8 h-8 md:w-10 md:h-10 flex-shrink-0"
               />
               <div className="flex flex-col justify-center leading-tight">
                 <h1 className="text-base font-bold text-[color:var(--text-primary)] transition-colors hover:text-[color:var(--text-accent)] md:text-xl leading-none">
-                  Onchain Checkers
+                  Playmate
                 </h1>
                 <p className="text-[10px] md:text-sm text-[color:var(--text-muted)] leading-none mt-1">
                   Stake. Play. Win.

@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState, useRef } from "react";
 import { useAccount } from "wagmi";
-import { Game, GameStatus, GameType } from "@onchain-checkers/shared-types";
+import { Game, GameStatus, GameType } from "@playmate/shared-types";
 import { useExistingSocket } from "../lib/useSocket";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";

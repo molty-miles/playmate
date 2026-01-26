@@ -1,4 +1,4 @@
-import { RuleType } from "@onchain-checkers/shared-types";
+import { RuleType } from "@playmate/shared-types";
 import { Server } from "socket.io";
 import { GameService } from "./GameService";
 import { createLogger } from "../utils/logger";

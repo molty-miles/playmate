@@ -13,7 +13,7 @@ import "@openzeppelin/contracts/utils/structs/EnumerableSet.sol";
 
 /**
  * @title SwissTournamentFixed
- * @author OnChain Checkers Team
+ * @author Playmate Team
  * @notice Production-grade Swiss tournament with stack-too-deep fixes for Remix compatibility.
  * @dev Uses block scoping and internal functions to avoid stack-too-deep without viaIR.
  * 

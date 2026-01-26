@@ -7,7 +7,7 @@ import { requireApiKey } from "../middleware/apiKeyAuth";
 import { logger } from "../utils/logger";
 import { db, tournament_players, tournament_matches, tournaments } from "../db";
 import { eq, and, desc } from "drizzle-orm";
-import { PlayerColor } from "@onchain-checkers/shared-types";
+import { PlayerColor } from "@playmate/shared-types";
 
 export const tournamentRouter: Router = Router();
 
@@ -55,7 +55,7 @@ function transformTournamentForFrontend(tournament: any): any {
     if (!tournament) return tournament;
 
     // Use shared USDC multiplier constant for consistent decimal handling
-    const { USDC_MULTIPLIER } = require("@onchain-checkers/shared-types");
+    const { USDC_MULTIPLIER } = require("@playmate/shared-types");
 
     // Convert entry_fee from wei to USDC (6 decimals)
     const entryFeeWei = BigInt(tournament.entry_fee || 0);

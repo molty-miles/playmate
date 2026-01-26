@@ -1,11 +1,11 @@
 #!/bin/bash
 
-# Onchain Checkers - Farcaster Mini App Setup Script
+# Playmate - Farcaster Mini App Setup Script
 # This script helps you set up the Farcaster integration
 
 set -e
 
-echo "🎮 Onchain Checkers - Farcaster Mini App Setup"
+echo "🎮 Playmate - Farcaster Mini App Setup"
 echo "=============================================="
 echo ""
 

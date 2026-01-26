@@ -1,7 +1,7 @@
 {
-  "name": "@onchain-checkers/contracts",
+  "name": "@playmate/contracts",
   "version": "1.0.0",
-  "description": "Smart contracts for Onchain Checkers",
+  "description": "Smart contracts for Playmate",
   "scripts": {
     "build": "hardhat compile",
     "deploy:testnet": "hardhat run scripts/deploy.ts --network baseSepolia",

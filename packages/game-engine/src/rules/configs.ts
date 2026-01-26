@@ -1,4 +1,4 @@
-import { RuleConfig, RuleType } from "@onchain-checkers/shared-types";
+import { RuleConfig, RuleType } from "@playmate/shared-types";
 
 // Checkers rule configurations (chess uses separate engine)
 export const RULE_CONFIGS: Partial<Record<RuleType, RuleConfig>> = {

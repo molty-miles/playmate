@@ -12,7 +12,7 @@
  * Required environment variables:
  *   NEXT_PUBLIC_FARCASTER_FID - Your Farcaster ID
  *   FARCASTER_PRIVATE_KEY - Your Ed25519 private key (hex string)
- *   NEXT_PUBLIC_APP_DOMAIN - Your app domain (default: onchain-checkers.vercel.app)
+ *   NEXT_PUBLIC_APP_DOMAIN - Your app domain (default: playmate-dev.vercel.app)
  */
 
 import { ed25519 } from '@noble/curves/ed25519';
@@ -45,7 +45,7 @@ function hexToBytes(hex: string): Uint8Array {
 async function generateAccountAssociation() {
   const fid = process.env.NEXT_PUBLIC_FARCASTER_FID;
   const privateKeyHex = process.env.FARCASTER_PRIVATE_KEY;
-  const domain = process.env.NEXT_PUBLIC_APP_DOMAIN || 'onchain-checkers.vercel.app';
+  const domain = process.env.NEXT_PUBLIC_APP_DOMAIN || 'playmate-dev.vercel.app';
 
   if (!fid) {
     console.error('Error: NEXT_PUBLIC_FARCASTER_FID environment variable is required');

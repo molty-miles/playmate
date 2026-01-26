@@ -2,7 +2,7 @@ import { getSocketManager, type SocketManager } from "./socketManager";
 import type {
   ServerToClientEvents,
   ClientToServerEvents,
-} from "@onchain-checkers/shared-types";
+} from "@playmate/shared-types";
 import { Socket } from "socket.io-client";
 
 type TypedSocket = Socket<ServerToClientEvents, ClientToServerEvents>;

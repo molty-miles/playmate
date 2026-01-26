@@ -11,7 +11,7 @@ interface AccountAssociation {
  * Generates a Farcaster account association signature
  * @param fid - Farcaster ID (FID)
  * @param privateKeyHex - Private key as hex string (with or without 0x prefix)
- * @param domain - Domain to associate (e.g., 'onchain-checkers.vercel.app')
+ * @param domain - Domain to associate (e.g., 'playmate-dev.vercel.app')
  * @returns Account association object with base64url-encoded header, payload, and signature
  */
 export function generateAccountAssociation(
@@ -84,7 +84,7 @@ function base64UrlEncode(str: string): string {
 export function createAccountAssociationFromEnv(): AccountAssociation | null {
   const fid = process.env.NEXT_PUBLIC_FARCASTER_FID;
   const privateKey = process.env.FARCASTER_PRIVATE_KEY;
-  const domain = process.env.NEXT_PUBLIC_APP_DOMAIN || 'onchain-checkers.vercel.app';
+  const domain = process.env.NEXT_PUBLIC_APP_DOMAIN || 'playmate-dev.vercel.app';
 
   if (!fid || !privateKey) {
     console.warn('Missing FARCASTER_FID or FARCASTER_PRIVATE_KEY environment variables');

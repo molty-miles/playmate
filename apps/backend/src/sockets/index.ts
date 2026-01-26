@@ -6,8 +6,8 @@ import { autoSettlementService } from "../services/AutoSettlementService";
 import { logger } from "../utils/logger";
 import { AuthenticatedSocket } from "../middleware/socketAuth";
 import { setupTournamentSocketHandlers } from "./tournamentHandlers";
-import { GameEngine } from "@onchain-checkers/game-engine";
-import { ChessEngine } from "@onchain-checkers/chess-engine";
+import { GameEngine } from "@playmate/game-engine";
+import { ChessEngine } from "@playmate/chess-engine";
 import { aiMoveQueue } from "../utils/AIMoveQueue";
 import { memoryMonitor } from "../utils/memoryMonitor";
 import type {
@@ -24,8 +24,8 @@ import type {
   ChessBoardState,
   RuleType,
   GameMode,
-} from "@onchain-checkers/shared-types";
-import { getGameTypeFromRule, GameType, MatchmakingType } from "@onchain-checkers/shared-types";
+} from "@playmate/shared-types";
+import { getGameTypeFromRule, GameType, MatchmakingType } from "@playmate/shared-types";
 
 const gameService = new GameService();
 const aiService = new AIService();

@@ -1,4 +1,4 @@
-# Memory Optimization Summary - Onchain Checkers
+# Memory Optimization Summary - Playmate
 
 ## Overview
 This PR addresses critical memory leak and server crashing issues during practice mode vs AI gameplay. The optimizations reduce peak memory usage by ~60% while maintaining full AI strength (depth 3 for hard mode).

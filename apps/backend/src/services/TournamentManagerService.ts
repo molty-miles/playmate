@@ -29,7 +29,7 @@ import {
     SWISS_TOURNAMENT_CONFIG_ABI,
     USDC_DECIMALS,
     USDC_MULTIPLIER
-} from "@onchain-checkers/shared-types";
+} from "@playmate/shared-types";
 
 const logger = createLogger("TournamentManagerService");
 

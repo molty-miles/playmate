@@ -26,10 +26,10 @@ COPY packages/chess-engine ./packages/chess-engine
 COPY apps/backend ./apps/backend
 
 # Build workspace packages
-RUN pnpm --filter @onchain-checkers/shared-types build
-RUN pnpm --filter @onchain-checkers/game-engine build
-RUN pnpm --filter @onchain-checkers/chess-engine build
-RUN pnpm --filter @onchain-checkers/backend build
+RUN pnpm --filter @playmate/shared-types build
+RUN pnpm --filter @playmate/game-engine build
+RUN pnpm --filter @playmate/chess-engine build
+RUN pnpm --filter @playmate/backend build
 
 # Production stage
 FROM node:22-alpine

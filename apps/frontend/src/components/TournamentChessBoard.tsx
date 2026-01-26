@@ -7,7 +7,7 @@ import {
     ChessPieceType,
     PlayerColor,
     Position,
-} from "@onchain-checkers/shared-types";
+} from "@playmate/shared-types";
 import { useExistingSocket } from "@/lib/useSocket";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";

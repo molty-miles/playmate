@@ -1,7 +1,7 @@
 {
-  "name": "@onchain-checkers/shared-types",
+  "name": "@playmate/shared-types",
   "version": "1.0.0",
-  "description": "Shared TypeScript types for Onchain Checkers",
+  "description": "Shared TypeScript types for Playmate",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "scripts": {

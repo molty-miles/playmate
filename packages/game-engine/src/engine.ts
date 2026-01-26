@@ -5,7 +5,7 @@ import {
   PlayerColor,
   PieceType,
   Position,
-} from "@onchain-checkers/shared-types";
+} from "@playmate/shared-types";
 import {
   initializeBoard,
   getPieceAt,

@@ -1,6 +1,6 @@
-# Onchain Checkers & Chess
+# Playmate & Chess
 
-A Farcaster Mini App for skill-based, real-money multiplayer checkers and chess, where players stake USDC on the Base network.
+Playmate is a skill-based, real-money checkers and chess platform built on the Base network, designed to be played as a Farcaster Mini App.
 
 ## 🎮 Key Features
 
@@ -33,7 +33,7 @@ A Farcaster Mini App for skill-based, real-money multiplayer checkers and chess,
 ## 📁 Monorepo Structure
 
 ```
-/onchain-checkers
+/playmate
 ├── apps/
 │   ├── frontend/         # Next.js Farcaster mini app
 │   └── backend/          # Express.js API + Socket.io server
@@ -111,10 +111,10 @@ pnpm dev
 pnpm test
 
 # Test smart contracts
-pnpm --filter @onchain-checkers/contracts test
+pnpm --filter @playmate/contracts test
 
 # Test backend
-pnpm --filter @onchain-checkers/backend test
+pnpm --filter @playmate/backend test
 ```
 
 ## 📄 License

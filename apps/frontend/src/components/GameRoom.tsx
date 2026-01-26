@@ -16,7 +16,7 @@ import {
   Position,
   RuleType,
   isChessBoardState,
-} from "@onchain-checkers/shared-types";
+} from "@playmate/shared-types";
 
 import { CheckersBoard } from "./CheckersBoard";
 import { ChessBoard } from "./ChessBoard";

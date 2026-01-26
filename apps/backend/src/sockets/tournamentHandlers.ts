@@ -3,7 +3,7 @@ import { AuthenticatedSocket } from "../middleware/socketAuth";
 import { TournamentManagerService } from "../services/TournamentManagerService";
 import { TournamentGameEngine } from "../services/TournamentGameEngine";
 import { logger } from "../utils/logger";
-import type { ChessMove, PlayerColor } from "@onchain-checkers/shared-types";
+import type { ChessMove, PlayerColor } from "@playmate/shared-types";
 
 /**
  * Tournament Socket Event Handlers

@@ -6,7 +6,7 @@ import { authCache } from "../utils/auth-cache";
 import type {
   ServerToClientEvents,
   ClientToServerEvents,
-} from "@onchain-checkers/shared-types";
+} from "@playmate/shared-types";
 
 interface SocketAuthData {
   farcaster_id?: string | null;

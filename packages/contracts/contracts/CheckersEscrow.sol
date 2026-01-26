@@ -9,7 +9,7 @@ import "@openzeppelin/contracts/utils/cryptography/MessageHashUtils.sol";
 
 /**
  * @title CheckersEscrow
- * @dev Escrow contract for Onchain Checkers game
+ * @dev Escrow contract for Playmate game
  * Handles USDC staking, winner payouts, and platform fees
  */
 contract CheckersEscrow is Ownable {

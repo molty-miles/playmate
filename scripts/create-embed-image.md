@@ -28,5 +28,5 @@ This is not ideal (wrong aspect ratio) but will work temporarily until you creat
 - Dimensions: 1200x800px (3:2 aspect ratio)
 - Background: Checkerboard pattern in brown tones
 - Logo: Centered game controller icon
-- Text: "Onchain Checkers" and "Real Money Checkers on Base"
+- Text: "Playmate" and "Real Money Checkers on Base"
 - Style: Match the game's aesthetic

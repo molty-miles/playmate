@@ -8,7 +8,7 @@ import {
   PlayerColor,
   Position,
   Move,
-} from "@onchain-checkers/shared-types";
+} from "@playmate/shared-types";
 import { useHapticFeedback, useSoundEffects } from "@/lib/useSoundEffects";
 
 interface ChessBoardProps {

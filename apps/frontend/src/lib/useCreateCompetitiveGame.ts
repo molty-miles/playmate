@@ -18,7 +18,7 @@ import { useCreateGame, useTransactionConfirmation, parseUSDC, ZERO_ADDRESS } fr
 import { useUSDCApproval } from './useUSDCApproval';
 import { useUSDCBalance } from './useUSDCBalance';
 import { useExistingSocket } from './useSocket';
-import { MatchmakingType, RuleType, GameMode, type Game } from '@onchain-checkers/shared-types';
+import { MatchmakingType, RuleType, GameMode, type Game } from '@playmate/shared-types';
 import { decodeEventLog } from 'viem';
 import { CHECKERS_ESCROW_V4_ABI } from './contracts/escrowV4';
 import { parseTransactionError, formatErrorMessage } from './parseTransactionError';

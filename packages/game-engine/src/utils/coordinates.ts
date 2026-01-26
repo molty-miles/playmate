@@ -1,4 +1,4 @@
-import { Position, Move } from "@onchain-checkers/shared-types";
+import { Position, Move } from "@playmate/shared-types";
 
 /**
  * Validates that a position is within the bounds of the board

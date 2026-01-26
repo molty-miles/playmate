@@ -1,5 +1,5 @@
 {
-  "name": "@onchain-checkers/game-engine",
+  "name": "@playmate/game-engine",
   "version": "1.0.0",
   "description": "Checkers game engine with multiple rule variants",
   "main": "./dist/index.js",
@@ -10,7 +10,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@onchain-checkers/shared-types": "workspace:*"
+    "@playmate/shared-types": "workspace:*"
   },
   "devDependencies": {
     "@types/node": "^20.10.6",

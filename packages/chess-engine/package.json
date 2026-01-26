@@ -1,5 +1,5 @@
 {
-  "name": "@onchain-checkers/chess-engine",
+  "name": "@playmate/chess-engine",
   "version": "1.0.0",
   "description": "Chess game engine with FIDE standard rules",
   "main": "./dist/index.js",
@@ -11,7 +11,7 @@
     "test": "jest"
   },
   "dependencies": {
-    "@onchain-checkers/shared-types": "workspace:*"
+    "@playmate/shared-types": "workspace:*"
   },
   "devDependencies": {
     "@types/jest": "^29.5.11",

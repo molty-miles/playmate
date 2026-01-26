@@ -1,7 +1,7 @@
 "use client";
 
 import { memo, useEffect, useMemo, useState, useCallback, useRef } from "react";
-import { getPieceAt, MoveValidator, getRuleConfig } from "@onchain-checkers/game-engine";
+import { getPieceAt, MoveValidator, getRuleConfig } from "@playmate/game-engine";
 import {
   BoardState,
   Move,
@@ -9,7 +9,7 @@ import {
   PlayerColor,
   Position,
   RuleType,
-} from "@onchain-checkers/shared-types";
+} from "@playmate/shared-types";
 import { useHapticFeedback, useSoundEffects } from "@/lib/useSoundEffects";
 
 interface CheckersBoardProps {

@@ -18,7 +18,7 @@ export const dynamic = 'force-static';
  * 6. Redeploy your app
  */
 export async function GET() {
-  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://onchain-checkers.vercel.app';
+  const appUrl = process.env.NEXT_PUBLIC_APP_URL || 'https://playmate-dev.vercel.app';
 
   // Account association - CRITICAL: Get these from Farcaster dashboard's "Generate account association" button
   // This is why you're seeing "account association invalid" error!
@@ -32,7 +32,7 @@ export async function GET() {
     accountAssociation,
     miniapp: {
       version: "1",
-      name: "Onchain Checkers",
+      name: "Playmate",
       iconUrl: `${appUrl}/icon-1024.png`,
       homeUrl: appUrl,
       imageUrl: `${appUrl}/og/miniapp.png`,

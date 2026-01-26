@@ -529,7 +529,7 @@ apiRouter.post("/games/:gameId/sign-result", async (req, res, next) => {
     try {
       const { createPublicClient, http } = await import('viem');
       const { baseSepolia } = await import('viem/chains');
-      const { CHECKERS_ESCROW_V4_ABI } = await import('@onchain-checkers/shared-types');
+      const { CHECKERS_ESCROW_V4_ABI } = await import('@playmate/shared-types');
 
       const client = createPublicClient({
         chain: baseSepolia,
