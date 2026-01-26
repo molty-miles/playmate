@@ -508,65 +508,65 @@ export function CreateTournamentWizard() {
 
                         {/* Step 1: Type & Game */}
                         {step === 1 && (
-                            <div className="space-y-6">
-                                <div className="space-y-3">
-                                    <Label className="font-mono text-xs font-bold uppercase tracking-wider text-neo-black">Tournament Format</Label>
-                                    <div className="grid grid-cols-2 gap-4">
+                            <div className="space-y-4">
+                                <div className="space-y-2">
+                                    <Label className="font-mono text-[10px] font-bold uppercase tracking-wider text-neo-black">Tournament Format</Label>
+                                    <div className="grid grid-cols-2 gap-3">
                                         <div
                                             className={cn(
-                                                "cursor-pointer transition-all duration-200 border-2 p-4 text-center hover:-translate-y-1",
+                                                "cursor-pointer transition-all duration-200 border-2 p-2 text-center hover:-translate-y-0.5",
                                                 formData.tournamentType === "0"
-                                                    ? "border-neo-black bg-yellow-100 dark:bg-yellow-900 shadow-neo"
+                                                    ? "border-neo-black bg-yellow-100 dark:bg-yellow-900 shadow-neo-sm"
                                                     : "border-gray-300 bg-neo-white hover:border-gray-500 dark:border-gray-600"
                                             )}
                                             onClick={() => setFormData({ ...formData, tournamentType: "0" })}
                                         >
-                                            <Trophy className="h-8 w-8 mb-3 mx-auto text-neo-black" />
-                                            <h3 className="font-mono font-bold text-neo-black uppercase">Swiss System</h3>
-                                            <p className="font-mono text-[10px] text-gray-600 dark:text-gray-400 mt-1">Non-elimination. Play all rounds.</p>
+                                            <Trophy className="h-5 w-5 mb-1 mx-auto text-neo-black" />
+                                            <h3 className="font-mono text-xs font-bold text-neo-black uppercase">Swiss</h3>
+                                            <p className="font-mono text-[8px] text-gray-600 dark:text-gray-400">All rounds.</p>
                                         </div>
                                         <div
                                             className={cn(
-                                                "cursor-pointer transition-all duration-200 border-2 p-4 text-center hover:-translate-y-1",
+                                                "cursor-pointer transition-all duration-200 border-2 p-2 text-center hover:-translate-y-0.5",
                                                 formData.tournamentType === "1"
-                                                    ? "border-neo-black bg-blue-100 dark:bg-blue-900 shadow-neo"
+                                                    ? "border-neo-black bg-blue-100 dark:bg-blue-900 shadow-neo-sm"
                                                     : "border-gray-300 bg-neo-white hover:border-gray-500 dark:border-gray-600"
                                             )}
                                             onClick={() => setFormData({ ...formData, tournamentType: "1" })}
                                         >
-                                            <Users className="h-8 w-8 mb-3 mx-auto text-neo-black" />
-                                            <h3 className="font-mono font-bold text-neo-black uppercase">Single Elim</h3>
-                                            <p className="font-mono text-[10px] text-gray-600 dark:text-gray-400 mt-1">Bracket style. Lose and go home.</p>
+                                            <Users className="h-5 w-5 mb-1 mx-auto text-neo-black" />
+                                            <h3 className="font-mono text-xs font-bold text-neo-black uppercase">Single Elim</h3>
+                                            <p className="font-mono text-[8px] text-gray-600 dark:text-gray-400">Bracket style.</p>
                                         </div>
                                     </div>
                                 </div>
 
-                                <div className="space-y-3">
-                                    <Label className="font-mono text-xs font-bold uppercase tracking-wider text-neo-black">Game</Label>
-                                    <div className="grid grid-cols-2 gap-4">
+                                <div className="space-y-2">
+                                    <Label className="font-mono text-[10px] font-bold uppercase tracking-wider text-neo-black">Game</Label>
+                                    <div className="grid grid-cols-2 gap-3">
                                         <div
                                             className={cn(
-                                                "cursor-pointer transition-all duration-200 border-2 p-4 text-center hover:-translate-y-1",
+                                                "cursor-pointer transition-all duration-200 border-2 p-2 text-center hover:-translate-y-0.5",
                                                 formData.gameType === "checkers"
-                                                    ? "border-neo-black bg-[#8B4513] text-white shadow-neo"
+                                                    ? "border-neo-black bg-[#8B4513] text-white shadow-neo-sm"
                                                     : "border-gray-300 bg-neo-white hover:border-gray-500 dark:border-gray-600"
                                             )}
                                             onClick={() => setFormData({ ...formData, gameType: "checkers" })}
                                         >
-                                            <Disc className={cn("h-8 w-8 mb-3 mx-auto", formData.gameType === "checkers" ? "text-white" : "text-neo-black")} />
-                                            <h3 className={cn("font-mono font-bold uppercase", formData.gameType === "checkers" ? "text-white" : "text-neo-black")}>Checkers</h3>
+                                            <Disc className={cn("h-5 w-5 mb-1 mx-auto", formData.gameType === "checkers" ? "text-white" : "text-neo-black")} />
+                                            <h3 className={cn("font-mono text-xs font-bold uppercase", formData.gameType === "checkers" ? "text-white" : "text-neo-black")}>Checkers</h3>
                                         </div>
                                         <div
                                             className={cn(
-                                                "cursor-pointer transition-all duration-200 border-2 p-4 text-center hover:-translate-y-1",
+                                                "cursor-pointer transition-all duration-200 border-2 p-2 text-center hover:-translate-y-0.5",
                                                 formData.gameType === "chess"
-                                                    ? "border-neo-black bg-[#22c55e] text-white shadow-neo"
+                                                    ? "border-neo-black bg-[#22c55e] text-white shadow-neo-sm"
                                                     : "border-gray-300 bg-neo-white hover:border-gray-500 dark:border-gray-600"
                                             )}
                                             onClick={() => setFormData({ ...formData, gameType: "chess" })}
                                         >
-                                            <Crown className={cn("h-8 w-8 mb-3 mx-auto", formData.gameType === "chess" ? "text-white" : "text-neo-black")} />
-                                            <h3 className={cn("font-mono font-bold uppercase", formData.gameType === "chess" ? "text-white" : "text-neo-black")}>Chess</h3>
+                                            <Crown className={cn("h-5 w-5 mb-1 mx-auto", formData.gameType === "chess" ? "text-white" : "text-neo-black")} />
+                                            <h3 className={cn("font-mono text-xs font-bold uppercase", formData.gameType === "chess" ? "text-white" : "text-neo-black")}>Chess</h3>
                                         </div>
                                     </div>
                                 </div>

@@ -103,10 +103,10 @@
   --piece-red-border: rgba(185, 28, 28, 0.5);
   --piece-red-shadow: rgba(239, 68, 68, 0.5);
 
-  --piece-blue-start: #4ade80;
-  --piece-blue-end: #16a34a;
-  --piece-blue-border: rgba(21, 128, 61, 0.5);
-  --piece-blue-shadow: rgba(34, 197, 94, 0.5);
+  --piece-blue-start: #60a5fa;
+  --piece-blue-end: #2563eb;
+  --piece-blue-border: rgba(29, 78, 216, 0.5);
+  --piece-blue-shadow: rgba(59, 130, 246, 0.5);
 
   /* Brown Branding */
   --brown-primary: #8B4513;
@@ -197,10 +197,10 @@
   --piece-red-border: rgba(185, 28, 28, 0.5);
   --piece-red-shadow: rgba(239, 68, 68, 0.5);
 
-  --piece-blue-start: #4ade80;
-  --piece-blue-end: #16a34a;
-  --piece-blue-border: rgba(21, 128, 61, 0.5);
-  --piece-blue-shadow: rgba(34, 197, 94, 0.5);
+  --piece-blue-start: #60a5fa;
+  --piece-blue-end: #2563eb;
+  --piece-blue-border: rgba(29, 78, 216, 0.5);
+  --piece-blue-shadow: rgba(59, 130, 246, 0.5);
 }
 
 * {

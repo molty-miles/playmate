@@ -758,7 +758,7 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
     const isRedPlayer = playerColor === PlayerColor.RED;
     const isFreePlay = game.game_mode === GameMode.FREE_PLAY;
     const isAIOpponent = isFreePlay && playerColor === PlayerColor.RED;
-    const myColorLabel = isRedPlayer ? "Red" : "Green";
+    const myColorLabel = isRedPlayer ? "Red" : "Blue";
     const rawStake = Number(game.stake);
     const prizeAmount = Number.isFinite(rawStake) ? (rawStake * 2 * 0.995) / 1_000_000 : 0;
 
@@ -845,7 +845,7 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
                 : gameStatus === GameStatus.PLAYING
                   ? currentTurn === PlayerColor.RED
                     ? "bg-red-500 text-white shadow-neo"
-                    : "bg-green-500 text-white shadow-neo"
+                    : "bg-blue-500 text-white shadow-neo"
                   : "bg-neo-white text-neo-black"
             )}
           >
@@ -940,7 +940,7 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
                 : gameStatus === GameStatus.PLAYING
                   ? currentTurn === PlayerColor.RED
                     ? "bg-red-500 text-white"
-                    : "bg-green-500 text-white"
+                    : "bg-blue-500 text-white"
                   : "bg-neo-white text-neo-black"
             )}
           >
