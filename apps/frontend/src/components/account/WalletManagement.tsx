@@ -3,8 +3,8 @@
 import { useState, useEffect, useCallback } from "react";
 import { useAccount } from "wagmi";
 import { usePrivy } from "@privy-io/react-auth";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { BrutalistButton } from "@/components/ui/neo/BrutalistButton";
+import { BrutalistInput } from "@/components/ui/neo/BrutalistInput";
 import { cn } from "@/lib/utils";
 import {
     Wallet,
@@ -13,15 +13,15 @@ import {
     ArrowDownLeft,
     ArrowUpRight,
     ExternalLink,
-    QrCode,
     Shield,
     Key,
-    AlertCircle
+    AlertCircle,
+    RefreshCw
 } from "lucide-react";
 
 export function WalletManagement() {
     const { address } = useAccount();
-    const { user, exportWallet, authenticated } = usePrivy();
+    const { user, exportWallet } = usePrivy();
     const [balance, setBalance] = useState<number>(0);
     const [isLoadingBalance, setIsLoadingBalance] = useState(true);
     const [copied, setCopied] = useState(false);
@@ -86,178 +86,169 @@ export function WalletManagement() {
     return (
         <div className="space-y-6">
             {/* Balance Card */}
-            <Card className="p-6 bg-gradient-to-br from-[color:var(--card-bg)] to-[color:var(--surface-elevated)]">
-                <div className="flex items-center justify-between mb-4">
-                    <div className="flex items-center gap-3">
-                        <div className="w-12 h-12 rounded-2xl bg-gradient-to-br from-blue-500/20 to-purple-500/20 flex items-center justify-center">
-                            <Wallet className="w-6 h-6 text-blue-500" />
+            <div className="border-2 border-neo-black bg-neo-white p-6 shadow-neo">
+                <div className="flex items-center justify-between mb-6">
+                    <div className="flex items-center gap-4">
+                        <div className="w-12 h-12 border-2 border-neo-black bg-blue-400 dark:bg-blue-600 flex items-center justify-center shadow-neo-sm">
+                            <Wallet className="w-6 h-6 text-white" />
                         </div>
                         <div>
-                            <p className="text-sm text-[color:var(--text-muted)]">Available Balance</p>
-                            <p className="text-3xl font-bold text-[color:var(--text-primary)]">
+                            <p className="font-mono text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Available Balance</p>
+                            <p className="font-mono text-3xl font-bold text-neo-black">
                                 {isLoadingBalance ? (
-                                    <span className="text-lg text-[color:var(--text-muted)]">Loading...</span>
+                                    <span className="text-lg text-gray-400">LOADING...</span>
                                 ) : (
                                     `$${balanceUSDC.toFixed(2)}`
                                 )}
                             </p>
                         </div>
                     </div>
-                    <Button variant="ghost" size="sm" onClick={fetchBalance}>
-                        Refresh
-                    </Button>
+                    <BrutalistButton 
+                        onClick={fetchBalance}
+                        className="h-10 w-10 p-0 rounded-none border-2 border-neo-black bg-neo-white hover:bg-neo-platinum"
+                        title="Refresh Balance"
+                    >
+                        <RefreshCw className={cn("w-5 h-5 text-neo-black", isLoadingBalance && "animate-spin")} />
+                    </BrutalistButton>
                 </div>
 
                 {/* Wallet Address */}
-                <div className="p-4 rounded-xl bg-[color:var(--surface-muted)]/50 border border-[color:var(--card-border)]">
-                    <p className="text-xs text-[color:var(--text-muted)] mb-2">Wallet Address</p>
-                    <div className="flex items-center justify-between gap-3">
-                        <p className="text-sm font-mono text-[color:var(--text-primary)] truncate">
-                            {address || "Not connected"}
+                <div className="p-3 border-2 border-neo-black bg-neo-platinum flex items-center justify-between gap-3">
+                    <div className="flex flex-col overflow-hidden">
+                        <p className="font-mono text-[10px] uppercase font-bold text-gray-500 dark:text-gray-400">Wallet Address</p>
+                        <p className="font-mono text-xs md:text-sm truncate text-neo-black">
+                            {address || "NOT CONNECTED"}
                         </p>
-                        <Button
-                            variant="ghost"
-                            size="sm"
-                            className="h-8 w-8 p-0"
-                            onClick={handleCopyAddress}
-                        >
-                            {copied ? (
-                                <Check className="w-4 h-4 text-green-500" />
-                            ) : (
-                                <Copy className="w-4 h-4" />
-                            )}
-                        </Button>
                     </div>
+                    <BrutalistButton
+                        className="h-8 w-8 p-0 bg-neo-white"
+                        onClick={handleCopyAddress}
+                    >
+                        {copied ? (
+                            <Check className="w-4 h-4 text-green-600 dark:text-green-400" />
+                        ) : (
+                            <Copy className="w-4 h-4 text-neo-black" />
+                        )}
+                    </BrutalistButton>
                 </div>
-            </Card>
+            </div>
 
             {/* Deposit Section */}
-            <Card className="p-6">
-                <div className="flex items-center gap-3 mb-4">
-                    <div className="w-10 h-10 rounded-xl bg-green-500/20 flex items-center justify-center">
-                        <ArrowDownLeft className="w-5 h-5 text-green-500" />
+            <div className="border-2 border-neo-black bg-neo-white p-6 shadow-neo">
+                <div className="flex items-center gap-3 mb-6">
+                    <div className="w-10 h-10 border-2 border-neo-black bg-green-400 dark:bg-green-600 flex items-center justify-center shadow-neo-sm">
+                        <ArrowDownLeft className="w-5 h-5 text-neo-black" />
                     </div>
                     <div>
-                        <h3 className="text-lg font-semibold text-[color:var(--text-primary)]">Deposit</h3>
-                        <p className="text-sm text-[color:var(--text-muted)]">Add USDC to your account</p>
+                        <h3 className="font-mono font-bold text-lg uppercase text-neo-black">Deposit</h3>
+                        <p className="font-mono text-xs text-gray-600 dark:text-gray-400">Add USDC to your account</p>
                     </div>
                 </div>
 
                 <div className="space-y-4">
-                    <div className="p-4 rounded-xl bg-[color:var(--surface-muted)]/50 border border-[color:var(--card-border)]">
-                        <p className="text-xs text-[color:var(--text-muted)] mb-2">Send USDC to this address</p>
-                        <div className="flex items-center gap-2">
-                            <p className="text-sm font-mono text-[color:var(--text-primary)] flex-1 truncate">
+                    <div className="p-4 border-2 border-dashed border-neo-black bg-gray-50 dark:bg-gray-800 text-center">
+                        <p className="font-mono text-xs text-gray-500 dark:text-gray-400 uppercase mb-2">Send USDC to this address</p>
+                        <div className="flex items-center justify-center gap-2 bg-neo-white border-2 border-neo-black p-2 max-w-full">
+                            <p className="font-mono text-xs md:text-sm truncate text-neo-black">
                                 {address}
                             </p>
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                className="h-8 w-8 p-0"
+                            <button
                                 onClick={handleCopyAddress}
+                                className="ml-2 hover:opacity-70 text-neo-black"
                             >
-                                {copied ? <Check className="w-4 h-4 text-green-500" /> : <Copy className="w-4 h-4" />}
-                            </Button>
+                                {copied ? <Check className="w-4 h-4 text-green-600 dark:text-green-400" /> : <Copy className="w-4 h-4" />}
+                            </button>
                         </div>
                     </div>
 
                     <div className="flex gap-3">
-                        <Button variant="secondary" className="flex-1 gap-2" asChild>
-                            <a
-                                href="https://bridge.base.org"
-                                target="_blank"
-                                rel="noopener noreferrer"
-                            >
-                                <ExternalLink className="w-4 h-4" />
-                                Bridge from Ethereum
-                            </a>
-                        </Button>
+                        <BrutalistButton className="flex-1 gap-2 bg-blue-500 dark:bg-blue-600 text-white" 
+                            onClick={() => window.open("https://bridge.base.org", "_blank")}
+                        >
+                            <ExternalLink className="w-4 h-4" />
+                            BRIDGE FROM ETHEREUM
+                        </BrutalistButton>
                     </div>
 
-                    <p className="text-xs text-[color:var(--text-muted)] text-center">
+                    <p className="font-mono text-[10px] text-red-500 dark:text-red-400 text-center uppercase font-bold">
                         Only send USDC on Base network. Other tokens will be lost.
                     </p>
                 </div>
-            </Card>
+            </div>
 
             {/* Withdrawal Section */}
-            <Card className="p-6">
-                <div className="flex items-center gap-3 mb-4">
-                    <div className="w-10 h-10 rounded-xl bg-orange-500/20 flex items-center justify-center">
-                        <ArrowUpRight className="w-5 h-5 text-orange-500" />
+            <div className="border-2 border-neo-black bg-neo-white p-6 shadow-neo">
+                <div className="flex items-center gap-3 mb-6">
+                    <div className="w-10 h-10 border-2 border-neo-black bg-orange-400 dark:bg-orange-600 flex items-center justify-center shadow-neo-sm">
+                        <ArrowUpRight className="w-5 h-5 text-neo-black" />
                     </div>
                     <div>
-                        <h3 className="text-lg font-semibold text-[color:var(--text-primary)]">Withdraw</h3>
-                        <p className="text-sm text-[color:var(--text-muted)]">Send USDC to another wallet</p>
+                        <h3 className="font-mono font-bold text-lg uppercase text-neo-black">Withdraw</h3>
+                        <p className="font-mono text-xs text-gray-600 dark:text-gray-400">Send USDC to another wallet</p>
                     </div>
                 </div>
 
                 <div className="space-y-4">
                     <div>
-                        <label className="text-xs text-[color:var(--text-muted)] mb-1 block">Amount (USDC)</label>
+                        <label className="font-mono text-xs font-bold uppercase tracking-wider text-neo-black mb-1 block">Amount (USDC)</label>
                         <div className="relative">
-                            <input
+                            <BrutalistInput
                                 type="number"
                                 value={withdrawAmount}
                                 onChange={(e) => setWithdrawAmount(e.target.value)}
                                 placeholder="0.00"
-                                className="w-full px-4 py-3 rounded-xl bg-[color:var(--surface-muted)] border border-[color:var(--card-border)] text-[color:var(--text-primary)] placeholder:text-[color:var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[color:var(--text-accent)]/50"
                             />
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                className="absolute right-2 top-1/2 -translate-y-1/2 h-7 text-xs"
+                            <button
+                                className="absolute right-3 top-1/2 -translate-y-1/2 text-xs font-bold font-mono underline hover:no-underline text-neo-black"
                                 onClick={() => setWithdrawAmount(balanceUSDC.toString())}
                             >
                                 MAX
-                            </Button>
+                            </button>
                         </div>
                     </div>
 
                     <div>
-                        <label className="text-xs text-[color:var(--text-muted)] mb-1 block">Destination Address</label>
-                        <input
+                        <label className="font-mono text-xs font-bold uppercase tracking-wider text-neo-black mb-1 block">Destination Address</label>
+                        <BrutalistInput
                             type="text"
                             value={withdrawAddress}
                             onChange={(e) => setWithdrawAddress(e.target.value)}
                             placeholder="0x..."
-                            className="w-full px-4 py-3 rounded-xl bg-[color:var(--surface-muted)] border border-[color:var(--card-border)] text-[color:var(--text-primary)] placeholder:text-[color:var(--text-muted)] focus:outline-none focus:ring-2 focus:ring-[color:var(--text-accent)]/50 font-mono text-sm"
                         />
                     </div>
 
-                    <Button
-                        variant="primary"
-                        className="w-full"
+                    <BrutalistButton
+                        className="w-full bg-neo-black text-neo-white hover:bg-gray-800 dark:hover:bg-gray-200"
                         disabled={!withdrawAmount || !withdrawAddress || Number(withdrawAmount) > balanceUSDC}
                         onClick={handleWithdraw}
                     >
-                        Withdraw USDC
-                    </Button>
+                        WITHDRAW USDC
+                    </BrutalistButton>
                 </div>
-            </Card>
+            </div>
 
             {/* Privy Social Login Export Options */}
             {isSocialLogin && (
-                <Card className="p-6 border-amber-500/30">
-                    <div className="flex items-center gap-3 mb-4">
-                        <div className="w-10 h-10 rounded-xl bg-amber-500/20 flex items-center justify-center">
-                            <Key className="w-5 h-5 text-amber-500" />
+                <div className="border-2 border-amber-500 bg-amber-50 dark:bg-amber-900/20 p-6 shadow-neo">
+                    <div className="flex items-center gap-3 mb-6">
+                        <div className="w-10 h-10 border-2 border-amber-500 bg-amber-200 dark:bg-amber-800 flex items-center justify-center shadow-neo-sm">
+                            <Key className="w-5 h-5 text-amber-900 dark:text-amber-100" />
                         </div>
                         <div>
-                            <h3 className="text-lg font-semibold text-[color:var(--text-primary)]">Wallet Backup</h3>
-                            <p className="text-sm text-[color:var(--text-muted)]">Export your embedded wallet</p>
+                            <h3 className="font-mono font-bold text-lg uppercase text-amber-900 dark:text-amber-400">Wallet Backup</h3>
+                            <p className="font-mono text-xs text-amber-700 dark:text-amber-500">Export your embedded wallet</p>
                         </div>
                     </div>
 
                     <div className="space-y-4">
-                        <div className="p-4 rounded-xl bg-amber-500/10 border border-amber-500/20">
+                        <div className="p-4 border-2 border-amber-500 bg-neo-white">
                             <div className="flex items-start gap-3">
-                                <AlertCircle className="w-5 h-5 text-amber-500 mt-0.5" />
+                                <AlertCircle className="w-5 h-5 text-amber-600 dark:text-amber-500 mt-0.5" />
                                 <div>
-                                    <p className="text-sm font-medium text-[color:var(--text-primary)]">
+                                    <p className="font-mono text-sm font-bold text-amber-900 dark:text-amber-600">
                                         Your wallet was created via social login
                                     </p>
-                                    <p className="text-xs text-[color:var(--text-muted)] mt-1">
+                                    <p className="font-mono text-xs text-amber-700 dark:text-amber-600 mt-1">
                                         Export your private key to use with other wallets or for backup.
                                         Keep your private key safe and never share it.
                                     </p>
@@ -265,57 +256,52 @@ export function WalletManagement() {
                             </div>
                         </div>
 
-                        <Button
-                            variant="secondary"
-                            className="w-full gap-2"
+                        <BrutalistButton
+                            className="w-full gap-2 bg-amber-500 text-white border-amber-900 hover:bg-amber-600"
                             onClick={() => setShowExportWarning(true)}
                         >
                             <Shield className="w-4 h-4" />
-                            Export Private Key
-                        </Button>
+                            EXPORT PRIVATE KEY
+                        </BrutalistButton>
                     </div>
 
                     {/* Export Warning Modal */}
                     {showExportWarning && (
-                        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-                            <Card className="w-full max-w-md p-6">
-                                <div className="flex items-center gap-3 mb-4">
-                                    <div className="w-10 h-10 rounded-xl bg-red-500/20 flex items-center justify-center">
-                                        <AlertCircle className="w-5 h-5 text-red-500" />
-                                    </div>
-                                    <h3 className="text-lg font-semibold text-[color:var(--text-primary)]">
+                        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+                            <div className="w-full max-w-md border-4 border-red-600 bg-neo-white shadow-2xl p-6">
+                                <div className="flex items-center gap-3 mb-4 border-b-2 border-red-600 pb-4">
+                                    <AlertCircle className="w-8 h-8 text-red-600" />
+                                    <h3 className="font-mono font-bold text-xl uppercase text-red-600">
                                         Security Warning
                                     </h3>
                                 </div>
 
-                                <p className="text-sm text-[color:var(--text-secondary)] mb-4">
+                                <p className="font-mono text-sm text-neo-black mb-6">
                                     Your private key gives full access to your wallet. Anyone with this key
                                     can transfer all your funds. Never share it with anyone.
                                 </p>
 
                                 <div className="flex gap-3">
-                                    <Button
-                                        variant="ghost"
-                                        className="flex-1"
+                                    <BrutalistButton
+                                        className="flex-1 bg-neo-white text-neo-black"
                                         onClick={() => setShowExportWarning(false)}
                                     >
-                                        Cancel
-                                    </Button>
-                                    <Button
-                                        variant="destructive"
-                                        className="flex-1"
+                                        CANCEL
+                                    </BrutalistButton>
+                                    <BrutalistButton
+                                        className="flex-1 bg-red-600 text-white border-red-900 hover:bg-red-700"
                                         onClick={() => {
                                             setShowExportWarning(false);
                                             handleExportWallet();
                                         }}
                                     >
-                                        I Understand, Export
-                                    </Button>
+                                        I UNDERSTAND, EXPORT
+                                    </BrutalistButton>
                                 </div>
-                            </Card>
+                            </div>
                         </div>
                     )}
-                </Card>
+                </div>
             )}
         </div>
     );

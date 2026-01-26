@@ -758,7 +758,7 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
     const isRedPlayer = playerColor === PlayerColor.RED;
     const isFreePlay = game.game_mode === GameMode.FREE_PLAY;
     const isAIOpponent = isFreePlay && playerColor === PlayerColor.RED;
-    const myColorLabel = isRedPlayer ? "Red" : "Blue";
+    const myColorLabel = isRedPlayer ? "Red" : "Green";
     const rawStake = Number(game.stake);
     const prizeAmount = Number.isFinite(rawStake) ? (rawStake * 2 * 0.995) / 1_000_000 : 0;
 
@@ -842,11 +842,11 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
               "flex-1 border-2 border-neo-black px-6 py-4 text-center text-sm font-bold uppercase tracking-wider transition-all",
               gameStatus === GameStatus.PAUSED
                 ? "bg-yellow-100 text-yellow-800"
-                : isMyTurn && gameStatus === GameStatus.PLAYING
-                  ? "bg-neo-black text-neo-white shadow-neo"
-                  : isAIOpponent && !isMyTurn && gameStatus === GameStatus.PLAYING
-                    ? "bg-gray-200 text-gray-500 animate-pulse"
-                    : "bg-neo-white text-neo-black"
+                : gameStatus === GameStatus.PLAYING
+                  ? currentTurn === PlayerColor.RED
+                    ? "bg-red-500 text-white shadow-neo"
+                    : "bg-green-500 text-white shadow-neo"
+                  : "bg-neo-white text-neo-black"
             )}
           >
             {turnIndicatorText}
@@ -937,8 +937,10 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
               "flex-1 border-2 border-neo-black px-4 py-3 text-center text-xs font-bold uppercase tracking-wider transition-all",
               gameStatus === GameStatus.PAUSED
                 ? "bg-yellow-100 text-yellow-800"
-                : isMyTurn && gameStatus === GameStatus.PLAYING
-                  ? "bg-neo-black text-neo-white"
+                : gameStatus === GameStatus.PLAYING
+                  ? currentTurn === PlayerColor.RED
+                    ? "bg-red-500 text-white"
+                    : "bg-green-500 text-white"
                   : "bg-neo-white text-neo-black"
             )}
           >

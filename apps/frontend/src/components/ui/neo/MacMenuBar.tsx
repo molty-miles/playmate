@@ -22,11 +22,11 @@ export const MacMenuBar: React.FC = () => {
     <div className="fixed top-0 left-0 right-0 z-50 flex h-10 w-full items-center justify-between border-b-2 border-neo-black bg-neo-white px-2 md:px-4 font-mono text-sm shadow-neo-sm">
       {/* Left: Logo */}
       <div className="flex items-center gap-6">
-        <Link href="/" className="flex items-center gap-2 font-bold uppercase tracking-tight hover:opacity-70 transition-opacity">
-          <div className="h-6 w-6 relative">
+        <Link href="/" className="flex items-center gap-2 hover:opacity-70 transition-opacity active:scale-95 duration-200">
+          <div className="h-8 w-8 relative">
              <Image src="/logo.png" alt="Logo" fill className="object-contain" />
           </div>
-          <span className="inline-block">Playmate</span>
+          <span className="inline-block text-xl font-black tracking-tighter text-neo-black" style={{ textShadow: "2px 2px 0px #8B4513" }}>PLAYMATE</span>
         </Link>
       </div>
 
@@ -52,7 +52,6 @@ export const MacMenuBar: React.FC = () => {
           <div className="flex items-center gap-2 border-l-2 border-neo-black pl-2 md:pl-4">
             <Wallet className="h-4 w-4" />
             <span className="uppercase hidden md:inline">{truncatedAddress}</span>
-            <span className="uppercase md:hidden">{address?.slice(0, 4)}...</span>
           </div>
         ) : (
           <button

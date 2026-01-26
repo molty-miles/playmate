@@ -2,8 +2,7 @@
 
 import { useState } from "react";
 import { usePrivy } from "@privy-io/react-auth";
-import { Card } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { BrutalistButton } from "@/components/ui/neo/BrutalistButton";
 import { cn } from "@/lib/utils";
 import { useTheme } from "@/lib/ThemeContext";
 import {
@@ -52,26 +51,29 @@ export function Settings() {
     const loginMethod = getLoginMethod();
 
     return (
-        <Card className="p-6">
-            <div className="flex items-center gap-3 mb-6">
-                <div className="w-10 h-10 rounded-xl bg-[color:var(--surface-muted)] flex items-center justify-center">
-                    <SettingsIcon className="w-5 h-5 text-[color:var(--text-muted)]" />
+        <div className="border-2 border-neo-black bg-neo-white p-6 shadow-neo">
+            <div className="flex items-center gap-4 mb-6">
+                <div className="w-12 h-12 border-2 border-neo-black bg-gray-200 dark:bg-gray-800 flex items-center justify-center shadow-neo-sm">
+                    <SettingsIcon className="w-6 h-6 text-neo-black" />
                 </div>
-                <h3 className="text-lg font-semibold text-[color:var(--text-primary)]">Settings</h3>
+                <div>
+                    <h3 className="font-mono font-bold text-lg uppercase text-neo-black">Settings</h3>
+                    <p className="font-mono text-xs text-gray-600 dark:text-gray-400">Preferences and account options</p>
+                </div>
             </div>
 
-            <div className="space-y-1">
+            <div className="space-y-4">
                 {/* Account Info */}
                 {authenticated && loginMethod && (
-                    <div className="p-4 rounded-xl bg-[color:var(--surface-muted)]/50 mb-4">
-                        <p className="text-xs text-[color:var(--text-muted)] mb-2">Logged in with</p>
-                        <div className="flex items-center gap-2">
+                    <div className="p-4 border-2 border-neo-black bg-neo-platinum mb-6">
+                        <p className="font-mono text-[10px] text-gray-500 dark:text-gray-400 uppercase font-bold mb-2">Logged in with</p>
+                        <div className="flex items-center gap-2 text-neo-black">
                             {loginMethod.icon}
-                            <span className="text-sm font-medium text-[color:var(--text-primary)]">
+                            <span className="font-mono text-sm font-bold uppercase">
                                 {loginMethod.label}
                             </span>
                             {user?.email?.address && (
-                                <span className="text-xs text-[color:var(--text-muted)]">
+                                <span className="font-mono text-xs text-gray-600 dark:text-gray-400">
                                     ({user.email.address})
                                 </span>
                             )}
@@ -82,26 +84,28 @@ export function Settings() {
                 {/* Sound Toggle */}
                 <button
                     onClick={() => setSoundEnabled(!soundEnabled)}
-                    className="w-full flex items-center justify-between p-4 rounded-xl hover:bg-[color:var(--surface-muted)]/50 transition-colors"
+                    className="w-full flex items-center justify-between p-4 border-2 border-neo-black bg-neo-white hover:bg-neo-platinum transition-all active:translate-y-1 active:shadow-none shadow-neo-sm"
                 >
                     <div className="flex items-center gap-3">
-                        {soundEnabled ? (
-                            <Volume2 className="w-5 h-5 text-[color:var(--text-muted)]" />
-                        ) : (
-                            <VolumeX className="w-5 h-5 text-[color:var(--text-muted)]" />
-                        )}
+                        <div className="w-8 h-8 flex items-center justify-center border-2 border-neo-black bg-yellow-200 dark:bg-yellow-800">
+                            {soundEnabled ? (
+                                <Volume2 className="w-4 h-4 text-neo-black" />
+                            ) : (
+                                <VolumeX className="w-4 h-4 text-gray-500 dark:text-gray-400" />
+                            )}
+                        </div>
                         <div className="text-left">
-                            <p className="text-sm font-medium text-[color:var(--text-primary)]">Sound Effects</p>
-                            <p className="text-xs text-[color:var(--text-muted)]">Game sounds and music</p>
+                            <p className="font-mono text-sm font-bold text-neo-black uppercase">Sound Effects</p>
+                            <p className="font-mono text-[10px] text-gray-500 dark:text-gray-400">Game sounds and music</p>
                         </div>
                     </div>
                     <div className={cn(
-                        "w-11 h-6 rounded-full transition-colors relative",
-                        soundEnabled ? "bg-[color:var(--text-accent)]" : "bg-[color:var(--surface-muted)]"
+                        "w-12 h-6 border-2 border-neo-black transition-colors relative",
+                        soundEnabled ? "bg-green-400 dark:bg-green-600" : "bg-gray-200 dark:bg-gray-700"
                     )}>
                         <div className={cn(
-                            "absolute w-5 h-5 bg-white rounded-full top-0.5 transition-transform shadow",
-                            soundEnabled ? "translate-x-5" : "translate-x-0.5"
+                            "absolute w-4 h-4 border-2 border-neo-black bg-neo-white top-0.5 transition-transform",
+                            soundEnabled ? "translate-x-6" : "translate-x-0.5"
                         )} />
                     </div>
                 </button>
@@ -109,26 +113,28 @@ export function Settings() {
                 {/* Notifications Toggle */}
                 <button
                     onClick={() => setNotificationsEnabled(!notificationsEnabled)}
-                    className="w-full flex items-center justify-between p-4 rounded-xl hover:bg-[color:var(--surface-muted)]/50 transition-colors"
+                    className="w-full flex items-center justify-between p-4 border-2 border-neo-black bg-neo-white hover:bg-neo-platinum transition-all active:translate-y-1 active:shadow-none shadow-neo-sm"
                 >
                     <div className="flex items-center gap-3">
-                        {notificationsEnabled ? (
-                            <Bell className="w-5 h-5 text-[color:var(--text-muted)]" />
-                        ) : (
-                            <BellOff className="w-5 h-5 text-[color:var(--text-muted)]" />
-                        )}
+                        <div className="w-8 h-8 flex items-center justify-center border-2 border-neo-black bg-blue-200 dark:bg-blue-800">
+                            {notificationsEnabled ? (
+                                <Bell className="w-4 h-4 text-neo-black" />
+                            ) : (
+                                <BellOff className="w-4 h-4 text-gray-500 dark:text-gray-400" />
+                            )}
+                        </div>
                         <div className="text-left">
-                            <p className="text-sm font-medium text-[color:var(--text-primary)]">Notifications</p>
-                            <p className="text-xs text-[color:var(--text-muted)]">Game invites and updates</p>
+                            <p className="font-mono text-sm font-bold text-neo-black uppercase">Notifications</p>
+                            <p className="font-mono text-[10px] text-gray-500 dark:text-gray-400">Game invites and updates</p>
                         </div>
                     </div>
                     <div className={cn(
-                        "w-11 h-6 rounded-full transition-colors relative",
-                        notificationsEnabled ? "bg-[color:var(--text-accent)]" : "bg-[color:var(--surface-muted)]"
+                        "w-12 h-6 border-2 border-neo-black transition-colors relative",
+                        notificationsEnabled ? "bg-green-400 dark:bg-green-600" : "bg-gray-200 dark:bg-gray-700"
                     )}>
                         <div className={cn(
-                            "absolute w-5 h-5 bg-white rounded-full top-0.5 transition-transform shadow",
-                            notificationsEnabled ? "translate-x-5" : "translate-x-0.5"
+                            "absolute w-4 h-4 border-2 border-neo-black bg-neo-white top-0.5 transition-transform",
+                            notificationsEnabled ? "translate-x-6" : "translate-x-0.5"
                         )} />
                     </div>
                 </button>
@@ -136,42 +142,43 @@ export function Settings() {
                 {/* Theme Toggle */}
                 <button
                     onClick={toggleTheme}
-                    className="w-full flex items-center justify-between p-4 rounded-xl hover:bg-[color:var(--surface-muted)]/50 transition-colors"
+                    className="w-full flex items-center justify-between p-4 border-2 border-neo-black bg-neo-white hover:bg-neo-platinum transition-all active:translate-y-1 active:shadow-none shadow-neo-sm"
                 >
                     <div className="flex items-center gap-3">
-                        {theme === "dark" ? (
-                            <Moon className="w-5 h-5 text-[color:var(--text-muted)]" />
-                        ) : (
-                            <Sun className="w-5 h-5 text-[color:var(--text-muted)]" />
-                        )}
+                        <div className="w-8 h-8 flex items-center justify-center border-2 border-neo-black bg-purple-200 dark:bg-purple-800">
+                             {theme === "dark" ? (
+                                <Moon className="w-4 h-4 text-neo-black" />
+                            ) : (
+                                <Sun className="w-4 h-4 text-neo-black" />
+                            )}
+                        </div>
                         <div className="text-left">
-                            <p className="text-sm font-medium text-[color:var(--text-primary)]">Appearance</p>
-                            <p className="text-xs text-[color:var(--text-muted)]">
+                            <p className="font-mono text-sm font-bold text-neo-black uppercase">Appearance</p>
+                            <p className="font-mono text-[10px] text-gray-500 dark:text-gray-400">
                                 {theme === "dark" ? "Dark mode" : "Light mode"}
                             </p>
                         </div>
                     </div>
-                    <ChevronRight className="w-5 h-5 text-[color:var(--text-muted)]" />
+                    <ChevronRight className="w-5 h-5 text-neo-black" />
                 </button>
 
                 {/* Divider */}
-                <div className="my-4 border-t border-[color:var(--divider)]" />
+                <div className="my-6 border-t-2 border-dashed border-neo-black" />
 
                 {/* Logout */}
                 {authenticated && (
-                    <Button
-                        variant="ghost"
-                        className="w-full justify-start gap-3 p-4 h-auto text-red-500 hover:text-red-600 hover:bg-red-500/10"
+                    <BrutalistButton
+                        className="w-full justify-start gap-3 p-4 h-auto bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 border-red-900 hover:bg-red-200 dark:hover:bg-red-900/50"
                         onClick={handleLogout}
                         disabled={isLoggingOut}
                     >
                         <LogOut className="w-5 h-5" />
-                        <span className="font-medium">
-                            {isLoggingOut ? "Logging out..." : "Log out"}
+                        <span className="font-mono font-bold uppercase">
+                            {isLoggingOut ? "LOGGING OUT..." : "LOG OUT"}
                         </span>
-                    </Button>
+                    </BrutalistButton>
                 )}
             </div>
-        </Card>
+        </div>
     );
 }

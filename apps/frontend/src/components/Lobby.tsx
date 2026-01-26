@@ -367,7 +367,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
         <BrutalistButton
           onClick={handleCreateGame}
           disabled={isCreating || !isConnected}
-          className="w-full h-14 mt-4 text-lg bg-neo-black text-neo-white hover:bg-gray-800"
+          className="w-full h-14 mt-4 text-lg bg-[#8B4513] text-white hover:bg-[#A0522D]"
         >
           {isCreating ? (
             <>

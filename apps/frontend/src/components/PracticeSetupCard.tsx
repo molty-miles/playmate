@@ -163,7 +163,7 @@ export function PracticeSetupCard({ game, onGameChange, onGameCreated }: Practic
           />
         )}
         <BrutalistButton
-          className="flex-1 h-14 text-lg bg-neo-black text-neo-white disabled:opacity-50"
+          className="flex-1 h-14 text-lg bg-[#8B4513] text-white hover:bg-[#A0522D] disabled:opacity-50"
           disabled={!isConnected || isCreating}
           onClick={handleCreateGame}
         >

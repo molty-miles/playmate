@@ -247,7 +247,7 @@ export default function Home() {
                         onClick={() => setPlayGameTab("checkers")}
                         className={cn(
                           "flex-1 h-12 md:h-14 text-sm md:text-base font-bold border-2",
-                          playGameTab === "checkers" && "bg-amber-100"
+                          playGameTab === "checkers" && "bg-[#8B4513] text-white border-[#5e2f0d]"
                         )}
                     >
                         ⚫ CHECKERS
@@ -257,7 +257,7 @@ export default function Home() {
                         onClick={() => setPlayGameTab("chess")}
                         className={cn(
                           "flex-1 h-12 md:h-14 text-sm md:text-base font-bold border-2",
-                          playGameTab === "chess" && "bg-blue-100"
+                          playGameTab === "chess" && "bg-[#22c55e] text-white border-[#15803d]"
                         )}
                     >
                         ♟️ CHESS
@@ -294,8 +294,26 @@ export default function Home() {
         {currentView === "practice" && (
           <MacWindow title="Practice">
              <div className="mb-6 flex gap-4">
-                <BrutalistButton active={practiceGameTab === "checkers"} onClick={() => setPracticeGameTab("checkers")} className="flex-1">Checkers</BrutalistButton>
-                <BrutalistButton active={practiceGameTab === "chess"} onClick={() => setPracticeGameTab("chess")} className="flex-1">Chess</BrutalistButton>
+                <BrutalistButton 
+                    active={practiceGameTab === "checkers"} 
+                    onClick={() => setPracticeGameTab("checkers")} 
+                    className={cn(
+                        "flex-1 border-2",
+                        practiceGameTab === "checkers" && "bg-[#8B4513] text-white border-[#5e2f0d]"
+                    )}
+                >
+                    Checkers
+                </BrutalistButton>
+                <BrutalistButton 
+                    active={practiceGameTab === "chess"} 
+                    onClick={() => setPracticeGameTab("chess")} 
+                    className={cn(
+                        "flex-1 border-2",
+                        practiceGameTab === "chess" && "bg-[#22c55e] text-white border-[#15803d]"
+                    )}
+                >
+                    Chess
+                </BrutalistButton>
              </div>
             <PracticeSetupCard
               game={practiceGameTab}
