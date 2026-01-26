@@ -208,22 +208,26 @@ export default function Home() {
   }
 
   const visibleNavItems = getVisibleNavItems(isConnected);
+  const isGameScreen = currentView === "game";
 
   return (
     <div className="min-h-screen w-full bg-neo-platinum font-sans text-neo-black selection:bg-neo-black selection:text-neo-white">
       <MacMenuBar />
 
-      <main className="mx-auto w-full max-w-7xl px-4 pt-16 pb-24 md:px-6 md:pt-20 md:pb-16">
+      <main className="mx-auto w-full max-w-7xl px-2 pt-14 pb-24 md:px-6 md:pt-20 md:pb-16">
         
-        {/* Navigation Tabs (Desktop & Mobile) */}
+        {/* Navigation Tabs (Desktop Only) */}
         {!currentGameId && (
-            <div className="mb-8 flex flex-wrap gap-3 overflow-x-auto pb-2 no-scrollbar">
+            <div className="mb-8 hidden md:flex flex-wrap gap-3 overflow-x-auto pb-2 no-scrollbar">
             {visibleNavItems.map(({ value, label, icon: Icon }) => (
                 <BrutalistButton
                 key={value}
                 active={currentView === value}
                 onClick={() => handleSafeNavigation(value as View)}
-                className="min-w-[120px] flex-1 md:flex-none gap-2 px-4 py-2 text-xs md:text-sm"
+                className={cn(
+                  "min-w-[120px] gap-2 px-4 py-2 text-sm",
+                  currentView === value && "bg-amber-400 border-amber-900 text-neo-black"
+                )}
                 >
                 <Icon className="h-4 w-4" />
                 <span>{label}</span>
@@ -233,22 +237,28 @@ export default function Home() {
         )}
 
         {currentView === "play" && (
-          <div className="grid gap-8 lg:grid-cols-12">
+          <div className="grid gap-6 md:gap-8 lg:grid-cols-12">
             {/* Game Selection Window */}
             <div className="lg:col-span-12">
-                <MacWindow title="Game Cartridge Select">
-                    <div className="flex flex-col md:flex-row gap-4">
+                <MacWindow title="Game Select">
+                    <div className="flex flex-row gap-2 md:gap-4">
                         <BrutalistButton 
                             active={playGameTab === "checkers"}
                             onClick={() => setPlayGameTab("checkers")}
-                            className="flex-1 h-32 text-xl md:text-2xl border-4"
+                            className={cn(
+                              "flex-1 h-24 md:h-32 text-lg md:text-2xl border-2 md:border-4",
+                              playGameTab === "checkers" && "bg-amber-100"
+                            )}
                         >
                             ⚫ CHECKERS
                         </BrutalistButton>
                         <BrutalistButton 
                             active={playGameTab === "chess"}
                             onClick={() => setPlayGameTab("chess")}
-                            className="flex-1 h-32 text-xl md:text-2xl border-4"
+                            className={cn(
+                              "flex-1 h-24 md:h-32 text-lg md:text-2xl border-2 md:border-4",
+                              playGameTab === "chess" && "bg-blue-100"
+                            )}
                         >
                             ♟️ CHESS
                         </BrutalistButton>
@@ -258,7 +268,7 @@ export default function Home() {
 
             {/* Lobby Window */}
             <div className="lg:col-span-12">
-               <MacWindow title={`Match Configuration: ${playGameTab.toUpperCase()}`}>
+               <MacWindow title={`Match Config: ${playGameTab.toUpperCase()}`}>
                  {playGameTab === "checkers" ? (
                     <Lobby onGameCreated={handleGameCreated} onGameJoined={handleGameJoined} />
                  ) : (
@@ -270,7 +280,7 @@ export default function Home() {
         )}
 
         {currentView === "tournaments" && (
-          <MacWindow title="Tournament Explorer">
+          <MacWindow title="Tournaments">
             {!selectedTournamentId ? (
               <TournamentLobby
                 onTournamentSelected={(tournamentId) => setSelectedTournamentId(tournamentId)}
@@ -286,7 +296,7 @@ export default function Home() {
         )}
 
         {currentView === "practice" && (
-          <MacWindow title="Practice Mode">
+          <MacWindow title="Practice">
              <div className="mb-6 flex gap-4">
                 <BrutalistButton active={practiceGameTab === "checkers"} onClick={() => setPracticeGameTab("checkers")} className="flex-1">Checkers</BrutalistButton>
                 <BrutalistButton active={practiceGameTab === "chess"} onClick={() => setPracticeGameTab("chess")} className="flex-1">Chess</BrutalistButton>
@@ -300,7 +310,7 @@ export default function Home() {
         )}
 
         {currentView === "live" && (
-          <MacWindow title="Live Broadcast">
+          <MacWindow title="Live">
             <LiveGamePage
                 onGameJoined={handleGameJoined}
                 onTournamentSelected={(tournamentId) => {
@@ -312,7 +322,7 @@ export default function Home() {
         )}
 
         {currentView === "account" && (
-            <MacWindow title="User Profile">
+            <MacWindow title="Profile">
                 <AccountPage />
             </MacWindow>
         )}
@@ -332,6 +342,32 @@ export default function Home() {
 
       {/* Product Tour */}
       <ProductTour currentView={currentView} />
+
+      {/* Mobile Bottom Navigation */}
+      {!isGameScreen && (
+        <nav className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t-2 border-neo-black bg-neo-white pb-safe">
+          <div className="flex items-center justify-around px-2 py-2">
+            {visibleNavItems.map(({ value, label, icon: Icon }) => {
+              const active = currentView === value;
+              return (
+                <button
+                  key={value}
+                  onClick={() => handleSafeNavigation(value)}
+                  className={cn(
+                    "flex flex-col items-center gap-1 p-2 rounded-lg transition-all",
+                    active ? "text-amber-600" : "text-neo-black hover:bg-neo-platinum"
+                  )}
+                >
+                  <Icon className={cn("h-6 w-6", active && "fill-current")} />
+                  <span className={cn("text-[10px] font-bold uppercase", active ? "text-amber-600" : "text-gray-500")}>
+                    {label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </nav>
+      )}
 
       {/* Forfeiture Warning Dialog */}
       {showNavigationWarning && (
