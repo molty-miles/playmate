@@ -31,14 +31,20 @@ const app = express();
 const httpServer = createServer(app);
 
 // Socket.IO setup with support for multiple origins
-const allowedOrigins = process.env.CORS_ORIGIN
+const defaultOrigins = ["http://localhost:3000", "http://localhost:3001", "https://playmate-dev.vercel.app"];
+const envOrigins = process.env.CORS_ORIGIN
   ? process.env.CORS_ORIGIN.split(",").map((origin) => origin.trim())
-  : ["http://localhost:3000", "http://localhost:3001", "https://playmate-dev.vercel.app"];
+  : [];
+
+// Merge environment origins with defaults to ensure dev environments work properly
+// even if CORS_ORIGIN is set in production
+const allowedOrigins = [...new Set([...envOrigins, ...defaultOrigins])];
 
 // Log CORS configuration for debugging
 logger.info("CORS Configuration:", {
   allowedOrigins,
   corsEnabled: true,
+  envOrigins: envOrigins.length,
 });
 
 // PRODUCTION OPTIMIZATION: Socket.IO configured for 1000+ concurrent connections
