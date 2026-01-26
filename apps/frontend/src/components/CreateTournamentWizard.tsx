@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { BrutalistButton } from "@/components/ui/neo/BrutalistButton";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -513,43 +514,41 @@ export function CreateTournamentWizard() {
 
     return (
         <>
-            <Button
+            <BrutalistButton
                 onClick={handleOpenDialog}
-                variant="glass"
-                size="sm"
-                className="rounded-full px-4 font-medium"
+                className="h-10 px-4 text-xs bg-green-400 text-neo-black border-green-900 hover:bg-green-300"
             >
-                Create
-            </Button>
+                CREATE
+            </BrutalistButton>
             <Dialog open={open} onOpenChange={setOpen}>
-                <DialogContent className="sm:max-w-[600px] bg-[color:var(--card-bg)] border-2 border-[color:var(--border)] shadow-2xl">
-                    <DialogHeader className="border-b border-[color:var(--border)] pb-4">
-                        <DialogTitle className="text-2xl font-bold text-[color:var(--text-primary)]">Create Tournament</DialogTitle>
+                <DialogContent className="sm:max-w-[600px] border-2 border-neo-black bg-neo-white shadow-neo p-0">
+                    <DialogHeader className="border-b-2 border-neo-black p-4 bg-neo-platinum">
+                        <DialogTitle className="text-xl font-bold uppercase text-neo-black">Create Tournament</DialogTitle>
                     </DialogHeader>
 
-                    <div className="py-4">
+                    <div className="p-4 overflow-y-auto max-h-[80vh]">
                         {/* Progress Steps */}
                         <div className="flex items-center justify-between mb-8 px-2">
                             {[1, 2, 3, 4].map((i) => (
                                 <div key={i} className="flex flex-col items-center gap-2 relative z-10">
                                     <div className={cn(
-                                        "w-10 h-10 rounded-full flex items-center justify-center text-sm font-bold transition-all duration-200 border-2 shadow-sm",
+                                        "w-10 h-10 flex items-center justify-center text-sm font-bold transition-all duration-200 border-2",
                                         step >= i
-                                            ? "bg-blue-600 border-blue-500 text-white shadow-blue-500/20"
-                                            : "bg-[color:var(--surface-muted)] border-[color:var(--border)] text-[color:var(--text-muted)]"
+                                            ? "bg-neo-black text-neo-white border-neo-black"
+                                            : "bg-neo-white border-neo-black text-gray-400"
                                     )}>
                                         {step > i ? <CheckCircle2 className="h-5 w-5" /> : i}
                                     </div>
                                     <span className={cn(
-                                        "text-xs font-medium transition-colors duration-200",
-                                        step >= i ? "text-blue-500" : "text-[color:var(--text-muted)]"
+                                        "text-[10px] font-bold uppercase transition-colors duration-200",
+                                        step >= i ? "text-neo-black" : "text-gray-400"
                                     )}>
-                                        {i === 1 ? "Format" : i === 2 ? "Details" : i === 3 ? "Settings" : "Review"}
+                                        {i === 1 ? "FORMAT" : i === 2 ? "DETAILS" : i === 3 ? "SETTINGS" : "REVIEW"}
                                     </span>
                                 </div>
                             ))}
-                            {/* Connecting Line - simplified for now */}
-                            <div className="absolute left-0 right-0 top-6 h-0.5 bg-[color:var(--border)] -z-0 mx-6 hidden" />
+                            {/* Connecting Line */}
+                            <div className="absolute left-0 right-0 top-9 h-0.5 bg-gray-200 -z-0 mx-6 hidden md:block" />
                         </div>
 
                         {/* Step 1: Type & Game */}
@@ -896,52 +895,52 @@ export function CreateTournamentWizard() {
                                 </Card>
 
                                 {isSuccess ? (
-                                    <div className="text-center text-amber-500 py-4">
+                                    <div className="text-center text-green-600 py-4 font-bold border-2 border-green-500 bg-green-100 p-4">
                                         <CheckCircle2 className="h-12 w-12 mx-auto mb-2" />
-                                        <p>Tournament Created Successfully!</p>
-                                        <Button onClick={() => setOpen(false)} className="mt-4">Close</Button>
+                                        <p>TOURNAMENT CREATED!</p>
+                                        <BrutalistButton onClick={() => setOpen(false)} className="mt-4 bg-neo-white">CLOSE</BrutalistButton>
                                     </div>
                                 ) : (
-                                    <Button
-                                        className="w-full bg-gradient-to-r from-amber-600 to-amber-700 hover:from-amber-700 hover:to-amber-800 text-white shadow-lg hover:shadow-xl border border-amber-500/50 transition-all duration-200 mt-4 font-semibold text-lg py-6"
+                                    <BrutalistButton
+                                        className="w-full h-16 text-lg bg-green-500 text-neo-black border-green-900 hover:bg-green-400 mt-6"
                                         onClick={handleDeploy}
                                         disabled={isPending || isConfirming || isApprovingFactory || isConfirmingApproval}
                                     >
                                         {isApprovingFactory ? (
                                             <>
-                                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                                Approving USDC...
+                                                <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                                                APPROVING USDC...
                                             </>
                                         ) : isConfirmingApproval ? (
                                             <>
-                                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                                Confirming Approval...
+                                                <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                                                CONFIRMING...
                                             </>
                                         ) : isPending || isConfirming ? (
                                             <>
-                                                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                                                Creating...
+                                                <Loader2 className="mr-2 h-5 w-5 animate-spin" />
+                                                CREATING...
                                             </>
                                         ) : needsApproval && prizePoolAmount > 0 ? (
-                                            "Approve USDC & Create Tournament"
+                                            "APPROVE & CREATE"
                                         ) : (
-                                            "Create Tournament"
+                                            "CREATE TOURNAMENT"
                                         )}
-                                    </Button>
+                                    </BrutalistButton>
                                 )}
                             </div>
                         )}
                     </div>
 
-                    <DialogFooter className="flex justify-between sm:justify-between">
+                    <DialogFooter className="flex justify-between sm:justify-between p-4 border-t-2 border-neo-black bg-neo-platinum/50">
                         {step > 1 && !isSuccess && (
-                            <Button variant="ghost" onClick={handleBack}>
-                                <ArrowLeft className="mr-2 h-4 w-4" /> Back
-                            </Button>
+                            <BrutalistButton onClick={handleBack} className="bg-neo-white border-gray-400 text-gray-600">
+                                <ArrowLeft className="mr-2 h-4 w-4" /> BACK
+                            </BrutalistButton>
                         )}
                         {step < 4 && (
-                            <Button onClick={handleNext}
-                                className="bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white shadow-md hover:shadow-lg transition-all duration-200"
+                            <BrutalistButton onClick={handleNext}
+                                className="bg-neo-black text-neo-white hover:bg-gray-800 ml-auto"
                                 disabled={
                                     (!formData.name && step === 2) ||
                                     (step === 3 && (
@@ -949,8 +948,8 @@ export function CreateTournamentWizard() {
                                         (formData.prizePool === "" || formData.prizePool === "0" || parseFloat(formData.prizePool) <= 0)
                                     ))
                                 }>
-                                Next <ArrowRight className="ml-2 h-4 w-4" />
-                            </Button>
+                                NEXT <ArrowRight className="ml-2 h-4 w-4" />
+                            </BrutalistButton>
                         )}
                     </DialogFooter>
                 </DialogContent>

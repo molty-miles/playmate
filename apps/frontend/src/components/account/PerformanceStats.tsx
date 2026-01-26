@@ -4,7 +4,6 @@ import { useState, useEffect, useCallback } from "react";
 import { useAccount } from "wagmi";
 import { Game } from "@playmate/shared-types";
 import { useExistingSocket } from "@/lib/useSocket";
-import { Card } from "@/components/ui/card";
 import { cn } from "@/lib/utils";
 import {
     TrendingUp,
@@ -12,7 +11,8 @@ import {
     Trophy,
     Target,
     Flame,
-    DollarSign
+    DollarSign,
+    Loader2
 } from "lucide-react";
 
 interface UserStats {
@@ -26,8 +26,6 @@ interface UserStats {
     longestStreak: number;
     recentGames: Game[];
 }
-
-
 
 export function PerformanceStats() {
     const { address } = useAccount();
@@ -91,129 +89,127 @@ export function PerformanceStats() {
         ? Math.round((stats.totalWins / stats.totalGames) * 100)
         : 0;
 
-
-
     if (isLoading) {
         return (
-            <Card className="p-6">
+            <div className="border-2 border-neo-black bg-neo-white p-6 shadow-neo-sm">
                 <div className="flex items-center justify-center py-8">
-                    <div className="w-8 h-8 border-4 border-[color:var(--divider)] border-t-[color:var(--text-accent)] rounded-full animate-spin" />
+                    <Loader2 className="h-8 w-8 animate-spin text-neo-black" />
                 </div>
-            </Card>
+            </div>
         );
     }
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-6 font-mono">
             {/* Horizontally Scrollable Stats Cards */}
             <div className="no-scrollbar flex gap-4 overflow-x-auto pb-2 lg:grid lg:grid-cols-5 lg:gap-4 lg:overflow-visible">
                 {/* Wins */}
-                <Card className="p-4 sm:p-5 flex-shrink-0 min-w-[180px] lg:min-w-0 transition-all hover:border-[color:var(--text-accent)]/30 hover:shadow-lg">
+                <div className="border-2 border-neo-black bg-neo-white p-4 shadow-neo-sm flex-shrink-0 min-w-[180px] lg:min-w-0 transition-all hover:shadow-neo hover:-translate-y-1">
                     <div className="flex items-center justify-between">
                         <div className="space-y-1">
-                            <p className="text-xs font-medium uppercase tracking-wide text-[color:var(--text-muted)] sm:text-sm">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
                                 Total Wins
                             </p>
-                            <p className="text-2xl font-semibold text-[color:var(--text-primary)] sm:text-3xl">
+                            <p className="text-2xl font-bold text-neo-black">
                                 {stats.totalWins}
                             </p>
                         </div>
-                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-green-500/18 shadow-soft sm:h-12 sm:w-12">
-                            <Trophy className="h-5 w-5 sm:h-6 sm:w-6 text-green-500" />
+                        <div className="flex h-10 w-10 items-center justify-center border-2 border-neo-black bg-green-300 text-neo-black">
+                            <Trophy className="h-5 w-5" />
                         </div>
                     </div>
-                    <div className="mt-3 flex items-center gap-2 text-xs text-[color:var(--text-muted)]">
-                        <TrendingUp className="h-3 w-3 text-green-500" />
+                    <div className="mt-3 flex items-center gap-2 text-xs font-bold text-green-700 uppercase">
+                        <TrendingUp className="h-3 w-3" />
                         Victory count
                     </div>
-                </Card>
+                </div>
 
                 {/* Losses */}
-                <Card className="p-4 sm:p-5 flex-shrink-0 min-w-[180px] lg:min-w-0 transition-all hover:border-[color:var(--text-accent)]/30 hover:shadow-lg">
+                <div className="border-2 border-neo-black bg-neo-white p-4 shadow-neo-sm flex-shrink-0 min-w-[180px] lg:min-w-0 transition-all hover:shadow-neo hover:-translate-y-1">
                     <div className="flex items-center justify-between">
                         <div className="space-y-1">
-                            <p className="text-xs font-medium uppercase tracking-wide text-[color:var(--text-muted)] sm:text-sm">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
                                 Total Losses
                             </p>
-                            <p className="text-2xl font-semibold text-[color:var(--text-primary)] sm:text-3xl">
+                            <p className="text-2xl font-bold text-neo-black">
                                 {stats.totalLosses}
                             </p>
                         </div>
-                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-500/18 shadow-soft sm:h-12 sm:w-12">
-                            <Target className="h-5 w-5 sm:h-6 sm:w-6 text-red-400" />
+                        <div className="flex h-10 w-10 items-center justify-center border-2 border-neo-black bg-red-300 text-neo-black">
+                            <Target className="h-5 w-5" />
                         </div>
                     </div>
-                    <div className="mt-3 flex items-center gap-2 text-xs text-[color:var(--text-muted)]">
-                        <TrendingDown className="h-3 w-3 text-red-400" />
+                    <div className="mt-3 flex items-center gap-2 text-xs font-bold text-red-700 uppercase">
+                        <TrendingDown className="h-3 w-3" />
                         Defeat count
                     </div>
-                </Card>
+                </div>
 
                 {/* Win Rate */}
-                <Card className="p-4 sm:p-5 flex-shrink-0 min-w-[180px] lg:min-w-0 transition-all hover:border-[color:var(--text-accent)]/30 hover:shadow-lg">
+                <div className="border-2 border-neo-black bg-neo-white p-4 shadow-neo-sm flex-shrink-0 min-w-[180px] lg:min-w-0 transition-all hover:shadow-neo hover:-translate-y-1">
                     <div className="flex items-center justify-between">
                         <div className="space-y-1">
-                            <p className="text-xs font-medium uppercase tracking-wide text-[color:var(--text-muted)] sm:text-sm">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
                                 Win Rate
                             </p>
-                            <p className="text-2xl font-semibold text-[color:var(--text-primary)] sm:text-3xl">
+                            <p className="text-2xl font-bold text-neo-black">
                                 {winRate}%
                             </p>
                         </div>
-                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-blue-500/18 shadow-soft sm:h-12 sm:w-12">
-                            <Target className="h-5 w-5 sm:h-6 sm:w-6 text-blue-400" />
+                        <div className="flex h-10 w-10 items-center justify-center border-2 border-neo-black bg-blue-300 text-neo-black">
+                            <Target className="h-5 w-5" />
                         </div>
                     </div>
                     <div className="mt-3">
-                        <div className="h-1.5 rounded-full bg-[color:var(--surface-muted)] overflow-hidden">
+                        <div className="h-2 w-full border-2 border-neo-black bg-gray-100">
                             <div
-                                className="h-full rounded-full bg-gradient-to-r from-blue-500 to-indigo-500 transition-all duration-500"
+                                className="h-full bg-blue-500"
                                 style={{ width: `${winRate}%` }}
                             />
                         </div>
                     </div>
-                </Card>
+                </div>
 
                 {/* Current Streak */}
-                <Card className="p-4 sm:p-5 flex-shrink-0 min-w-[180px] lg:min-w-0 transition-all hover:border-[color:var(--text-accent)]/30 hover:shadow-lg">
+                <div className="border-2 border-neo-black bg-neo-white p-4 shadow-neo-sm flex-shrink-0 min-w-[180px] lg:min-w-0 transition-all hover:shadow-neo hover:-translate-y-1">
                     <div className="flex items-center justify-between">
                         <div className="space-y-1">
-                            <p className="text-xs font-medium uppercase tracking-wide text-[color:var(--text-muted)] sm:text-sm">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
                                 Current Streak
                             </p>
-                            <p className="text-2xl font-semibold text-[color:var(--text-primary)] sm:text-3xl">
+                            <p className="text-2xl font-bold text-neo-black">
                                 {stats.currentStreak}
                             </p>
                         </div>
-                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-orange-500/18 shadow-soft sm:h-12 sm:w-12">
-                            <Flame className="h-5 w-5 sm:h-6 sm:w-6 text-orange-500" />
+                        <div className="flex h-10 w-10 items-center justify-center border-2 border-neo-black bg-orange-300 text-neo-black">
+                            <Flame className="h-5 w-5" />
                         </div>
                     </div>
-                    <div className="mt-3 flex items-center gap-2 text-xs text-[color:var(--text-muted)]">
-                        <span className="h-2 w-2 rounded-full bg-orange-500" />
+                    <div className="mt-3 flex items-center gap-2 text-xs font-bold text-orange-700 uppercase">
+                        <span className="h-2 w-2 bg-orange-500 border border-black" />
                         Win streak
                     </div>
-                </Card>
+                </div>
 
                 {/* Total Earnings */}
-                <Card className="p-4 sm:p-5 flex-shrink-0 min-w-[180px] lg:min-w-0 transition-all hover:border-[color:var(--text-accent)]/30 hover:shadow-lg">
+                <div className="border-2 border-neo-black bg-neo-white p-4 shadow-neo-sm flex-shrink-0 min-w-[180px] lg:min-w-0 transition-all hover:shadow-neo hover:-translate-y-1">
                     <div className="flex items-center justify-between">
                         <div className="space-y-1">
-                            <p className="text-xs font-medium uppercase tracking-wide text-[color:var(--text-muted)] sm:text-sm">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
                                 Total Earnings
                             </p>
-                            <p className="text-2xl font-semibold text-[color:var(--text-primary)] sm:text-3xl">
+                            <p className="text-2xl font-bold text-neo-black">
                                 ${(stats.totalEarned / 1_000_000).toFixed(2)}
                             </p>
                         </div>
-                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-purple-500/20 to-pink-500/20 shadow-soft sm:h-12 sm:w-12">
-                            <DollarSign className="h-5 w-5 sm:h-6 sm:w-6 text-purple-500" />
+                        <div className="flex h-10 w-10 items-center justify-center border-2 border-neo-black bg-purple-300 text-neo-black">
+                            <DollarSign className="h-5 w-5" />
                         </div>
                     </div>
-                    <div className="mt-3 text-xs uppercase tracking-wide text-[color:var(--text-muted)]">
+                    <div className="mt-3 text-[10px] font-bold uppercase tracking-wide text-gray-500">
                         USDC
                     </div>
-                </Card>
+                </div>
             </div>
         </div>
     );
