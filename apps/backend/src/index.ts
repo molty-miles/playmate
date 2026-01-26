@@ -33,7 +33,7 @@ const httpServer = createServer(app);
 // Socket.IO setup with support for multiple origins
 const allowedOrigins = process.env.CORS_ORIGIN
   ? process.env.CORS_ORIGIN.split(",").map((origin) => origin.trim())
-  : ["http://localhost:3000", "http://localhost:3001"];
+  : ["http://localhost:3000", "http://localhost:3001", "https://playmate-dev.vercel.app"];
 
 // Log CORS configuration for debugging
 logger.info("CORS Configuration:", {
