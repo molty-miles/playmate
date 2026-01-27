@@ -39,7 +39,7 @@ export async function GET() {
       buttonTitle: "Play now",
       subtitle: "Stake, Play, Win",
       primaryCategory: "games",
-      description: "Skill-based real-money checkers on Base blockchain",
+      description: "Play Checkers & Chess on Base and win real money. You can also host chess and checkers tournamnets with your friends",
       splashImageUrl: `${appUrl}/splash-200.png`,
       splashBackgroundColor: "#6B4226"
     }
