@@ -23,9 +23,9 @@ export async function GET() {
   // Account association - CRITICAL: Get these from Farcaster dashboard's "Generate account association" button
   // This is why you're seeing "account association invalid" error!
   const accountAssociation = {
-    header: process.env.FARCASTER_ACCOUNT_ASSOCIATION_HEADER || '',
-    payload: process.env.FARCASTER_ACCOUNT_ASSOCIATION_PAYLOAD || '',
-    signature: process.env.FARCASTER_ACCOUNT_ASSOCIATION_SIGNATURE || ''
+    header: process.env.FARCASTER_ACCOUNT_ASSOCIATION_HEADER || 'eyJmaWQiOjMyMzI5NSwidHlwZSI6ImN1c3RvZHkiLCJrZXkiOiIweDk4ODY0RUREZjkzMjNFZWZFQkY2NDQ0QzI0OWFhMDMzYjU2OTUwN0EifQ',
+    payload: process.env.FARCASTER_ACCOUNT_ASSOCIATION_PAYLOAD || 'eyJkb21haW4iOiJwbGF5bWF0ZS1kZXYudmVyY2VsLmFwcCJ9',
+    signature: process.env.FARCASTER_ACCOUNT_ASSOCIATION_SIGNATURE || 'mBcAYia3IIp3gH6qYgoUAXRk04XdcGQpFPIbcPREgIMSRv3K5TPsX5P3E+rdrGnNL914yb9keza38hOyhTzMqhs='
   };
 
   const manifest = {
