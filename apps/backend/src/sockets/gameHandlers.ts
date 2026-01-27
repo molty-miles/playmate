@@ -1,0 +1,334 @@
+import { Server } from "socket.io";
+import { AuthenticatedSocket } from "../middleware/socketAuth";
+import { GameService } from "../services/GameService";
+import { MatchmakingService } from "../services/MatchmakingService";
+import { logger } from "../utils/logger";
+import {
+  CreateGameRequest,
+  JoinGameRequest,
+  Move,
+  RuleType,
+  MatchmakingType,
+  Game,
+} from "@playmate/shared-types";
+
+/**
+ * Register handlers for game lifecycle management
+ */
+export function registerGameManagementHandlers(
+  io: Server,
+  socket: AuthenticatedSocket,
+  gameService: GameService,
+  matchmakingService: MatchmakingService,
+  scheduleActiveGamesBroadcast: () => void,
+  emitActiveGamesSnapshot: (target?: AuthenticatedSocket) => Promise<void>,
+  makeAIMove: (io: Server, gameId: string) => Promise<void>
+) {
+  socket.on("create_game", async (data: CreateGameRequest, callback?: (response: any) => void) => {
+    try {
+      const userId = socket.userId;
+      if (!userId) {
+        socket.emit("error", { code: "UNAUTHORIZED", message: "User not authenticated" });
+        return;
+      }
+
+      logger.info(`Creating game for user ${userId}:`, data);
+      const game = await gameService.createGame(userId, data);
+
+      await socket.join(`game:${game.id}`);
+      socket.emit("game_created", game);
+
+      if (callback) callback({ success: true, data: game });
+
+      if (game.game_mode !== "free_play") {
+        scheduleActiveGamesBroadcast();
+      } else {
+        socket.emit("game_started", game);
+      }
+    } catch (error: any) {
+      logger.error("Error creating game:", error);
+      socket.emit("error", { code: "CREATE_GAME_ERROR", message: error.message || "Failed to create game" });
+      if (callback) callback({ success: false, error: error.message });
+    }
+  });
+
+  socket.on("game_created_on_chain", async (data) => {
+    try {
+      const userId = socket.userId;
+      if (!userId) return;
+
+      const game = await gameService.getGame(data.game_id);
+      if (!game || game.player1_id !== userId) {
+        socket.emit("error", { code: "UNAUTHORIZED", message: "Not authorized" });
+        return;
+      }
+
+      const updatedGame = await gameService.updateContractGameId(data.game_id, data.contract_game_id);
+      socket.emit("game_updated", updatedGame);
+
+      if (game.matchmaking_type === MatchmakingType.AUTO) {
+        await matchmakingService.addToQueue(game.id, game.rule_type as RuleType, game.stake, socket.id, userId);
+      }
+      scheduleActiveGamesBroadcast();
+    } catch (error: any) {
+      logger.error("Error handling game_created_on_chain:", error);
+    }
+  });
+
+  socket.on("join_game", async (data: JoinGameRequest) => {
+    try {
+      const userId = socket.userId;
+      if (!userId) return;
+
+      if (data.invite_code) {
+        const game = await gameService.joinGame(userId, { invite_code: data.invite_code.trim().toUpperCase() });
+        await socket.join(`game:${game.id}`);
+        matchmakingService.removeFromQueue(game.id);
+        io.to(`game:${game.id}`).emit("game_matched", game);
+        const startedGame = await gameService.startGame(game.id);
+        io.to(`game:${game.id}`).emit("game_started", startedGame);
+        await emitActiveGamesSnapshot();
+        
+        if (startedGame.game_mode === "free_play" && startedGame.current_turn === "black") {
+          makeAIMove(io, startedGame.id);
+        }
+        return;
+      }
+
+      if (!data.game_id) return;
+      const existingGame = await gameService.getGame(data.game_id);
+      if (!existingGame) return;
+
+      const isPlayer = existingGame.player1_id === userId || existingGame.player2_id === userId;
+      if (!isPlayer && existingGame.status !== "waiting") return;
+
+      if (!isPlayer) {
+        const game = await gameService.joinGame(userId, { game_id: data.game_id });
+        await socket.join(`game:${game.id}`);
+        matchmakingService.removeFromQueue(game.id);
+        io.to(`game:${game.id}`).emit("game_matched", game);
+        const startedGame = await gameService.startGame(game.id);
+        io.to(`game:${game.id}`).emit("game_started", startedGame);
+        await emitActiveGamesSnapshot();
+      } else {
+        await socket.join(`game:${existingGame.id}`);
+        socket.emit("game_joined", existingGame);
+        if (existingGame.status === "playing") {
+          socket.emit("game_started", existingGame as Game);
+          if (existingGame.game_mode === "free_play" && existingGame.current_turn === "black") {
+            makeAIMove(io, existingGame.id);
+          }
+        }
+      }
+    } catch (error: any) {
+      logger.error("Error joining game:", error);
+      socket.emit("error", { code: "JOIN_GAME_ERROR", message: error.message });
+    }
+  });
+}
+
+/**
+ * Register handlers for gameplay moves
+ */
+export function registerGameplayHandlers(
+  io: Server,
+  socket: AuthenticatedSocket,
+  gameService: GameService,
+  makeAIMove: (io: Server, gameId: string) => Promise<void>,
+  attemptAutoSettlement: (game: Game, io: Server) => Promise<void>
+) {
+  socket.on("make_move", async (data: { game_id: string; move: Move }) => {
+    try {
+      const userId = socket.userId;
+      if (!userId) return;
+
+      const game = await gameService.getGame(data.game_id);
+      if (!game) {
+        socket.emit("error", { code: "MOVE_ERROR", message: "Game not found" });
+        return;
+      }
+
+      const result = await gameService.makeMove(data.game_id, userId, data.move);
+      if (!result.isValid) {
+        socket.emit("invalid_move", result.reason || "Invalid move");
+        return;
+      }
+
+      io.to(`game:${data.game_id}`).emit("move_made", result.moveData!);
+
+      if (result.gameEnded) {
+        const endedGame = await gameService.endGame(data.game_id, result.winner!);
+        io.to(`game:${data.game_id}`).emit("game_ended", endedGame);
+        attemptAutoSettlement(endedGame, io);
+      } else if (game.game_mode === "free_play") {
+        makeAIMove(io, data.game_id);
+      }
+    } catch (error: any) {
+      logger.error("Error making move:", error);
+      socket.emit("error", { code: "MOVE_ERROR", message: error.message });
+    }
+  });
+}
+
+/**
+ * Register handlers for game controls (pause, resume, draw)
+ */
+export function registerControlHandlers(
+  io: Server,
+  socket: AuthenticatedSocket,
+  gameService: GameService,
+  scheduleActiveGamesBroadcast: () => void
+) {
+  const userId = socket.userId;
+
+  socket.on("pause_game", async (data: { game_id: string }) => {
+    try {
+      const pausedGame = await gameService.pauseGame(data.game_id, userId!);
+      io.to(`game:${data.game_id}`).emit("game_paused", pausedGame);
+      scheduleActiveGamesBroadcast();
+    } catch (error: any) {
+      socket.emit("error", { code: "PAUSE_GAME_ERROR", message: error.message });
+    }
+  });
+
+  socket.on("resume_game", async (data: { game_id: string }) => {
+    try {
+      const resumedGame = await gameService.resumeGame(data.game_id, userId!);
+      io.to(`game:${data.game_id}`).emit("game_resumed", resumedGame);
+      scheduleActiveGamesBroadcast();
+    } catch (error: any) {
+      socket.emit("error", { code: "RESUME_GAME_ERROR", message: error.message });
+    }
+  });
+
+  socket.on("offer_draw", async (data: { game_id: string }) => {
+    try {
+      await gameService.offerDraw(data.game_id, userId!);
+      io.to(`game:${data.game_id}`).emit("draw_offered", { game_id: data.game_id, offered_by: userId });
+    } catch (error: any) {
+      socket.emit("error", { code: "OFFER_DRAW_ERROR", message: error.message });
+    }
+  });
+
+  socket.on("accept_draw", async (data: { game_id: string }) => {
+    try {
+      const game = await gameService.acceptDraw(data.game_id, userId!);
+      io.to(`game:${data.game_id}`).emit("draw_accepted", game);
+      scheduleActiveGamesBroadcast();
+    } catch (error: any) {
+      socket.emit("error", { code: "ACCEPT_DRAW_ERROR", message: error.message });
+    }
+  });
+
+  socket.on("decline_draw", async (data: { game_id: string }) => {
+    try {
+      await gameService.declineDraw(data.game_id, userId!);
+      io.to(`game:${data.game_id}`).emit("draw_declined", { game_id: data.game_id });
+    } catch (error: any) {
+      socket.emit("error", { code: "DECLINE_DRAW_ERROR", message: error.message });
+    }
+  });
+}
+
+/**
+ * Register social and metadata handlers (chat, forfeit, rematch)
+ */
+export function registerSocialHandlers(
+  io: Server,
+  socket: AuthenticatedSocket,
+  gameService: GameService,
+  scheduleActiveGamesBroadcast: () => void,
+  attemptAutoSettlement: (game: Game, io: Server) => Promise<void>
+) {
+  const userId = socket.userId;
+
+  socket.on("request_rematch", async (data: { game_id: string }) => {
+    try {
+      const game = await gameService.getGame(data.game_id);
+      if (!game || game.game_mode !== "competitive" || game.status !== "completed") return;
+      if (game.player1_id !== userId && game.player2_id !== userId) return;
+
+      io.to(`game:${data.game_id}`).emit("rematch_requested", {
+        game_id: data.game_id,
+        requested_by: userId,
+        rule_type: game.rule_type,
+        stake: game.stake,
+      });
+    } catch (error: any) {
+      socket.emit("error", { code: "REMATCH_ERROR", message: error.message });
+    }
+  });
+
+  socket.on("accept_rematch", async (data: { game_id: string }) => {
+    try {
+      const oldGame = await gameService.getGame(data.game_id);
+      if (!oldGame) return;
+
+      const opponentId = oldGame.player1_id === userId ? oldGame.player2_id : oldGame.player1_id;
+      if (!opponentId) return;
+
+      const newGame = await gameService.createGame(oldGame.player1_id, {
+        rule_type: oldGame.rule_type,
+        stake: oldGame.stake,
+        matchmaking_type: "invite" as any,
+        game_mode: "competitive" as any,
+      });
+
+      const matchedGame = await gameService.joinGame(opponentId, { game_id: newGame.id });
+
+      const sockets = await io.fetchSockets();
+      const p1Socket = sockets.find(s => (s as any).userId === oldGame.player1_id);
+      const p2Socket = sockets.find(s => (s as any).userId === opponentId);
+
+      if (p1Socket) { await p1Socket.join(`game:${matchedGame.id}`); p1Socket.leave(`game:${data.game_id}`); }
+      if (p2Socket) { await p2Socket.join(`game:${matchedGame.id}`); p2Socket.leave(`game:${data.game_id}`); }
+
+      io.to(`game:${matchedGame.id}`).emit("rematch_accepted", matchedGame);
+      const startedGame = await gameService.startGame(matchedGame.id);
+      io.to(`game:${matchedGame.id}`).emit("game_started", startedGame);
+      scheduleActiveGamesBroadcast();
+    } catch (error: any) {
+      socket.emit("error", { code: "REMATCH_ERROR", message: error.message });
+    }
+  });
+
+  socket.on("forfeit_game", async (data: { game_id: string }) => {
+    try {
+      const game = await gameService.getGame(data.game_id);
+      if (!game || game.game_mode !== "competitive" || game.status !== "playing") return;
+
+      const winnerId = game.player1_id === userId ? game.player2_id! : game.player1_id;
+      const updatedGame = await gameService.endGame(data.game_id, winnerId);
+      io.to(`game:${data.game_id}`).emit("game_ended", updatedGame);
+      attemptAutoSettlement(updatedGame, io);
+      socket.leave(`game:${data.game_id}`);
+    } catch (error: any) {
+      socket.emit("error", { code: "FORFEIT_ERROR", message: error.message });
+    }
+  });
+
+  socket.on("chat_message", async (data: { game_id: string; message: string }) => {
+    try {
+      const game = await gameService.getGame(data.game_id);
+      if (!game || game.game_mode !== "competitive") return;
+      if (game.player1_id !== userId && game.player2_id !== userId) return;
+
+      const sanitized = data.message.trim().substring(0, 500);
+      if (!sanitized) return;
+
+      io.to(`game:${data.game_id}`).emit("chat_message", {
+        id: `${Date.now()}-${userId}`,
+        sender_id: userId,
+        sender_name: userId!.substring(0, 8),
+        message: sanitized,
+        timestamp: Date.now(),
+      });
+    } catch (error: any) {
+      logger.error("Chat error:", error);
+    }
+  });
+
+  socket.on("leave_game", async (data: { game_id: string }) => {
+    socket.leave(`game:${data.game_id}`);
+  });
+}

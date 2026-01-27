@@ -664,234 +664,23 @@ export class GameService {
     move: Move
   ): Promise<MoveResult> {
     try {
-      // Get game with retry - increased timeout for network latency
-      const [game] = await withTimeoutAndRetry(
-        async () => db.select().from(games).where(eq(games.id, gameId)),
-        10000, // Increased from 5s to 10s
-        { maxAttempts: 3 },
-        "Get game for move"
-      );
+      const game = await this.fetchGameForMove(gameId);
+      if (!game) return { isValid: false, reason: "Game not found" };
 
-      if (!game) {
-        return {
-          isValid: false,
-          reason: "Game not found",
-        };
-      }
+      const validation = this.validateMoveContext(game, userId);
+      if (!validation.isValid) return validation;
 
-      if (game.status !== "playing") {
-        return {
-          isValid: false,
-          reason: "Game is not in playing state",
-        };
-      }
-
-      // Determine player color
-      let playerColor: PlayerColor;
-      if (game.player1_id === userId) {
-        playerColor = "red" as PlayerColor;
-      } else if (game.player2_id === userId) {
-        playerColor = "black" as PlayerColor;
-      } else {
-        return {
-          isValid: false,
-          reason: "User is not a player in this game",
-        };
-      }
-
-      // Check if it's player's turn
-      if (game.current_turn !== playerColor) {
-        return {
-          isValid: false,
-          reason: "Not your turn",
-        };
-      }
-
-      // Get game engine with proper memory management
+      const playerColor = validation.playerColor!;
       const engine = this.getOrCreateEngine(gameId, game.rule_type as RuleType, game.game_mode as GameMode);
       const isChess = this.isChessRuleType(game.rule_type as RuleType);
 
-      // Apply move with continuation tracking
-      const boardState = game.board_state as BoardState | ChessBoardState;
-      const activeCapturePosition = game.active_capture_position as Position | null;
+      const moveOutcome = this.calculateMoveOutcome(game, engine, move, playerColor, isChess);
+      if (!moveOutcome.isValid) return moveOutcome;
 
-      // Reduced logging to prevent memory pressure (was 500 logs/sec)
-      // Only log in development or on errors
-      if (process.env.NODE_ENV === 'development') {
-        logger.debug(`[GameService] Making move for game ${gameId}`, {
-          activeCapturePosition,
-          from: move.from,
-          to: move.to,
-          isChess,
-        });
-      }
+      const moveSequence = await this.getNextMoveSequence(gameId);
+      const result = await this.executeMoveTransaction(gameId, move, playerColor, moveOutcome, moveSequence);
 
-      let newBoardState: BoardState | ChessBoardState;
-      let capturesAvailable = false;
-      let capturePosition: Position | null = null;
-      let gameEnded = false;
-      let winnerId: string | undefined;
-
-      if (isChess) {
-        // Chess move handling
-        const chessEngine = engine as ChessEngine;
-        const chessMoveResult = chessEngine.applyMoveWithContinuation(
-          boardState as ChessBoardState,
-          move,
-          playerColor,
-          activeCapturePosition
-        );
-
-        if (!chessMoveResult.success) {
-          logger.warn(`[GameService] Chess move validation failed: ${chessMoveResult.error}`, {
-            gameId,
-            playerColor,
-            move,
-          });
-          return {
-            isValid: false,
-            reason: chessMoveResult.error,
-          };
-        }
-
-        newBoardState = chessMoveResult.newBoardState;
-
-        // Check if game ended
-        if (chessMoveResult.gameResult?.isGameOver) {
-          gameEnded = true;
-          if (chessMoveResult.gameResult.winner) {
-            winnerId = chessMoveResult.gameResult.winner === "red"
-              ? game.player1_id
-              : game.player2_id || undefined;
-          }
-        }
-      } else {
-        // Checkers move handling
-        const checkersEngine = engine as GameEngine;
-        const moveResult = checkersEngine.applyMoveWithContinuation(
-          boardState as BoardState,
-          move,
-          playerColor,
-          activeCapturePosition
-        );
-
-        if (!moveResult.isValid) {
-          logger.warn(`[GameService] Move validation failed: ${moveResult.reason}`, {
-            gameId,
-            playerColor,
-            move,
-          });
-          return {
-            isValid: false,
-            reason: moveResult.reason,
-          };
-        }
-
-        newBoardState = moveResult.newBoard;
-        capturesAvailable = moveResult.capturesAvailable;
-        capturePosition = moveResult.capturePosition;
-      }
-
-      // Get move sequence using MAX instead of COUNT for better performance with index
-      // The new composite index on (game_id, move_sequence) makes this very fast
-      const maxSequenceResult = await withTimeoutAndRetry(
-        async () =>
-          db
-            .select({ maxSeq: max(moves.move_sequence) })
-            .from(moves)
-            .where(eq(moves.game_id, gameId)),
-        10000, // Increased from 3s to 10s for network latency
-        { maxAttempts: 3 }, // Increased retries from 2 to 3
-        "Get move sequence"
-      );
-
-      const moveSequence = (maxSequenceResult[0]?.maxSeq ?? 0) + 1;
-
-      // Atomic transaction: Save move + Update game state together with retry
-      const result = await withTimeoutAndRetry(
-        async () =>
-          db.transaction(async (tx) => {
-            // Save move
-            const [savedMove] = await tx
-              .insert(moves)
-              .values({
-                game_id: gameId,
-                move_sequence: moveSequence,
-                player_color: playerColor,
-                move_data: move as unknown,
-                board_state_after: newBoardState as unknown,
-              })
-              .returning();
-
-            // Update game state
-            // Only switch turns if there are no continuation captures
-            const nextTurn = capturesAvailable ? playerColor : (playerColor === "red" ? "black" : "red");
-
-            // Reduced logging - only in development
-            if (process.env.NODE_ENV === 'development') {
-              logger.debug(`[GameService] Updating game state`, {
-                gameId,
-                nextTurn,
-                capturesAvailable,
-              });
-            }
-
-            await tx
-              .update(games)
-              .set({
-                board_state: newBoardState as unknown,
-                current_turn: nextTurn,
-                active_capture_position: capturePosition as unknown,
-                must_continue_capture: capturesAvailable ? 1 : 0,
-              })
-              .where(eq(games.id, gameId));
-
-            return { savedMove, nextTurn };
-          }),
-        15000, // Increased from 8s to 15s - critical gameplay transaction needs more time
-        { maxAttempts: 3 },
-        "Save move transaction"
-      );
-
-      const { savedMove, nextTurn } = result;
-
-      // Invalidate game cache since board state changed
-      await redisService.invalidateGame(gameId);
-
-      // For chess games, we already checked game end above
-      if (isChess && gameEnded) {
-        return {
-          isValid: true,
-          moveData: this.toMoveData(savedMove),
-          gameEnded: true,
-          winner: winnerId,
-        };
-      }
-
-      // Check for game end (checkers only - chess is checked above)
-      if (!isChess) {
-        const checkersEngine = engine as GameEngine;
-        const gameResult = checkersEngine.checkGameEnd(newBoardState as BoardState, nextTurn as PlayerColor);
-
-        if (gameResult.winner || gameResult.isDraw) {
-          return {
-            isValid: true,
-            moveData: this.toMoveData(savedMove),
-            gameEnded: true,
-            winner: gameResult.winner
-              ? gameResult.winner === "red"
-                ? game.player1_id
-                : game.player2_id || undefined
-              : undefined,
-          };
-        }
-      }
-
-      return {
-        isValid: true,
-        moveData: this.toMoveData(savedMove),
-        gameEnded: false,
-      };
+      return this.finalizeMove(game, engine, playerColor, isChess, moveOutcome, result.savedMove, result.nextTurn);
     } catch (error) {
       logger.error("Error making move:", error);
       return {
@@ -900,6 +689,197 @@ export class GameService {
       };
     }
   }
+
+  private async fetchGameForMove(gameId: string) {
+    const [game] = await withTimeoutAndRetry(
+      async () => db.select().from(games).where(eq(games.id, gameId)),
+      10000,
+      { maxAttempts: 3 },
+      "Get game for move"
+    );
+    return game;
+  }
+
+  private validateMoveContext(game: any, userId: string): { isValid: boolean; reason?: string; playerColor?: PlayerColor } {
+    if (game.status !== "playing") {
+      return { isValid: false, reason: "Game is not in playing state" };
+    }
+
+    let playerColor: PlayerColor;
+    if (game.player1_id === userId) {
+      playerColor = "red" as PlayerColor;
+    } else if (game.player2_id === userId) {
+      playerColor = "black" as PlayerColor;
+    } else {
+      return { isValid: false, reason: "User is not a player in this game" };
+    }
+
+    if (game.current_turn !== playerColor) {
+      return { isValid: false, reason: "Not your turn" };
+    }
+
+    return { isValid: true, playerColor };
+  }
+
+  private calculateMoveOutcome(
+    game: any,
+    engine: GameEngine | ChessEngine,
+    move: Move,
+    playerColor: PlayerColor,
+    isChess: boolean
+  ): { 
+    isValid: boolean; 
+    reason?: string; 
+    newBoardState?: BoardState | ChessBoardState; 
+    capturesAvailable?: boolean; 
+    capturePosition?: Position | null; 
+    gameEnded?: boolean; 
+    winnerId?: string;
+  } {
+    const boardState = game.board_state as BoardState | ChessBoardState;
+    const activeCapturePosition = game.active_capture_position as Position | null;
+
+    if (isChess) {
+      const chessEngine = engine as ChessEngine;
+      const result = chessEngine.applyMoveWithContinuation(
+        boardState as ChessBoardState, 
+        move, 
+        playerColor, 
+        activeCapturePosition
+      );
+      
+      if (!result.success) return { isValid: false, reason: result.error };
+      
+      let winnerId: string | undefined;
+      if (result.gameResult?.isGameOver && result.gameResult.winner) {
+        winnerId = result.gameResult.winner === "red" ? game.player1_id : game.player2_id;
+      }
+      return { 
+        isValid: true, 
+        newBoardState: result.newBoardState, 
+        gameEnded: result.gameResult?.isGameOver, 
+        winnerId 
+      };
+    } else {
+      const checkersEngine = engine as GameEngine;
+      const result = checkersEngine.applyMoveWithContinuation(
+        boardState as BoardState, 
+        move, 
+        playerColor, 
+        activeCapturePosition
+      );
+      
+      if (!result.isValid) return { isValid: false, reason: result.reason };
+      
+      return { 
+        isValid: true, 
+        newBoardState: result.newBoard, 
+        capturesAvailable: result.capturesAvailable, 
+        capturePosition: result.capturePosition 
+      };
+    }
+  }
+
+  private async getNextMoveSequence(gameId: string): Promise<number> {
+    const maxSequenceResult = await withTimeoutAndRetry(
+      async () =>
+        db
+          .select({ maxSeq: max(moves.move_sequence) })
+          .from(moves)
+          .where(eq(moves.game_id, gameId)),
+      10000,
+      { maxAttempts: 3 },
+      "Get move sequence"
+    );
+    return (maxSequenceResult[0]?.maxSeq ?? 0) + 1;
+  }
+
+  private async executeMoveTransaction(
+    gameId: string, 
+    move: Move, 
+    playerColor: PlayerColor, 
+    outcome: any, 
+    moveSequence: number
+  ) {
+    return await withTimeoutAndRetry(
+      async () =>
+        db.transaction(async (tx) => {
+          const [savedMove] = await tx
+            .insert(moves)
+            .values({
+              game_id: gameId,
+              move_sequence: moveSequence,
+              player_color: playerColor,
+              move_data: move as unknown,
+              board_state_after: outcome.newBoardState as unknown,
+            })
+            .returning();
+
+          const nextTurn = (outcome.capturesAvailable ? playerColor : (playerColor === "red" ? "black" : "red")) as PlayerColor;
+
+          await tx
+            .update(games)
+            .set({
+              board_state: outcome.newBoardState as unknown,
+              current_turn: nextTurn,
+              active_capture_position: outcome.capturePosition as unknown,
+              must_continue_capture: outcome.capturesAvailable ? 1 : 0,
+            })
+            .where(eq(games.id, gameId));
+
+          return { savedMove, nextTurn };
+        }),
+      15000,
+      { maxAttempts: 3 },
+      "Save move transaction"
+    );
+  }
+
+  private async finalizeMove(
+    game: any,
+    engine: any,
+    playerColor: PlayerColor,
+    isChess: boolean,
+    outcome: any,
+    savedMove: DBMove,
+    nextTurn: PlayerColor
+  ): Promise<MoveResult> {
+    await redisService.invalidateGame(game.id);
+
+    if (isChess && outcome.gameEnded) {
+      return {
+        isValid: true,
+        moveData: this.toMoveData(savedMove),
+        gameEnded: true,
+        winner: outcome.winnerId,
+      };
+    }
+
+    if (!isChess) {
+      const checkersEngine = engine as GameEngine;
+      const gameResult = checkersEngine.checkGameEnd(outcome.newBoardState as BoardState, nextTurn as PlayerColor);
+
+      if (gameResult.winner || gameResult.isDraw) {
+        return {
+          isValid: true,
+          moveData: this.toMoveData(savedMove),
+          gameEnded: true,
+          winner: gameResult.winner
+            ? gameResult.winner === "red"
+              ? game.player1_id
+              : game.player2_id || undefined
+            : undefined,
+        };
+      }
+    }
+
+    return {
+      isValid: true,
+      moveData: this.toMoveData(savedMove),
+      gameEnded: false,
+    };
+  }
+
 
   /**
    * End a game
