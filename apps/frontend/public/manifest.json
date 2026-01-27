@@ -1,7 +1,7 @@
 {
-  "name": "Playmate",
-  "short_name": "Checkers",
-  "description": "Skill-based real-money checkers on Base. Play for real money with USDC stakes.",
+  "name": "PlayMate",
+  "short_name": "Mate",
+  "description": "Play Checkers & Chess on Base and win real money. You can also host chess and checkers tournamnets with your friends.",
   "lang": "en",
   "start_url": "/",
   "display": "standalone",
@@ -49,7 +49,7 @@
   ],
   "farcaster": {
     "name": "Playmate",
-    "description": "Skill-based real-money checkers on Base. Play for real money with USDC stakes.",
+    "description": "Play Checkers & Chess on Base and win real money. You can also host chess and checkers tournamnets with your friends.",
     "categories": ["games", "entertainment"],
     "home_url": "https://playmate-dev.vercel.app/",
     "icon_url": "https://playmate-dev.vercel.app/icon-512.png",
