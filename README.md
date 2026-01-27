@@ -1,4 +1,4 @@
-# Playmate & Chess
+# Playmate
 
 Playmate is a skill-based, real-money checkers and chess platform built on the Base network, designed to be played as a Farcaster Mini App.
 
