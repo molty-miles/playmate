@@ -159,13 +159,35 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
         {!isConnected && <div className="w-full max-w-2xl border-2 border-yellow-500 bg-yellow-100 px-4 py-3 text-sm font-bold text-yellow-700 flex items-center gap-2"><WifiOff className="h-4 w-4" />CONNECTION LOST - RECONNECTING...</div>}
         {game?.game_mode !== GameMode.FREE_PLAY && !opponentConnected && gameStatus === GameStatus.PLAYING && <div className="w-full max-w-2xl border-2 border-gray-500 bg-gray-100 px-4 py-3 text-sm font-bold text-gray-700 flex items-center gap-2"><WifiOff className="h-4 w-4" />OPPONENT DISCONNECTED</div>}
 
-        {/* Desktop Header */}
-        <div className="hidden md:flex w-full max-w-2xl items-center justify-between gap-3">
-          <div className={cn("flex-1 border-2 border-neo-black px-6 py-4 text-center text-sm font-bold uppercase", gameStatus === GameStatus.PAUSED ? "bg-yellow-100" : isMyTurn ? "bg-red-500 text-white shadow-neo" : "bg-neo-white")}>{turnIndicatorText}</div>
-          {(game?.game_mode === GameMode.FREE_PLAY || gameStatus === GameStatus.COMPLETED) && <BrutalistButton onClick={handleReplay} className="min-w-[160px]"><RotateCcw className="h-5 w-5 mr-2" />REPLAY</BrutalistButton>}
-          {gameStatus === GameStatus.PAUSED ? <BrutalistButton onClick={() => emit("resume_game", { game_id: gameId })} className="min-w-[160px] bg-green-200"><Play className="h-5 w-5 mr-2" />RESUME</BrutalistButton>
-            : gameStatus === GameStatus.PLAYING ? <BrutalistButton onClick={() => emit("pause_game", { game_id: gameId })} className="min-w-[160px] bg-yellow-100"><Pause className="h-5 w-5 mr-2" />PAUSE</BrutalistButton> : null}
-          <BrutalistButton onClick={handleExitMatch} className="min-w-[160px] bg-red-100 border-red-900"><DoorOpen className="h-5 w-5 mr-2" />EXIT</BrutalistButton>
+        {/* Game Controls Header */}
+        <div className="flex w-full max-w-2xl flex-col md:flex-row items-center justify-between gap-3">
+          <div className={cn("w-full md:flex-1 border-2 border-neo-black px-6 py-4 text-center text-sm font-bold uppercase", gameStatus === GameStatus.PAUSED ? "bg-yellow-100" : isMyTurn ? "bg-red-500 text-white shadow-neo" : "bg-neo-white")}>{turnIndicatorText}</div>
+          
+          <div className="flex w-full md:w-auto gap-3">
+            {(game?.game_mode === GameMode.FREE_PLAY || gameStatus === GameStatus.COMPLETED) && (
+              <BrutalistButton onClick={handleReplay} className="flex-1 md:flex-none md:min-w-[160px]">
+                <RotateCcw className="h-5 w-5 mr-2" />
+                REPLAY
+              </BrutalistButton>
+            )}
+            
+            {gameStatus === GameStatus.PAUSED ? (
+              <BrutalistButton onClick={() => emit("resume_game", { game_id: gameId })} className="flex-1 md:flex-none md:min-w-[160px] bg-green-200">
+                <Play className="h-5 w-5 mr-2" />
+                RESUME
+              </BrutalistButton>
+            ) : gameStatus === GameStatus.PLAYING ? (
+              <BrutalistButton onClick={() => emit("pause_game", { game_id: gameId })} className="flex-1 md:flex-none md:min-w-[160px] bg-yellow-100">
+                <Pause className="h-5 w-5 mr-2" />
+                PAUSE
+              </BrutalistButton>
+            ) : null}
+            
+            <BrutalistButton onClick={handleExitMatch} className="flex-1 md:flex-none md:min-w-[160px] bg-red-100 border-red-900">
+              <DoorOpen className="h-5 w-5 mr-2" />
+              EXIT
+            </BrutalistButton>
+          </div>
         </div>
 
         {/* Board */}
@@ -183,8 +205,8 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
 
           {/* Chat Toggle */}
           {game?.game_mode === GameMode.COMPETITIVE && address && !isChatOpen && (
-            <BrutalistButton className="absolute z-40 bg-neo-white bottom-[-160px] right-4 h-12 w-12 md:bottom-[-60px] md:right-0 md:h-auto md:w-auto md:px-6 md:py-4" onClick={() => { setIsChatOpen(true); setUnreadChatCount(0); }}>
-              <MessageCircle className="h-5 w-5" /><span className="hidden md:inline ml-2 text-sm font-bold">CHAT</span>
+            <BrutalistButton className="absolute z-40 bg-neo-white bottom-[-70px] right-0 h-auto w-auto px-4 py-3 md:bottom-[-60px] md:right-0 md:px-6 md:py-4" onClick={() => { setIsChatOpen(true); setUnreadChatCount(0); }}>
+              <MessageCircle className="h-5 w-5" /><span className="ml-2 text-sm font-bold">CHAT</span>
               {unreadChatCount > 0 && <span className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center border-2 border-neo-black bg-red-500 text-xs font-bold text-white">{unreadChatCount}</span>}
             </BrutalistButton>
           )}
