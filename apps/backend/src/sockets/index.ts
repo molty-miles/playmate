@@ -83,7 +83,7 @@ async function makeAIMove(io: Server, gameId: string) {
 
       const aiDifficulty = (game.ai_difficulty || "medium") as AIDifficulty;
       const pieceCount = countPieces(game);
-      const delays: Record<string, number> = { 'easy': 300, 'medium': 600, 'hard': 900 };
+      const delays: Record<string, number> = { 'easy': 150, 'medium': 300, 'hard': 500 };
       const baseDelay = delays[aiDifficulty as string] || 600;
       const finalDelay = Math.floor((baseDelay + (Math.random() * baseDelay * 0.4 - baseDelay * 0.2)) * (pieceCount > 20 ? 1.2 : 1.0));
 

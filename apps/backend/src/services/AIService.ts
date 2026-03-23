@@ -57,22 +57,13 @@ export class AIService {
 
       return move;
     } finally {
-      // MEMORY OPTIMIZATION: Force garbage collection after AI calculation
-      // This prevents memory buildup from board state allocations
-      if (global.gc) {
-        const beforeGC = process.memoryUsage().heapUsed;
-        global.gc();
-        const afterGC = process.memoryUsage().heapUsed;
-        const freed = (beforeGC - afterGC) / 1024 / 1024;
-
-        const duration = Date.now() - startTime;
-        const memUsed = (process.memoryUsage().heapUsed - startMemory) / 1024 / 1024;
-
-        if (freed > 5 || duration > 1000) {
-          logger.debug(
-            `AI move (${difficulty}) completed in ${duration}ms, freed ${freed.toFixed(1)}MB via GC, used ${memUsed.toFixed(1)}MB`
-          );
-        }
+      const duration = Date.now() - startTime;
+      if (duration > 500) {
+        logger.debug(`AI move (${difficulty}) completed in ${duration}ms`);
+      }
+      // Trigger GC non-blocking and only when heap is elevated, to avoid stalling the response
+      if (global.gc && process.memoryUsage().heapUsed > 200 * 1024 * 1024) {
+        setImmediate(() => global.gc!());
       }
     }
   }
@@ -134,7 +125,7 @@ export class AIService {
     aiColor: PlayerColor
   ): Move {
     const MAX_DEPTH = 3; // Maintained depth 3 for AI strength
-    const TIME_LIMIT_MS = 2000; // 2 seconds time limit
+    const TIME_LIMIT_MS = 800; // reduced from 2000ms - depth 3 completes well within this
     const startTime = Date.now();
 
     let bestMove = moves[0];
