@@ -155,16 +155,16 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
   return (
     <div className="min-h-screen bg-neo-platinum pb-20 font-mono">
       <div className="mx-auto flex w-full max-w-6xl flex-col items-center gap-3 px-2 py-4 md:gap-6 md:justify-center md:min-h-[calc(100vh-10rem)]">
-        {error && <div className="w-full max-w-2xl border-2 border-red-500 bg-red-100 px-4 py-3 text-sm font-bold text-red-700 flex items-center gap-2"><AlertCircle className="h-4 w-4" />{error}</div>}
-        {!isConnected && <div className="w-full max-w-2xl border-2 border-yellow-500 bg-yellow-100 px-4 py-3 text-sm font-bold text-yellow-700 flex items-center gap-2"><WifiOff className="h-4 w-4" />CONNECTION LOST - RECONNECTING...</div>}
-        {game?.game_mode !== GameMode.FREE_PLAY && !opponentConnected && gameStatus === GameStatus.PLAYING && <div className="w-full max-w-2xl border-2 border-gray-500 bg-gray-100 px-4 py-3 text-sm font-bold text-gray-700 flex items-center gap-2"><WifiOff className="h-4 w-4" />OPPONENT DISCONNECTED</div>}
+        {error && <div className="w-full max-w-2xl border-2 border-red-500 bg-red-100 dark:bg-red-900 px-4 py-3 text-sm font-bold text-red-700 dark:text-red-300 flex items-center gap-2"><AlertCircle className="h-4 w-4" />{error}</div>}
+        {!isConnected && <div className="w-full max-w-2xl border-2 border-yellow-500 bg-yellow-100 dark:bg-yellow-900 px-4 py-3 text-sm font-bold text-yellow-700 dark:text-yellow-300 flex items-center gap-2"><WifiOff className="h-4 w-4" />CONNECTION LOST - RECONNECTING...</div>}
+        {game?.game_mode !== GameMode.FREE_PLAY && !opponentConnected && gameStatus === GameStatus.PLAYING && <div className="w-full max-w-2xl border-2 border-gray-500 bg-gray-100 dark:bg-gray-800 px-4 py-3 text-sm font-bold text-gray-700 dark:text-gray-300 flex items-center gap-2"><WifiOff className="h-4 w-4" />OPPONENT DISCONNECTED</div>}
 
         {/* Top Header: Turn Indicator & Replay */}
-        <div className="flex w-full max-w-2xl flex-col md:flex-row items-center justify-between gap-3">
-          <div className={cn("w-full md:flex-1 border-2 border-neo-black px-6 py-4 text-center text-sm font-bold uppercase", gameStatus === GameStatus.PAUSED ? "bg-yellow-100" : isMyTurn ? "bg-red-500 text-white shadow-neo" : "bg-neo-white")}>{turnIndicatorText}</div>
-          
+        <div className="flex w-full max-w-2xl flex-wrap items-center justify-center gap-3">
+          <div className={cn("flex-1 min-w-[140px] border-2 border-neo-black px-4 py-2 text-center text-sm font-bold uppercase tracking-wider", gameStatus === GameStatus.PAUSED ? "bg-yellow-100 dark:bg-yellow-700" : isMyTurn ? "bg-red-500 text-white shadow-neo" : "bg-neo-white")}>{turnIndicatorText}</div>
+
           {(game?.game_mode === GameMode.FREE_PLAY || gameStatus === GameStatus.COMPLETED) && (
-            <BrutalistButton onClick={handleReplay} className="w-full md:w-auto md:min-w-[160px]">
+            <BrutalistButton onClick={handleReplay} className="flex-1 min-w-[140px]">
               <RotateCcw className="h-5 w-5 mr-2" />
               REPLAY
             </BrutalistButton>
@@ -188,18 +188,18 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
         {/* Bottom Controls: Pause, Exit, Chat */}
         <div className="flex w-full max-w-2xl flex-wrap items-center justify-center gap-3">
           {gameStatus === GameStatus.PAUSED ? (
-            <BrutalistButton onClick={() => emit("resume_game", { game_id: gameId })} className="flex-1 min-w-[140px] bg-green-200">
+            <BrutalistButton onClick={() => emit("resume_game", { game_id: gameId })} className="flex-1 min-w-[140px] bg-green-200 dark:bg-green-800 dark:border-green-500">
               <Play className="h-5 w-5 mr-2" />
               RESUME
             </BrutalistButton>
           ) : gameStatus === GameStatus.PLAYING ? (
-            <BrutalistButton onClick={() => emit("pause_game", { game_id: gameId })} className="flex-1 min-w-[140px] bg-yellow-100">
+            <BrutalistButton onClick={() => emit("pause_game", { game_id: gameId })} className="flex-1 min-w-[140px] bg-yellow-100 dark:bg-yellow-700 dark:border-yellow-500">
               <Pause className="h-5 w-5 mr-2" />
               PAUSE
             </BrutalistButton>
           ) : null}
 
-          <BrutalistButton onClick={handleExitMatch} className="flex-1 min-w-[140px] bg-red-100 border-red-900">
+          <BrutalistButton onClick={handleExitMatch} className="flex-1 min-w-[140px] bg-red-100 dark:bg-red-800 border-red-900 dark:border-red-500">
             <DoorOpen className="h-5 w-5 mr-2" />
             EXIT
           </BrutalistButton>
