@@ -368,12 +368,12 @@ export default function Home() {
                   key={value}
                   onClick={() => handleSafeNavigation(value)}
                   className={cn(
-                    "flex flex-col items-center gap-1 p-2 rounded-lg transition-all",
-                    active ? "text-amber-600" : "text-neo-black hover:bg-neo-platinum"
+                    "flex flex-col items-center gap-1 p-2 transition-all",
+                    active ? "text-[var(--brown-primary)]" : "text-neo-black hover:bg-neo-platinum"
                   )}
                 >
                   <Icon className={cn("h-6 w-6", active && "fill-current")} />
-                  <span className={cn("text-[10px] font-bold uppercase", active ? "text-amber-600" : "text-gray-500")}>
+                  <span className={cn("text-[10px] font-bold uppercase", active ? "text-[var(--brown-primary)]" : "text-neo-black/50")}>
                     {label}
                   </span>
                 </button>
@@ -385,32 +385,33 @@ export default function Home() {
 
       {/* Forfeiture Warning Dialog */}
       {showNavigationWarning && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-          <MacWindow title="WARNING" className="w-full max-w-md bg-neo-white shadow-2xl">
-            <div className="flex items-center gap-4 mb-4 border-2 border-neo-black p-4 bg-yellow-300">
-                <AlertCircle className="h-8 w-8 text-neo-black" />
-                <h3 className="font-mono font-bold text-lg uppercase">System Alert</h3>
+        <div className="fixed inset-0 z-[60] flex items-end justify-center sm:items-center bg-neo-black/60 p-4">
+          <div className="w-full max-w-sm border-2 border-neo-black bg-neo-white shadow-[6px_6px_0px_0px_var(--neo-black)] font-mono overflow-hidden">
+            <div className="bg-[var(--error)] px-6 py-3 flex items-center gap-3 border-b-2 border-neo-black">
+              <AlertCircle className="h-4 w-4 text-white flex-shrink-0" />
+              <span className="text-xs font-bold uppercase tracking-[0.2em] text-white">Warning</span>
             </div>
-            
-            <p className="font-mono text-sm mb-6 px-2">
-              You are in an active competitive match. Leaving now will result in an immediate FORFEIT. Your stake will be lost.
-            </p>
-
-            <div className="flex gap-4">
+            <div className="px-6 py-5 border-b-2 border-neo-black space-y-2">
+              <p className="text-base font-bold text-neo-black uppercase">Leave Active Match?</p>
+              <p className="font-sans text-sm text-neo-black/70 leading-snug">
+                You are in an active competitive match. Leaving now counts as an immediate forfeit and your stake will be lost.
+              </p>
+            </div>
+            <div className="flex gap-0">
               <BrutalistButton
-                className="flex-1 bg-neo-white"
+                className="flex-1 border-0 border-r-2 border-neo-black rounded-none h-14 text-sm bg-neo-white"
                 onClick={handleCancelNavigation}
               >
-                Cancel
+                KEEP PLAYING
               </BrutalistButton>
               <BrutalistButton
-                className="flex-1 bg-red-600 text-white border-red-900"
+                className="flex-1 border-0 rounded-none h-14 text-sm bg-[var(--error)] text-white border-[var(--error)] hover:opacity-90"
                 onClick={handleConfirmNavigationForfeit}
               >
-                Forfeit Game
+                FORFEIT
               </BrutalistButton>
             </div>
-          </MacWindow>
+          </div>
         </div>
       )}
     </div>

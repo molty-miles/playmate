@@ -200,7 +200,7 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
 
         {/* Top Header: Turn Indicator & Replay */}
         <div className="flex w-full max-w-2xl flex-wrap items-center justify-center gap-3">
-          <div className={cn("flex-1 min-w-[140px] border-2 border-neo-black px-4 py-2 text-center text-sm font-bold uppercase tracking-wider", gameStatus === GameStatus.PAUSED ? "bg-yellow-100 dark:bg-yellow-700" : isMyTurn ? "bg-red-500 text-white shadow-neo" : "bg-neo-white")}>{turnIndicatorText}</div>
+          <div className={cn("flex-1 min-w-[140px] border-2 border-neo-black px-4 py-2 text-center text-sm font-bold uppercase tracking-wider", gameStatus === GameStatus.PAUSED ? "bg-[var(--warning)]/30" : isMyTurn ? "bg-[var(--brown-primary)] text-white shadow-neo" : "bg-neo-white")}>{turnIndicatorText}</div>
 
           {(game?.game_mode === GameMode.FREE_PLAY || gameStatus === GameStatus.COMPLETED) && (
             <BrutalistButton onClick={handleReplay} className="flex-1 min-w-[140px]">

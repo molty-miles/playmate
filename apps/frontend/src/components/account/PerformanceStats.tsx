@@ -107,18 +107,18 @@ export function PerformanceStats() {
                 <div className="border-2 border-neo-black bg-neo-white p-4 shadow-neo-sm flex-shrink-0 min-w-[180px] lg:min-w-0 transition-all hover:shadow-neo hover:-translate-y-1">
                     <div className="flex items-center justify-between">
                         <div className="space-y-1">
-                            <p className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-neo-black/50">
                                 Total Wins
                             </p>
-                            <p className="text-2xl font-bold text-neo-black">
+                            <p className="text-2xl font-bold font-mono tabular-nums text-neo-black">
                                 {stats.totalWins}
                             </p>
                         </div>
-                        <div className="flex h-10 w-10 items-center justify-center border-2 border-neo-black bg-green-300 text-neo-black">
+                        <div className="flex h-10 w-10 items-center justify-center border-2 border-neo-black bg-[var(--success)]/30 text-neo-black">
                             <Trophy className="h-5 w-5" />
                         </div>
                     </div>
-                    <div className="mt-3 flex items-center gap-2 text-xs font-bold text-green-700 uppercase">
+                    <div className="mt-3 flex items-center gap-2 text-xs font-bold text-[var(--success)] uppercase">
                         <TrendingUp className="h-3 w-3" />
                         Victory count
                     </div>
@@ -128,18 +128,18 @@ export function PerformanceStats() {
                 <div className="border-2 border-neo-black bg-neo-white p-4 shadow-neo-sm flex-shrink-0 min-w-[180px] lg:min-w-0 transition-all hover:shadow-neo hover:-translate-y-1">
                     <div className="flex items-center justify-between">
                         <div className="space-y-1">
-                            <p className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-neo-black/50">
                                 Total Losses
                             </p>
-                            <p className="text-2xl font-bold text-neo-black">
+                            <p className="text-2xl font-bold font-mono tabular-nums text-neo-black">
                                 {stats.totalLosses}
                             </p>
                         </div>
-                        <div className="flex h-10 w-10 items-center justify-center border-2 border-neo-black bg-red-300 text-neo-black">
+                        <div className="flex h-10 w-10 items-center justify-center border-2 border-neo-black bg-[var(--error)]/20 text-neo-black">
                             <Target className="h-5 w-5" />
                         </div>
                     </div>
-                    <div className="mt-3 flex items-center gap-2 text-xs font-bold text-red-700 uppercase">
+                    <div className="mt-3 flex items-center gap-2 text-xs font-bold text-[var(--error)] uppercase">
                         <TrendingDown className="h-3 w-3" />
                         Defeat count
                     </div>
@@ -149,21 +149,21 @@ export function PerformanceStats() {
                 <div className="border-2 border-neo-black bg-neo-white p-4 shadow-neo-sm flex-shrink-0 min-w-[180px] lg:min-w-0 transition-all hover:shadow-neo hover:-translate-y-1">
                     <div className="flex items-center justify-between">
                         <div className="space-y-1">
-                            <p className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-neo-black/50">
                                 Win Rate
                             </p>
-                            <p className="text-2xl font-bold text-neo-black">
+                            <p className="text-2xl font-bold font-mono tabular-nums text-neo-black">
                                 {winRate}%
                             </p>
                         </div>
-                        <div className="flex h-10 w-10 items-center justify-center border-2 border-neo-black bg-blue-300 text-neo-black">
+                        <div className="flex h-10 w-10 items-center justify-center border-2 border-neo-black bg-[var(--info)]/20 text-neo-black">
                             <Target className="h-5 w-5" />
                         </div>
                     </div>
                     <div className="mt-3">
-                        <div className="h-2 w-full border-2 border-neo-black bg-gray-100">
+                        <div className="h-2 w-full border-2 border-neo-black bg-neo-platinum">
                             <div
-                                className="h-full bg-blue-500"
+                                className="h-full bg-[var(--info)]"
                                 style={{ width: `${winRate}%` }}
                             />
                         </div>
@@ -174,19 +174,19 @@ export function PerformanceStats() {
                 <div className="border-2 border-neo-black bg-neo-white p-4 shadow-neo-sm flex-shrink-0 min-w-[180px] lg:min-w-0 transition-all hover:shadow-neo hover:-translate-y-1">
                     <div className="flex items-center justify-between">
                         <div className="space-y-1">
-                            <p className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-neo-black/50">
                                 Current Streak
                             </p>
-                            <p className="text-2xl font-bold text-neo-black">
+                            <p className="text-2xl font-bold font-mono tabular-nums text-neo-black">
                                 {stats.currentStreak}
                             </p>
                         </div>
-                        <div className="flex h-10 w-10 items-center justify-center border-2 border-neo-black bg-orange-300 text-neo-black">
+                        <div className="flex h-10 w-10 items-center justify-center border-2 border-neo-black bg-[var(--warning)]/40 text-neo-black">
                             <Flame className="h-5 w-5" />
                         </div>
                     </div>
-                    <div className="mt-3 flex items-center gap-2 text-xs font-bold text-orange-700 uppercase">
-                        <span className="h-2 w-2 bg-orange-500 border border-black" />
+                    <div className="mt-3 flex items-center gap-2 text-xs font-bold text-[var(--warning)] uppercase">
+                        <span className="h-2 w-2 bg-[var(--warning)] border border-neo-black" />
                         Win streak
                     </div>
                 </div>
@@ -195,18 +195,18 @@ export function PerformanceStats() {
                 <div className="border-2 border-neo-black bg-neo-white p-4 shadow-neo-sm flex-shrink-0 min-w-[180px] lg:min-w-0 transition-all hover:shadow-neo hover:-translate-y-1">
                     <div className="flex items-center justify-between">
                         <div className="space-y-1">
-                            <p className="text-[10px] font-bold uppercase tracking-wider text-gray-500">
+                            <p className="text-[10px] font-bold uppercase tracking-wider text-neo-black/50">
                                 Total Earnings
                             </p>
-                            <p className="text-2xl font-bold text-neo-black">
+                            <p className="text-2xl font-bold font-mono tabular-nums text-neo-black">
                                 ${(stats.totalEarned / 1_000_000).toFixed(2)}
                             </p>
                         </div>
-                        <div className="flex h-10 w-10 items-center justify-center border-2 border-neo-black bg-purple-300 text-neo-black">
+                        <div className="flex h-10 w-10 items-center justify-center border-2 border-neo-black bg-[var(--brown-primary)] text-white">
                             <DollarSign className="h-5 w-5" />
                         </div>
                     </div>
-                    <div className="mt-3 text-[10px] font-bold uppercase tracking-wide text-gray-500">
+                    <div className="mt-3 text-[10px] font-bold uppercase tracking-wide text-neo-black/50">
                         USDC
                     </div>
                 </div>
