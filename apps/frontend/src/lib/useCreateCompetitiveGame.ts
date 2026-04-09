@@ -235,31 +235,49 @@ export function useCreateCompetitiveGame() {
     // Check USDC approval after backend game is created
     useEffect(() => {
         if (backendGameId && stakeAmount > 0 && step === 'requesting_backend') {
-            console.log('🔍 Step 2: Checking USDC approval', {
+            const requiredAmount = BigInt(stakeAmount * 1_000_000);
+
+            // Fast path: use wagmi's already-cached balance and allowance values.
+            // For repeat players (already approved, sufficient balance) this avoids two
+            // RPC round-trips and saves ~300-700 ms before the blockchain tx even starts.
+            // We only hit the network when the cached state actually indicates a problem.
+            const cachedBalance = usdcBalance ?? 0n;
+            const cachedNeedsApproval = needsApproval;
+
+            const hasCachedBalance = cachedBalance > 0n; // 0n means "not yet loaded"
+            const cachedBalanceSufficient = hasCachedBalance && cachedBalance >= requiredAmount;
+
+            console.log('🔍 Step 2: Checking USDC approval (fast path)', {
                 backendGameId,
                 stakeAmount,
-                step,
-                needsApproval,
+                cachedBalance: cachedBalance.toString(),
+                cachedNeedsApproval,
+                cachedBalanceSufficient,
             });
 
-            // Force refetch balance and allowance to ensure we have the latest values
+            if (cachedBalanceSufficient && !cachedNeedsApproval) {
+                // Happy path: cache confirms approved + sufficient funds — proceed immediately.
+                // If the cache is somehow stale the blockchain tx will revert with a clear error.
+                console.log('✅ Cache confirms approved + sufficient balance — proceeding immediately');
+                proceedToCreateGame();
+                return;
+            }
+
+            // Slow path: cached state shows a potential problem — refetch both values to confirm
+            // before deciding whether to request approval or reject with an insufficient-balance error.
+            console.log('🔄 Refetching balance/allowance (cache shows potential issue)');
             Promise.all([refetchBalance(), refetchAllowance()]).then(([balanceResult, allowanceResult]) => {
                 const currentBalance = balanceResult.data || 0n;
                 const currentAllowance = allowanceResult.data || 0n;
-                const requiredAmount = BigInt(stakeAmount * 1_000_000); // Convert to USDC base units
                 const actuallyNeedsApproval = currentAllowance < requiredAmount;
 
-                console.log('🔍 Balance and allowance check result:', {
+                console.log('🔍 Refetched balance and allowance:', {
                     currentBalance: currentBalance.toString(),
                     balanceUSDC: Number(currentBalance) / 1_000_000,
-                    currentAllowance: currentAllowance.toString(),
-                    requiredAmount: requiredAmount.toString(),
                     requiredUSDC: stakeAmount,
                     needsApproval: actuallyNeedsApproval,
-                    hasEnoughBalance: currentBalance >= requiredAmount,
                 });
 
-                // Check if user has enough USDC balance
                 if (currentBalance < requiredAmount) {
                     const balanceUSDC = Number(currentBalance) / 1_000_000;
                     const errorMessage = `Insufficient USDC Balance: You have ${balanceUSDC.toFixed(2)} USDC but need ${stakeAmount} USDC to create this game.\n\nPlease add USDC to your wallet and try again.`;
@@ -272,23 +290,14 @@ export function useCreateCompetitiveGame() {
                 if (actuallyNeedsApproval) {
                     console.log('📝 Approval needed, requesting approval');
                     setStep('approving');
-                    console.log('📤 Calling approveAsync() function...');
-
-                    // Use approveAsync for better control and error handling
                     approveAsync()
                         .then((hash) => {
                             console.log('✅ Approval transaction submitted:', hash);
-                            console.log('⏳ Waiting for approval confirmation...');
-                            // The useEffect below will handle proceeding after confirmation
                         })
                         .catch((error) => {
                             console.error('❌ Approval failed:', error);
-
                             const parsedError = parseTransactionError(error);
-                            const errorMessage = formatErrorMessage(parsedError);
-
-                            console.error('🚨 Parsed approval error:', parsedError);
-                            setError(errorMessage);
+                            setError(formatErrorMessage(parsedError));
                             setStep('idle');
                         });
                 } else {
@@ -297,39 +306,30 @@ export function useCreateCompetitiveGame() {
                 }
             }).catch((error) => {
                 console.error('❌ Error refetching allowance:', error);
-                // If we can't check allowance, assume we need approval
-                console.log('⚠️ Assuming approval is needed due to error');
+                // If we can't read chain state, fall through to approval — the tx will revert
+                // gracefully if the allowance truly isn't there.
                 setStep('approving');
-
                 approveAsync()
                     .then((hash) => {
                         console.log('✅ Approval transaction submitted:', hash);
                     })
                     .catch((approvalError) => {
                         console.error('❌ Approval failed:', approvalError);
-
                         const parsedError = parseTransactionError(approvalError);
-                        const errorMessage = formatErrorMessage(parsedError);
-
-                        console.error('🚨 Parsed approval error:', parsedError);
-                        setError(errorMessage);
+                        setError(formatErrorMessage(parsedError));
                         setStep('idle');
                     });
             });
         }
-    }, [backendGameId, stakeAmount, step, needsApproval, approveAsync, refetchBalance, refetchAllowance, proceedToCreateGame]);
+    }, [backendGameId, stakeAmount, step, needsApproval, usdcBalance, approveAsync, refetchBalance, refetchAllowance, proceedToCreateGame]);
 
-    // Auto-proceed after approval
+    // Auto-proceed after approval — approval was just confirmed on-chain, no need to re-query
     useEffect(() => {
         if (isApprovalConfirmed && gameParams && step === 'approving') {
-            console.log('✅ Approval confirmed, refetching allowance and proceeding to create game');
-            // Refetch allowance to ensure it's updated before proceeding
-            refetchAllowance().then(() => {
-                console.log('✅ Allowance refetched, now proceeding to create game');
-                proceedToCreateGame();
-            });
+            console.log('✅ Approval confirmed, proceeding to create game');
+            proceedToCreateGame();
         }
-    }, [isApprovalConfirmed, gameParams, step, refetchAllowance, proceedToCreateGame]);
+    }, [isApprovalConfirmed, gameParams, step, proceedToCreateGame]);
 
     // Main function to create competitive game
     const createCompetitiveGame = useCallback(

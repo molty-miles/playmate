@@ -103,11 +103,13 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
 
     const handleGameUpdated = (game: any) => {
       console.log("📨 Received game_updated from backend:", game);
+      // Invite code is only surfaced once the on-chain tx has confirmed and the
+      // backend has persisted the contract_game_id — preserving the funding guardrail.
       if (game.matchmaking_type === "invite" && game.invite_code && game.contract_game_id) {
         setCreatedGame({
           id: game.id,
           invite_code: game.invite_code,
-          contract_game_id: game.contract_game_id
+          contract_game_id: game.contract_game_id,
         });
       }
     };
