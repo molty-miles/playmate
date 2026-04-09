@@ -5,7 +5,7 @@ import { AIService, ChessAIService } from "../services/AIService";
 import { autoSettlementService } from "../services/AutoSettlementService";
 import { logger } from "../utils/logger";
 import { AuthenticatedSocket } from "../middleware/socketAuth";
-import { setupTournamentSocketHandlers } from "./tournamentHandlers";
+import { setupTournamentSocketHandlers, gameEngine as tournamentGameEngine } from "./tournamentHandlers";
 import { GameEngine } from "@playmate/game-engine";
 import { ChessEngine } from "@playmate/chess-engine";
 import { aiMoveQueue } from "../utils/AIMoveQueue";
@@ -155,7 +155,11 @@ async function attemptAutoSettlement(game: Game, io: Server) {
 
 export function setupSocketHandlers(io: Server) {
   let activeGamesBroadcastTimeout: NodeJS.Timeout | null = null;
-  setupTournamentSocketHandlers(io);
+  const tournamentEmitters = setupTournamentSocketHandlers(io);
+
+  // Wire the timer broadcaster so TournamentGameEngine can push periodic updates
+  // to connected match rooms without HTTP polling
+  tournamentGameEngine.setTimerBroadcaster(tournamentEmitters.emitMatchTimerUpdate);
 
   const emitActiveGamesSnapshot = async (target?: AuthenticatedSocket) => {
     try {

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useRef, useEffect, useCallback } from "react";
 import { MessageCircle, X, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -35,12 +35,16 @@ export function ChatPanel({
   const [inputMessage, setInputMessage] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
 
-  // Draggable handle state (for resizing panel)
-  const [isDragging, setIsDragging] = useState(false);
-  const [dragStartY, setDragStartY] = useState(0);
-  const [currentHeight, setCurrentHeight] = useState(35); // Default 35vh
-  const [dragOffset, setDragOffset] = useState(0);
+  // Drag state stored in refs — no setState during drag so React stays out of the hot path
+  const isDraggingRef = useRef(false);
+  const dragStartYRef = useRef(0);
+  const currentHeightRef = useRef(35); // vh, committed on drag end
+  const rafRef = useRef<number>(0);
+
+  // Committed height drives React state only on drag end
+  const [currentHeight, setCurrentHeight] = useState(35);
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -55,8 +59,6 @@ export function ChatPanel({
     if (!isOpen) return;
 
     const handleResize = () => {
-      // When keyboard opens on mobile, the viewport height changes
-      // Scroll the input into view to ensure it's visible
       if (inputRef.current && document.activeElement === inputRef.current) {
         setTimeout(() => {
           inputRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
@@ -68,57 +70,50 @@ export function ChatPanel({
     return () => window.removeEventListener("resize", handleResize);
   }, [isOpen]);
 
-  // Draggable handle handlers
-  const handleTouchStart = (e: React.TouchEvent) => {
-    setIsDragging(true);
-    setDragStartY(e.touches[0].clientY);
-    setDragOffset(0);
-  };
+  const handleTouchStart = useCallback((e: React.TouchEvent) => {
+    isDraggingRef.current = true;
+    dragStartYRef.current = e.touches[0].clientY;
+  }, []);
 
-  const handleTouchMove = (e: React.TouchEvent) => {
-    if (!isDragging) return;
+  const handleTouchMove = useCallback((e: React.TouchEvent) => {
+    if (!isDraggingRef.current || !panelRef.current) return;
 
-    const currentY = e.touches[0].clientY;
-    const deltaY = dragStartY - currentY; // Positive = dragging up, negative = dragging down
-    setDragOffset(deltaY);
-  };
+    const deltaY = dragStartYRef.current - e.touches[0].clientY;
 
-  const handleTouchEnd = () => {
-    if (!isDragging) return;
+    // Cancel any pending rAF and schedule a new one — bypasses React reconciler entirely
+    cancelAnimationFrame(rafRef.current);
+    rafRef.current = requestAnimationFrame(() => {
+      if (!panelRef.current) return;
+      const vh = window.innerHeight;
+      const pct = Math.max(30, Math.min(75, currentHeightRef.current + (deltaY / vh) * 100));
+      panelRef.current.style.height = `${pct}vh`;
+    });
+  }, []);
 
-    setIsDragging(false);
+  const handleTouchEnd = useCallback(() => {
+    if (!isDraggingRef.current) return;
+    isDraggingRef.current = false;
+    cancelAnimationFrame(rafRef.current);
 
-    // Calculate new height based on drag offset
-    const viewportHeight = window.innerHeight;
-    const dragPercentage = (dragOffset / viewportHeight) * 100;
-    let newHeight = currentHeight + dragPercentage;
+    // Read the committed height from the DOM, snap it, then write back to React state (one render)
+    if (panelRef.current) {
+      const vh = window.innerHeight;
+      const currentPx = panelRef.current.getBoundingClientRect().height;
+      let newHeight = (currentPx / vh) * 100;
 
-    // Snap to predefined heights
-    if (newHeight < 25) {
-      newHeight = 35; // Snap to default
-    } else if (newHeight < 50) {
-      newHeight = 35; // Snap to default
-    } else if (newHeight < 65) {
-      newHeight = 60; // Snap to medium
-    } else {
-      newHeight = 75; // Snap to large
+      if (newHeight < 25 || newHeight < 50) {
+        newHeight = 35;
+      } else if (newHeight < 65) {
+        newHeight = 60;
+      } else {
+        newHeight = 75;
+      }
+      newHeight = Math.max(30, Math.min(75, newHeight));
+
+      currentHeightRef.current = newHeight;
+      setCurrentHeight(newHeight); // single React render on drag end
     }
-
-    // Ensure it stays within bounds
-    newHeight = Math.max(30, Math.min(75, newHeight));
-
-    setCurrentHeight(newHeight);
-    setDragOffset(0);
-  };
-
-  // Memoized panel height — recomputed only when drag state changes, not on every render
-  const panelHeight = useMemo(() => {
-    if (typeof window === "undefined" || window.innerWidth >= 768) return undefined;
-    if (!isDragging) return `${currentHeight}vh`;
-    const viewportHeight = window.innerHeight;
-    const dragPercentage = (dragOffset / viewportHeight) * 100;
-    return `${Math.max(30, Math.min(75, currentHeight + dragPercentage))}vh`;
-  }, [isDragging, currentHeight, dragOffset]);
+  }, []);
 
   const handleSend = () => {
     if (inputMessage.trim()) {
@@ -134,40 +129,38 @@ export function ChatPanel({
     }
   };
 
+  // Determine panel height: only set on mobile, only when not on desktop
+  const mobileHeight = typeof window !== "undefined" && window.innerWidth < 768
+    ? `${currentHeight}vh`
+    : undefined;
+
   return (
     <>
       {/* Chat Panel - Compact bottom sheet design */}
       {isOpen && (
         <div
+          ref={panelRef}
           className={cn(
             "fixed z-[60] border border-[color:var(--card-border)] bg-[color:var(--card)] shadow-[0_20px_50px_rgba(0,0,0,0.3)] backdrop-blur-sm",
             "flex flex-col",
-            isDragging ? "transition-none" : "transition-all duration-300 ease-in-out",
+            "transition-[height] duration-300 ease-in-out",
             // Mobile: compact bottom sheet with dynamic height
             "bottom-0 left-0 right-0 max-h-[75vh] min-h-[280px] rounded-t-3xl",
             // Desktop: side panel on right (fixed height)
-            "md:bottom-6 md:right-6 md:left-auto md:h-[420px] md:w-[350px] md:rounded-3xl"
+            "md:bottom-6 md:right-6 md:left-auto md:h-[420px] md:w-[350px] md:rounded-3xl md:transition-none"
           )}
-          style={{ height: panelHeight }}
+          style={{ height: mobileHeight }}
         >
           {/* Draggable Handle - Bottom sheet indicator (mobile only) */}
           <div
-            className={cn(
-              "md:hidden pt-2 pb-1 flex items-center justify-center cursor-grab active:cursor-grabbing",
-              isDragging && "bg-[color:var(--muted)]/30"
-            )}
+            className="md:hidden pt-2 pb-1 flex items-center justify-center cursor-grab active:cursor-grabbing"
             onTouchStart={handleTouchStart}
             onTouchMove={handleTouchMove}
             onTouchEnd={handleTouchEnd}
             role="button"
             aria-label="Drag to resize chat panel"
           >
-            <div
-              className={cn(
-                "w-12 h-1 rounded-full bg-[color:var(--border)] transition-opacity",
-                isDragging ? "opacity-100" : "opacity-50"
-              )}
-            ></div>
+            <div className="w-12 h-1 rounded-full bg-[color:var(--border)] opacity-50" />
           </div>
 
           {/* Header */}

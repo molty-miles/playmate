@@ -25,14 +25,25 @@ class GameStateCache {
   private readonly storageKey = "playmate_cache";
   private readonly maxStorageAge = 24 * 60 * 60 * 1000; // 24 hours
   private isClient: boolean = false;
+  private cleanupIntervalId: ReturnType<typeof setInterval> | null = null;
 
   constructor() {
     // Check if we're running in the browser
     this.isClient = typeof window !== 'undefined';
-    
+
     if (this.isClient) {
       this.loadFromStorage();
       this.startCleanupInterval();
+    }
+  }
+
+  /**
+   * Release the cleanup interval (call on unmount or test teardown)
+   */
+  destroy(): void {
+    if (this.cleanupIntervalId !== null) {
+      clearInterval(this.cleanupIntervalId);
+      this.cleanupIntervalId = null;
     }
   }
 
@@ -245,8 +256,8 @@ class GameStateCache {
    */
   private startCleanupInterval(): void {
     if (!this.isClient) return;
-    
-    setInterval(() => {
+
+    this.cleanupIntervalId = setInterval(() => {
       const now = Date.now();
       const idsToRemove: string[] = [];
 

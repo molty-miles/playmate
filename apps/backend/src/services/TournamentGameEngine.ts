@@ -54,10 +54,21 @@ export class TournamentGameEngine {
     private games: Map<string, TournamentGameState> = new Map();
     private readonly MOVE_TIMEOUT_MS = 5 * 60 * 1000; // 5 minutes
     private timeoutCheckInterval: NodeJS.Timeout | null = null;
+    private timerBroadcastInterval: NodeJS.Timeout | null = null;
+    private timerBroadcaster: ((matchId: string, timeRemainingMs: number) => void) | null = null;
 
     constructor() {
         // Start timeout monitoring
         this.startTimeoutMonitoring();
+    }
+
+    /**
+     * Wire in a broadcaster so the engine can push timer updates to connected clients.
+     * Call this once from sockets/index.ts after the tournament socket handlers are set up.
+     */
+    setTimerBroadcaster(fn: (matchId: string, timeRemainingMs: number) => void): void {
+        this.timerBroadcaster = fn;
+        this.startTimerBroadcast();
     }
 
     /**
@@ -207,6 +218,25 @@ export class TournamentGameEngine {
     }
 
     /**
+     * Broadcast time remaining to all active match rooms every 5 seconds.
+     * Only runs after setTimerBroadcaster() has been called.
+     */
+    private startTimerBroadcast(): void {
+        if (this.timerBroadcastInterval) return; // prevent double-start
+
+        this.timerBroadcastInterval = setInterval(() => {
+            if (!this.timerBroadcaster) return;
+            for (const [matchId, gameState] of this.games.entries()) {
+                if (gameState.isGameOver) continue;
+                const timeRemaining = this.getTimeRemaining(matchId);
+                if (timeRemaining !== null) {
+                    this.timerBroadcaster(matchId, timeRemaining);
+                }
+            }
+        }, 5000);
+    }
+
+    /**
      * Start periodic timeout monitoring
      * P2 FIX: Use proper signal handlers instead of beforeExit, and prevent duplicate registrations
      */
@@ -350,6 +380,11 @@ export class TournamentGameEngine {
     cleanup(): void {
         if (this.timeoutCheckInterval) {
             clearInterval(this.timeoutCheckInterval);
+            this.timeoutCheckInterval = null;
+        }
+        if (this.timerBroadcastInterval) {
+            clearInterval(this.timerBroadcastInterval);
+            this.timerBroadcastInterval = null;
         }
         this.games.clear();
         logger.info("Tournament game engine cleaned up");
