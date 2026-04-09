@@ -161,7 +161,7 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
               <AlertCircle className="h-5 w-5 text-white flex-shrink-0 mt-0.5" />
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-bold text-white uppercase tracking-wider">Game Error</p>
-                <p className="text-xs text-white/80 mt-0.5 normal-case">{error}</p>
+                <p className="font-sans text-xs text-white/80 mt-0.5">{error}</p>
               </div>
               <button onClick={() => setError("")} className="text-white/70 hover:text-white transition-colors flex-shrink-0" aria-label="Dismiss error">
                 <X className="h-4 w-4" />
@@ -175,7 +175,7 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
               <WifiOff className="h-5 w-5 text-neo-black flex-shrink-0" />
               <div className="flex-1 min-w-0">
                 <p className="text-sm font-bold text-neo-black uppercase tracking-wider">Connection Lost</p>
-                <p className="text-xs text-neo-black/70 mt-0.5 normal-case">Reconnecting automatically. Your stake is held securely on-chain.</p>
+                <p className="font-sans text-xs text-neo-black/70 mt-0.5">Reconnecting automatically. Your stake is held securely on-chain.</p>
               </div>
               <button
                 onClick={() => window.location.reload()}
@@ -192,7 +192,7 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
               <WifiOff className="h-5 w-5 text-neo-black flex-shrink-0" />
               <div className="flex-1">
                 <p className="text-sm font-bold text-neo-black uppercase tracking-wider">Opponent Disconnected</p>
-                <p className="text-xs text-neo-black/70 mt-0.5 normal-case">Waiting for them to reconnect. Your stake is held securely on-chain.</p>
+                <p className="font-sans text-xs text-neo-black/70 mt-0.5">Waiting for them to reconnect. Your stake is held securely on-chain.</p>
               </div>
             </div>
           </div>

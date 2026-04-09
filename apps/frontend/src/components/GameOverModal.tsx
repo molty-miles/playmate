@@ -90,7 +90,7 @@ export function GameOverModal({
               <p className="text-sm font-bold text-neo-black/60 uppercase tracking-wider">USDC</p>
             </>
           ) : (
-            <p className="text-base font-bold text-neo-black leading-snug">
+            <p className="font-sans text-base font-bold text-neo-black leading-snug">
               {winnerInfo.subline}
             </p>
           )}
@@ -99,7 +99,7 @@ export function GameOverModal({
         {/* Subline for win with prize */}
         {didIWin && !isDraw && prizeAmount > 0 && (
           <div className="px-6 py-3 border-b-2 border-neo-black">
-            <p className="text-xs text-neo-black/60 text-center normal-case">
+            <p className="font-sans text-xs text-neo-black/60 text-center">
               Payout processed automatically — no gas fees on your end.
             </p>
           </div>

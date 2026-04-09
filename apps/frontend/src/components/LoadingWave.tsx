@@ -37,7 +37,7 @@ export const LoadingWave = () => {
         </div>
         <div className="text-center space-y-2">
           <h3 className="text-xl font-bold uppercase tracking-wider text-neo-black">Game Created!</h3>
-          <p className="text-sm text-neo-black/60 normal-case">
+          <p className="font-sans text-sm text-neo-black/60">
             Waiting for an opponent to join...
           </p>
         </div>

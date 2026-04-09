@@ -31,7 +31,7 @@ export function RematchDialog({
             <span className="text-xs font-bold uppercase tracking-[0.2em]">Rematch Requested</span>
           </div>
           <div className="px-6 py-5 space-y-4">
-            <p className="text-sm text-neo-black/70 normal-case">
+            <p className="font-sans text-sm text-neo-black/70">
               Waiting for your opponent to accept...
             </p>
             <BrutalistButton className="w-full h-12 text-sm" onClick={onCancel}>
@@ -51,7 +51,7 @@ export function RematchDialog({
         </div>
         <div className="px-6 py-5 space-y-1 border-b-2 border-neo-black">
           <p className="text-base font-bold text-neo-black uppercase">Rematch Requested</p>
-          <p className="text-xs text-neo-black/60 normal-case">Your opponent wants another game. Same rules, same stake.</p>
+          <p className="font-sans text-xs text-neo-black/60">Your opponent wants another game. Same rules, same stake.</p>
         </div>
         <div className="flex gap-0">
           <BrutalistButton

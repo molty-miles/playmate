@@ -277,7 +277,7 @@ export function WalletManagement() {
                                 </div>
                                 <div className="p-6">
 
-                                <p className="font-mono text-sm text-neo-black mb-6">
+                                <p className="font-sans text-sm text-neo-black mb-6 leading-relaxed">
                                     Your private key gives full access to your wallet. Anyone with this key
                                     can transfer all your funds. Never share it with anyone.
                                 </p>

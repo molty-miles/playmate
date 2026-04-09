@@ -105,8 +105,8 @@ export function SettlementButton({ gameId, winner, isWinner, onSuccess }: Settle
                 </div>
                 <p className="text-xs text-neo-black/60 normal-case">
                     {isWinner
-                        ? 'Your winnings are being sent. This may take a few moments.'
-                        : 'Settling the game on-chain automatically.'}
+                        ? <span className="font-sans">Your winnings are being sent. This may take a few moments.</span>
+                        : <span className="font-sans">Settling the game on-chain automatically.</span>}
                 </p>
                 <div className="flex items-center justify-center gap-1 text-xs text-neo-black/40">
                     <Zap className="h-3 w-3" />
@@ -184,7 +184,7 @@ export function SettlementButton({ gameId, winner, isWinner, onSuccess }: Settle
                         <AlertCircle className="h-4 w-4 flex-shrink-0" />
                         <span className="text-xs font-bold uppercase tracking-wider">Auto payout failed</span>
                     </div>
-                    <p className="text-xs text-neo-black/70 normal-case">
+                    <p className="font-sans text-xs text-neo-black/70">
                         {autoSettlementStatus.error || 'Please settle manually to claim your ' + (isWinner ? 'winnings' : 'refund') + '.'}
                     </p>
                 </div>
@@ -207,7 +207,7 @@ export function SettlementButton({ gameId, winner, isWinner, onSuccess }: Settle
                     {loadingText}
                 </BrutalistButton>
 
-                <p className="text-xs text-neo-black/50 text-center normal-case">
+                <p className="font-sans text-xs text-neo-black/50 text-center">
                     Note: manual settlement requires a gas fee.
                 </p>
             </div>

@@ -22,7 +22,7 @@ export function ForfeitDialog({ onCancel, onConfirm }: ForfeitDialogProps) {
         {/* Body */}
         <div className="px-6 py-5 border-b-2 border-neo-black space-y-2">
           <p className="text-base font-bold text-neo-black uppercase">Forfeit Match?</p>
-          <p className="text-sm text-neo-black/70 normal-case leading-snug">
+          <p className="font-sans text-sm text-neo-black/70 leading-snug">
             Exiting now counts as a forfeit. Your opponent is declared the winner and receives the prize.
           </p>
         </div>

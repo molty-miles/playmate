@@ -212,7 +212,7 @@ export function Dashboard() {
           {/* Total Wins */}
           <div className="border-r-0 border-b-0 lg:border-r-2 border-neo-black p-6 bg-neo-white hover:-translate-y-0.5 hover:shadow-neo transition-all duration-150">
             <p className="font-mono text-xs font-bold uppercase tracking-wider text-neo-black/50 mb-3">Total Wins</p>
-            <p className="text-4xl font-black font-mono text-neo-black">
+            <p className="text-4xl font-black font-mono tabular-nums text-neo-black">
               {stats.totalWins}
             </p>
           </div>
@@ -220,7 +220,7 @@ export function Dashboard() {
           {/* Total Losses */}
           <div className="border-b-2 lg:border-b-0 lg:border-r-2 border-neo-black p-6 bg-neo-white hover:-translate-y-0.5 hover:shadow-neo transition-all duration-150">
             <p className="font-mono text-xs font-bold uppercase tracking-wider text-neo-black/50 mb-3">Total Losses</p>
-            <p className="text-4xl font-black font-mono text-neo-black">
+            <p className="text-4xl font-black font-mono tabular-nums text-neo-black">
               {stats.totalLosses}
             </p>
           </div>
@@ -228,7 +228,7 @@ export function Dashboard() {
           {/* Win Rate */}
           <div className="border-r-2 border-neo-black p-6 bg-neo-white hover:-translate-y-0.5 hover:shadow-neo transition-all duration-150">
             <p className="font-mono text-xs font-bold uppercase tracking-wider text-neo-black/50 mb-3">Win Rate</p>
-            <p className="text-4xl font-black font-mono text-neo-black">
+            <p className="text-4xl font-black font-mono tabular-nums text-neo-black">
               {stats.totalGames > 0 ? Math.round((stats.totalWins / stats.totalGames) * 100) : 0}%
             </p>
           </div>
@@ -236,7 +236,7 @@ export function Dashboard() {
           {/* Total Earnings */}
           <div className="p-6 bg-[var(--brown-primary)] hover:-translate-y-0.5 hover:shadow-neo transition-all duration-150">
             <p className="font-mono text-xs font-bold uppercase tracking-wider text-white/70 mb-3">Total Earnings</p>
-            <p className="text-4xl font-black font-mono text-white">
+            <p className="text-4xl font-black font-mono tabular-nums text-white">
               ${(stats.totalEarned / 1_000_000).toFixed(1)}K
             </p>
           </div>
@@ -539,7 +539,7 @@ export function Dashboard() {
           {/* Achievement Badges */}
           <div className="border-2 border-neo-black bg-neo-white p-6 shadow-neo">
             <div className="flex items-center justify-between mb-6">
-              <h2 className="text-2xl font-display font-bold" style={{ color: 'var(--text-primary)' }}>
+              <h2 className="text-2xl font-sans font-bold" style={{ color: 'var(--text-primary)' }}>
                 Achievements
               </h2>
               <div className="px-3 py-1 rounded-lg" style={{ background: 'var(--card-bg)' }}>
@@ -598,7 +598,7 @@ export function Dashboard() {
 
           {/* Recent Matches */}
           <div className="border-2 border-neo-black bg-neo-white p-6 shadow-neo">
-            <h2 className="text-2xl font-display font-bold mb-6" style={{ color: 'var(--text-primary)' }}>
+            <h2 className="text-2xl font-sans font-bold mb-6" style={{ color: 'var(--text-primary)' }}>
               Recent Matches
             </h2>
 

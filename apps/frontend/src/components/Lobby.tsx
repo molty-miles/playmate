@@ -253,7 +253,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
             <AlertCircle className="h-5 w-5 text-white flex-shrink-0 mt-0.5" />
             <div className="flex-1 min-w-0">
               <p className="text-sm font-bold text-white uppercase tracking-wider">Setup Failed</p>
-              <p className="text-xs text-white/80 mt-0.5 normal-case">{error} — Your funds have not been moved.</p>
+              <p className="font-sans text-xs text-white/80 mt-0.5">{error} — Your funds have not been moved.</p>
             </div>
             <button onClick={() => setError("")} className="text-white/70 hover:text-white transition-colors flex-shrink-0" aria-label="Dismiss error">
               <X className="h-4 w-4" />
