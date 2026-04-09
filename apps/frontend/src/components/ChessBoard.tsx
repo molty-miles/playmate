@@ -51,6 +51,13 @@ export const ChessBoard = memo(function ChessBoard({
   const { vibrateLight, vibrateMedium, vibrateHeavy, vibrateError } = useHapticFeedback();
   const { isValidChessMove, getPossibleMoves } = useChessEngine();
 
+  // O(1) piece lookup: build position index once per boardState change
+  const pieceIndex = useMemo(() => {
+    const map = new Map<string, (typeof boardState.pieces)[0]>();
+    boardState.pieces.forEach(p => map.set(`${p.position.row},${p.position.col}`, p));
+    return map;
+  }, [boardState.pieces]);
+
   useEffect(() => {
     if (pendingMove) {
       setSelectedSquare(pendingMove.from);
@@ -80,7 +87,7 @@ export const ChessBoard = memo(function ChessBoard({
       return;
     }
 
-    const piece = boardState.pieces.find(p => p.position.row === position.row && p.position.col === position.col);
+    const piece = pieceIndex.get(`${position.row},${position.col}`);
     const isSameSquare = samePosition(selectedSquare, position);
 
     if (piece && piece.color === playerColor) {
@@ -115,7 +122,7 @@ export const ChessBoard = memo(function ChessBoard({
         return;
       }
 
-      const selectedPiece = boardState.pieces.find(p => p.position.row === selectedSquare.row && p.position.col === selectedSquare.col);
+      const selectedPiece = pieceIndex.get(`${selectedSquare.row},${selectedSquare.col}`);
       if (selectedPiece?.type === ChessPieceType.PAWN && position.row === (playerColor === PlayerColor.RED ? 0 : 7)) {
         setShowPromotion(position);
         setPromotionMove(move);
@@ -132,12 +139,15 @@ export const ChessBoard = memo(function ChessBoard({
       return;
     }
     vibrateError();
-  }, [disabled, currentTurn, playerColor, boardState, selectedSquare, validMoves, onMoveSelected, playClickSound, vibrateLight, vibrateError, playKingSound, vibrateHeavy, playCaptureSound, vibrateMedium, playMoveSound, isValidChessMove, getPossibleMoves]);
+  }, [disabled, currentTurn, playerColor, boardState, pieceIndex, selectedSquare, validMoves, onMoveSelected, playClickSound, vibrateLight, vibrateError, playKingSound, vibrateHeavy, playCaptureSound, vibrateMedium, playMoveSound, isValidChessMove, getPossibleMoves]);
 
   const kingPosition = useMemo(() => {
     if (!isCheck) return null;
-    return boardState.pieces.find(p => p.type === ChessPieceType.KING && p.color === currentTurn)?.position || null;
-  }, [boardState, currentTurn, isCheck]);
+    for (const p of pieceIndex.values()) {
+      if (p.type === ChessPieceType.KING && p.color === currentTurn) return p.position;
+    }
+    return null;
+  }, [pieceIndex, currentTurn, isCheck]);
 
   const files = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
   const ranks = ['8', '7', '6', '5', '4', '3', '2', '1'];
@@ -163,7 +173,7 @@ export const ChessBoard = memo(function ChessBoard({
               const row = playerColor === PlayerColor.BLACK ? dRow : 7 - dRow;
               const col = playerColor === PlayerColor.BLACK ? 7 - dCol : dCol;
               const pos = { row, col };
-              const piece = boardState.pieces.find(p => p.position.row === row && p.position.col === col);
+              const piece = pieceIndex.get(`${row},${col}`);
               const isDark = (row + col) % 2 === 1;
               const selected = (pendingMove?.from.row === row && pendingMove?.from.col === col) || (selectedSquare?.row === row && selectedSquare?.col === col);
               const valid = (pendingMove?.to.row === row && pendingMove?.to.col === col) || validMoves.some(m => m.row === row && m.col === col);

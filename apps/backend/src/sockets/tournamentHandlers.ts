@@ -11,7 +11,7 @@ import type { ChessMove, PlayerColor } from "@playmate/shared-types";
  */
 
 const tournamentManager = new TournamentManagerService();
-const gameEngine = new TournamentGameEngine();
+export const gameEngine = new TournamentGameEngine();
 
 export function setupTournamentSocketHandlers(io: Server) {
     io.on("connection", (socketConnection: Socket) => {

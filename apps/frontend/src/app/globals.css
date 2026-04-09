@@ -809,19 +809,18 @@ a:hover {
     outline: 3px solid var(--warning);
     outline-offset: 2px;
     animation: pulse-capture 1.5s ease-in-out infinite;
+    will-change: transform;
   }
 
   @keyframes pulse-capture {
 
     0%,
     100% {
-      outline-color: var(--warning);
-      outline-width: 3px;
+      transform: scale(1);
     }
 
     50% {
-      outline-color: var(--destructive);
-      outline-width: 4px;
+      transform: scale(1.06);
     }
   }
 
@@ -992,17 +991,18 @@ a:hover {
     box-shadow: inset 0 0 0 4px rgba(239, 68, 68, 0.8);
     background: linear-gradient(to bottom right, rgba(239, 68, 68, 0.3), rgba(239, 68, 68, 0.2)) !important;
     animation: pulse-check 1s ease-in-out infinite;
+    will-change: opacity;
   }
 
   @keyframes pulse-check {
 
     0%,
     100% {
-      box-shadow: inset 0 0 0 4px rgba(239, 68, 68, 0.8);
+      opacity: 1;
     }
 
     50% {
-      box-shadow: inset 0 0 0 6px rgba(239, 68, 68, 1);
+      opacity: 0.65;
     }
   }
 
@@ -1017,9 +1017,11 @@ a:hover {
     /* 8x8 board: each square ~12vw, piece ~70% = ~8.4vw, clamped for readability */
     font-size: clamp(1.25rem, 8.5vw, 3rem);
     line-height: 1;
-    transition: all 0.2s ease;
+    transition: transform 0.15s ease, opacity 0.15s ease;
     text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
     filter: drop-shadow(0 4px 6px rgba(0, 0, 0, 0.3));
+    will-change: transform;
+    contain: layout style;
   }
 
   @media (min-width: 640px) {
@@ -1048,6 +1050,7 @@ a:hover {
   .chess-piece.pending {
     opacity: 0.6;
     animation: piece-pending 0.5s ease-in-out infinite;
+    will-change: transform, opacity;
   }
 
   @keyframes piece-pending {
@@ -1070,7 +1073,7 @@ select {
   color: var(--text-primary);
   font-weight: 500;
   padding: 0.75rem 1rem;
-  transition: all 0.2s ease;
+  transition: border-color 0.2s ease;
 }
 
 select:hover {
