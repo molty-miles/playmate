@@ -91,6 +91,10 @@ class SocketManager {
         reconnectionDelayMax: this.config.maxReconnectDelay,
         timeout: 10000,
         randomizationFactor: this.config.reconnectJitter,
+        // Prefer WebSocket directly — skips the HTTP polling handshake that adds
+        // ~1-3s of initial latency on mobile and slow connections.
+        // Falls back to polling only if WebSocket is unavailable.
+        transports: ["websocket", "polling"],
       });
 
       // CRITICAL FIX: Update state immediately so hooks get the socket instance

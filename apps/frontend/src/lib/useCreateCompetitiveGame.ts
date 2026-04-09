@@ -319,17 +319,13 @@ export function useCreateCompetitiveGame() {
         }
     }, [backendGameId, stakeAmount, step, needsApproval, approveAsync, refetchBalance, refetchAllowance, proceedToCreateGame]);
 
-    // Auto-proceed after approval
+    // Auto-proceed after approval — approval was just confirmed on-chain, no need to re-query
     useEffect(() => {
         if (isApprovalConfirmed && gameParams && step === 'approving') {
-            console.log('✅ Approval confirmed, refetching allowance and proceeding to create game');
-            // Refetch allowance to ensure it's updated before proceeding
-            refetchAllowance().then(() => {
-                console.log('✅ Allowance refetched, now proceeding to create game');
-                proceedToCreateGame();
-            });
+            console.log('✅ Approval confirmed, proceeding to create game');
+            proceedToCreateGame();
         }
-    }, [isApprovalConfirmed, gameParams, step, refetchAllowance, proceedToCreateGame]);
+    }, [isApprovalConfirmed, gameParams, step, proceedToCreateGame]);
 
     // Main function to create competitive game
     const createCompetitiveGame = useCallback(

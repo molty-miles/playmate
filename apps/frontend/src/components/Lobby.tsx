@@ -99,16 +99,26 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
 
     const handleGameCreated = (game: any) => {
       console.log("📨 Received game_created from backend:", game);
+      // Show invite code immediately — no need to wait for blockchain confirmation.
+      // The code is already in the backend record; friends can start typing it in
+      // while the host's transaction confirms on-chain.
+      if (game.matchmaking_type === "invite" && game.invite_code) {
+        setCreatedGame({
+          id: game.id,
+          invite_code: game.invite_code,
+          contract_game_id: game.contract_game_id ?? undefined,
+        });
+      }
     };
 
     const handleGameUpdated = (game: any) => {
       console.log("📨 Received game_updated from backend:", game);
-      if (game.matchmaking_type === "invite" && game.invite_code && game.contract_game_id) {
-        setCreatedGame({
-          id: game.id,
-          invite_code: game.invite_code,
-          contract_game_id: game.contract_game_id
-        });
+      if (game.matchmaking_type === "invite" && game.invite_code) {
+        // Merge contract_game_id into the already-displayed invite card
+        setCreatedGame(prev => prev
+          ? { ...prev, contract_game_id: game.contract_game_id ?? prev.contract_game_id }
+          : { id: game.id, invite_code: game.invite_code, contract_game_id: game.contract_game_id }
+        );
       }
     };
 

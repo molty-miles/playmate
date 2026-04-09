@@ -123,20 +123,26 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
     onBack();
   };
 
+  // Mobile fix: don't gate board rendering on playerColor — wagmi address loads slowly on mobile.
+  // Derive gameData as soon as game + boardState are ready; default color to RED while address resolves.
   const gameData = useMemo(() => {
-    if (!game || !boardState || !playerColor) return null;
-    const isMyTurn = currentTurn === playerColor;
+    if (!game || !boardState) return null;
+    // True once the effect above has matched address → playerColor
+    const colorConfirmed = playerColor !== null;
+    const effectiveColor = playerColor ?? PlayerColor.RED;
+    const isMyTurn = colorConfirmed && currentTurn === effectiveColor;
     const isFreePlay = game.game_mode === GameMode.FREE_PLAY;
-    const isRedPlayer = playerColor === PlayerColor.RED;
+    const isRedPlayer = effectiveColor === PlayerColor.RED;
     const didIWin = winner === (isRedPlayer ? game.player1_id : game.player2_id);
     const prizeAmount = (Number(game.stake) * 2 * 0.995) / 1_000_000 || 0;
 
     const turnIndicatorText = gameStatus === GameStatus.COMPLETED
       ? winner === null ? "MATCH DRAW" : didIWin ? "YOU WON" : "YOU LOST"
+      : !colorConfirmed && !isFreePlay ? "LOADING PLAYER..."
       : isMyTurn ? `YOUR TURN (${isRedPlayer ? "Red" : "Blue"})`
       : isFreePlay && isRedPlayer && gameStatus === GameStatus.PLAYING ? "AI THINKING..." : "OPPONENT'S TURN";
 
-    return { isMyTurn, didIWin, prizeAmount, turnIndicatorText };
+    return { isMyTurn, didIWin, prizeAmount, turnIndicatorText, effectiveColor, colorConfirmed };
   }, [game, boardState, playerColor, currentTurn, winner, gameStatus]);
 
   if (!gameData) {
@@ -150,7 +156,7 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
     );
   }
 
-  const { isMyTurn, didIWin, prizeAmount, turnIndicatorText } = gameData;
+  const { isMyTurn, didIWin, prizeAmount, turnIndicatorText, effectiveColor, colorConfirmed } = gameData;
 
   return (
     <div className="min-h-screen bg-neo-platinum pb-20 font-mono">
@@ -213,12 +219,12 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
         {/* Board */}
         <div className="relative border-4 border-neo-black bg-neo-white p-1 md:p-6 shadow-neo w-full max-w-[min(96vw,512px)] md:max-w-2xl">
           {isChessGame ? (
-            <ChessBoard boardState={boardState as ChessBoardState} currentTurn={currentTurn!} playerColor={playerColor!}
-              disabled={gameStatus !== GameStatus.PLAYING || !isMyTurn || !!pendingMove}
+            <ChessBoard boardState={boardState as ChessBoardState} currentTurn={currentTurn!} playerColor={effectiveColor}
+              disabled={gameStatus !== GameStatus.PLAYING || !isMyTurn || !!pendingMove || !colorConfirmed}
               pendingMove={pendingMove} lastMove={lastMove} onMoveSelected={(m) => m ? commitMove(m) && setPendingMove(m) : setPendingMove(null)} />
           ) : (
-            <CheckersBoard boardState={boardState as BoardState} ruleType={game?.rule_type!} currentTurn={currentTurn!} playerColor={playerColor!}
-              disabled={gameStatus !== GameStatus.PLAYING || !isMyTurn || !!pendingMove}
+            <CheckersBoard boardState={boardState as BoardState} ruleType={game?.rule_type!} currentTurn={currentTurn!} playerColor={effectiveColor}
+              disabled={gameStatus !== GameStatus.PLAYING || !isMyTurn || !!pendingMove || !colorConfirmed}
               pendingMove={pendingMove} lastMove={lastMove} activeCapturePosition={activeCapturePosition}
               onMoveSelected={(m) => m ? commitMove(m) && setPendingMove(m) : setPendingMove(null)} />
           )}
@@ -255,7 +261,7 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
       </div>
 
       {/* Modals */}
-      {gameStatus === GameStatus.COMPLETED && <GameOverModal winner={winner} didIWin={didIWin} prizeAmount={prizeAmount} contractGameId={game?.contract_game_id} playerColor={playerColor} isFreePlay={game?.game_mode === GameMode.FREE_PLAY} onReplay={handleReplay} onLobby={handleExitMatch} />}
+      {gameStatus === GameStatus.COMPLETED && <GameOverModal winner={winner} didIWin={didIWin} prizeAmount={prizeAmount} contractGameId={game?.contract_game_id} playerColor={effectiveColor} isFreePlay={game?.game_mode === GameMode.FREE_PLAY} onReplay={handleReplay} onLobby={handleExitMatch} />}
       {showForfeitDialog && <ForfeitDialog onCancel={() => setShowForfeitDialog(false)} onConfirm={() => { emit("forfeit_game", { game_id: gameId }); setShowForfeitDialog(false); }} />}
       <RematchDialog rematchRequestedBy={rematchRequestedBy} address={address} onDecline={() => { emit("decline_rematch", { game_id: gameId }); setRematchRequestedBy(null); }} onAccept={() => { emit("accept_rematch", { game_id: gameId }); setRematchRequestedBy(null); }} onCancel={() => { setRematchRequestedBy(null); handleExitMatch(); }} />
 

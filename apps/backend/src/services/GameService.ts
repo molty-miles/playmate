@@ -1,5 +1,5 @@
 import { db, games, moves, users, type Game as DBGame, type Move as DBMove } from "../db";
-import { desc, eq, or, sql, max } from "drizzle-orm";
+import { desc, eq, or, sql } from "drizzle-orm";
 import { GameEngine, getRuleConfig } from "@playmate/game-engine";
 import { ChessEngine } from "@playmate/chess-engine";
 import { GameMode, GameType, getGameTypeFromRule } from "@playmate/shared-types";
@@ -60,11 +60,23 @@ interface EngineEntry {
   gameType: GameType;
 }
 
+// Lightweight in-process cache for hot game state used during move validation.
+// Avoids a DB SELECT on every move for active competitive games.
+// Entries are evicted on game end, forfeit, or after the TTL expires.
+interface HotGameEntry {
+  game: any; // raw DB row
+  cachedAt: number;
+}
+
 export class GameService {
   private gameEngines: Map<string, EngineEntry> = new Map();
   private hasEnsuredFreePlayColumns = false;
   private ensuringFreePlaySchema: Promise<void> | null = null;
   private cleanupInterval: NodeJS.Timeout | null = null;
+
+  // In-process hot cache: game state for active competitive games
+  private hotGameCache: Map<string, HotGameEntry> = new Map();
+  private readonly HOT_GAME_CACHE_TTL = 10_000; // 10 s — evict stale entries
 
   // Memory management configuration
   // SCALED for 1000+ concurrent players on 8GB RAM server
@@ -677,8 +689,7 @@ export class GameService {
       const moveOutcome = this.calculateMoveOutcome(game, engine, move, playerColor, isChess);
       if (!moveOutcome.isValid) return moveOutcome;
 
-      const moveSequence = await this.getNextMoveSequence(gameId);
-      const result = await this.executeMoveTransaction(gameId, move, playerColor, moveOutcome, moveSequence);
+      const result = await this.executeMoveTransaction(gameId, move, playerColor, moveOutcome);
 
       return this.finalizeMove(game, engine, playerColor, isChess, moveOutcome, result.savedMove, result.nextTurn);
     } catch (error) {
@@ -691,13 +702,29 @@ export class GameService {
   }
 
   private async fetchGameForMove(gameId: string) {
+    // Serve from hot cache when available — eliminates the DB read round-trip for
+    // every move in an active competitive game.
+    const cached = this.hotGameCache.get(gameId);
+    if (cached && Date.now() - cached.cachedAt < this.HOT_GAME_CACHE_TTL) {
+      return cached.game;
+    }
+
     const [game] = await withTimeoutAndRetry(
       async () => db.select().from(games).where(eq(games.id, gameId)),
-      10000,
-      { maxAttempts: 3 },
+      3000, // Fail fast — a 10 s wait per move is unacceptable during live play
+      { maxAttempts: 2 },
       "Get game for move"
     );
+
+    if (game) {
+      this.hotGameCache.set(gameId, { game, cachedAt: Date.now() });
+    }
     return game;
+  }
+
+  /** Evict a game from the hot cache (on end, forfeit, pause, or external mutation). */
+  private evictHotGameCache(gameId: string): void {
+    this.hotGameCache.delete(gameId);
   }
 
   private validateMoveContext(game: any, userId: string): { isValid: boolean; reason?: string; playerColor?: PlayerColor } {
@@ -780,42 +807,30 @@ export class GameService {
     }
   }
 
-  private async getNextMoveSequence(gameId: string): Promise<number> {
-    const maxSequenceResult = await withTimeoutAndRetry(
-      async () =>
-        db
-          .select({ maxSeq: max(moves.move_sequence) })
-          .from(moves)
-          .where(eq(moves.game_id, gameId)),
-      10000,
-      { maxAttempts: 3 },
-      "Get move sequence"
-    );
-    return (maxSequenceResult[0]?.maxSeq ?? 0) + 1;
-  }
-
   private async executeMoveTransaction(
-    gameId: string, 
-    move: Move, 
-    playerColor: PlayerColor, 
-    outcome: any, 
-    moveSequence: number
+    gameId: string,
+    move: Move,
+    playerColor: PlayerColor,
+    outcome: any
   ) {
-    return await withTimeoutAndRetry(
+    const nextTurn = (outcome.capturesAvailable ? playerColor : (playerColor === "red" ? "black" : "red")) as PlayerColor;
+
+    const result = await withTimeoutAndRetry(
       async () =>
         db.transaction(async (tx) => {
+          // Inline the move-sequence subquery — eliminates a separate SELECT round-trip
+          // that previously added an extra DB hop before every move.
           const [savedMove] = await tx
             .insert(moves)
             .values({
               game_id: gameId,
-              move_sequence: moveSequence,
+              // Compute next sequence atomically inside the transaction
+              move_sequence: sql<number>`COALESCE((SELECT MAX(${moves.move_sequence}) FROM ${moves} WHERE ${moves.game_id} = ${gameId}), 0) + 1`,
               player_color: playerColor,
               move_data: move as unknown,
               board_state_after: outcome.newBoardState as unknown,
             })
             .returning();
-
-          const nextTurn = (outcome.capturesAvailable ? playerColor : (playerColor === "red" ? "black" : "red")) as PlayerColor;
 
           await tx
             .update(games)
@@ -833,6 +848,23 @@ export class GameService {
       { maxAttempts: 3 },
       "Save move transaction"
     );
+
+    // Update hot cache so the next move validation reads the fresh state in-process
+    const cached = this.hotGameCache.get(gameId);
+    if (cached) {
+      this.hotGameCache.set(gameId, {
+        game: {
+          ...cached.game,
+          board_state: outcome.newBoardState,
+          current_turn: nextTurn,
+          active_capture_position: outcome.capturePosition ?? null,
+          must_continue_capture: outcome.capturesAvailable ? 1 : 0,
+        },
+        cachedAt: Date.now(),
+      });
+    }
+
+    return result;
   }
 
   private async finalizeMove(
@@ -945,8 +977,9 @@ export class GameService {
       "End game transaction"
     );
 
-    // Clean up engine from memory
+    // Clean up engine and hot game cache from memory
     this.removeEngine(gameId);
+    this.evictHotGameCache(gameId);
 
     // Invalidate all caches related to this game (game, active games, and user stats)
     await redisService.invalidateGameRelated(gameId, game.player1_id, game.player2_id || undefined);
@@ -1100,6 +1133,7 @@ export class GameService {
         .returning();
 
       logger.info(`Game paused: ${gameId} by user ${userId}`);
+      this.evictHotGameCache(gameId);
 
       return this.toGame(updatedGame);
     } catch (error) {
@@ -1140,6 +1174,7 @@ export class GameService {
         .returning();
 
       logger.info(`Game resumed: ${gameId} by user ${userId}`);
+      this.evictHotGameCache(gameId);
 
       return this.toGame(updatedGame);
     } catch (error) {
