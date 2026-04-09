@@ -1,16 +1,15 @@
 import React from 'react';
-import { Card } from "@/components/ui/card";
 
 export const LoadingWave = () => {
-  const dots = [
-    { color: "#FFB7B2", delay: "0s" },
-    { color: "#B5EAD7", delay: "0.1s" },
-    { color: "#E0D890", delay: "0.2s" },
-    { color: "#96CED8", delay: "0.3s" },
+  const squares = [
+    { bg: "bg-neo-black", delay: "0s" },
+    { bg: "bg-[var(--brown-primary)]", delay: "0.1s" },
+    { bg: "bg-neo-black", delay: "0.2s" },
+    { bg: "bg-[var(--brown-primary)]", delay: "0.3s" },
   ];
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/overlay backdrop-blur-sm p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-neo-black/60 p-4">
       <style>
         {`
           @keyframes bounceWave {
@@ -23,27 +22,26 @@ export const LoadingWave = () => {
           }
         `}
       </style>
-      <Card className="p-8 w-full max-w-sm flex flex-col items-center justify-center gap-8 bg-card border-border shadow-2xl">
-        <div className="flex items-center gap-4 h-12">
-          {dots.map((dot, index) => (
+      <div className="border-2 border-neo-black bg-neo-white p-8 shadow-neo w-full max-w-sm flex flex-col items-center justify-center gap-8 font-mono">
+        <div className="flex items-center gap-3 h-12">
+          {squares.map((sq, index) => (
             <div
               key={index}
-              className="w-5 h-5 rounded-full"
+              className={`w-5 h-5 ${sq.bg}`}
               style={{
-                backgroundColor: dot.color,
                 animation: "bounceWave 1s ease-in-out infinite",
-                animationDelay: dot.delay,
+                animationDelay: sq.delay,
               }}
             />
           ))}
         </div>
         <div className="text-center space-y-2">
-          <h3 className="text-xl font-bold tracking-tight">Game Created!</h3>
-          <p className="text-muted-foreground text-sm">
+          <h3 className="text-xl font-bold uppercase tracking-wider text-neo-black">Game Created!</h3>
+          <p className="text-sm text-neo-black/60 normal-case">
             Waiting for an opponent to join...
           </p>
         </div>
-      </Card>
+      </div>
     </div>
   );
 };
