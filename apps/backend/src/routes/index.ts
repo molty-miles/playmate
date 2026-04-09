@@ -529,11 +529,12 @@ apiRouter.post("/games/:gameId/sign-result", async (req, res, next) => {
     try {
       const { createPublicClient, http } = await import('viem');
       const { baseSepolia } = await import('viem/chains');
-      const { CHECKERS_ESCROW_V4_ABI } = await import('@playmate/shared-types');
+      const { CHECKERS_ESCROW_V4_ABI, GameState } = await import('@playmate/shared-types');
 
+      const rpcUrl = process.env.RPC_URL;
       const client = createPublicClient({
         chain: baseSepolia,
-        transport: http(),
+        transport: http(rpcUrl),
       });
 
       const onChainGame = await client.readContract({
@@ -559,9 +560,16 @@ apiRouter.post("/games/:gameId/sign-result", async (req, res, next) => {
         throw new AppError(400, "Contract game ID validation failed - host mismatch");
       }
 
-      // Verify game is in PLAYING state on-chain
-      if (onChainGame.state !== 2) { // 2 = PLAYING
-        throw new AppError(400, `Game is not in PLAYING state on-chain (state: ${onChainGame.state})`);
+      const onChainState = Number(onChainGame.state);
+
+      // If already settled on-chain, no need to sign again
+      if (onChainState === GameState.COMPLETED) {
+        throw new AppError(400, "Game has already been settled on-chain");
+      }
+
+      // Verify game is in PLAYING state on-chain (required to accept settlement)
+      if (onChainState !== GameState.PLAYING) {
+        throw new AppError(400, `Game is not in a settleable state on-chain (state: ${onChainState})`);
       }
 
       logger.info('Contract game ID validated successfully', {
@@ -572,7 +580,7 @@ apiRouter.post("/games/:gameId/sign-result", async (req, res, next) => {
     } catch (error) {
       if (error instanceof AppError) throw error;
       logger.error('Failed to validate contract game ID', { error });
-      throw new AppError(500, 'Failed to validate on-chain game state');
+      throw new AppError(500, `Failed to validate on-chain game state: ${error instanceof Error ? error.message : 'Unknown error'}`);
     }
 
     // Import GameResultSigner dynamically to avoid circular dependencies
