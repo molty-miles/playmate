@@ -58,6 +58,8 @@ const config: Config = {
         'neo-black': 'var(--neo-black)',
         'neo-white': 'var(--neo-white)',
         'neo-platinum': 'var(--neo-platinum)',
+        'brand-brown': 'var(--brown-primary)',
+        'brand-brown-hover': 'var(--brown-hover)',
       },
       boxShadow: {
         soft: "var(--shadow-soft)",

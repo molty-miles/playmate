@@ -283,7 +283,7 @@ export function ChessLobby({ onGameCreated, onGameJoined }: ChessLobbyProps) {
         <BrutalistButton
           onClick={handleCreateGame}
           disabled={isCreating || !isConnected}
-          className="w-full h-14 mt-4 text-lg bg-[#22c55e] text-white hover:bg-[#15803d]"
+          className="w-full h-14 mt-4 text-lg bg-[var(--success)] text-white border-[#15803d] hover:bg-[#15803d]"
         >
           {isCreating ? (
             <>

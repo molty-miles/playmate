@@ -6,7 +6,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 const choiceChipVariants = cva(
-  "inline-flex items-center justify-center whitespace-nowrap rounded-full border font-semibold transition-all duration-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-[color:var(--surface-base)] disabled:pointer-events-none disabled:opacity-50",
+  "inline-flex items-center justify-center whitespace-nowrap border-2 font-mono text-sm font-bold uppercase tracking-wider transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neo-black focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50",
   {
     variants: {
       tone: {
@@ -15,45 +15,46 @@ const choiceChipVariants = cva(
         amber: "",
       },
       state: {
-        selected: "text-white",
-        unselected: "text-[color:var(--text-primary)]",
+        selected: "text-neo-white",
+        unselected: "text-neo-black",
       },
       size: {
-        sm: "h-9 px-3 text-sm",
+        sm: "h-9 px-3 text-xs",
         md: "h-10 px-4 text-sm",
       },
     },
     compoundVariants: [
+      // Unselected: outlined neo
       {
         tone: "neutral",
         state: "unselected",
-        class: "glass-neutral border-white/10 hover:bg-white/15",
+        class: "border-neo-black bg-neo-white hover:bg-neo-platinum",
       },
       {
         tone: "emerald",
         state: "unselected",
-        class: "glass-neutral border-white/10 hover:border-emerald-400/30 hover:bg-white/15",
+        class: "border-neo-black bg-neo-white hover:bg-neo-platinum",
       },
       {
         tone: "amber",
         state: "unselected",
-        class: "glass-neutral border-white/10 hover:border-amber-400/30 hover:bg-white/15",
+        class: "border-neo-black bg-neo-white hover:bg-neo-platinum",
       },
+      // Selected: solid fill, neo shadow
       {
         tone: "neutral",
         state: "selected",
-        class: "glass-selected border-white/20 shadow-soft",
+        class: "border-neo-black bg-neo-black shadow-neo-sm",
       },
       {
         tone: "emerald",
         state: "selected",
-        class: "bg-emerald-600 text-white border-emerald-500 shadow-md shadow-emerald-900/20 hover:bg-emerald-500",
+        class: "border-[#15803d] bg-[var(--success)] shadow-[2px_2px_0px_0px_#15803d]",
       },
       {
         tone: "amber",
         state: "selected",
-        class:
-          "bg-[#8B4513] text-white border-[#A0522D] shadow-md shadow-orange-900/20 hover:bg-[#A0522D]",
+        class: "border-neo-black bg-[var(--brown-primary)] shadow-neo-sm",
       },
     ],
     defaultVariants: {

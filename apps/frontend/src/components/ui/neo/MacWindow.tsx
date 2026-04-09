@@ -49,9 +49,6 @@ export const MacWindow: React.FC<MacWindowProps> = ({
         </div>
       </div>
 
-      {/* Pinstripe Header Area (Decorative) */}
-      <div className="h-4 w-full border-b-2 border-neo-black bg-[repeating-linear-gradient(45deg,#000,#000_1px,#fff_1px,#fff_4px)] opacity-20"></div>
-
       {/* Content */}
       <div className="flex-1 p-4">{children}</div>
     </div>

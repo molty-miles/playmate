@@ -208,76 +208,36 @@ export function Dashboard() {
     <div className="max-w-6xl mx-auto space-y-6">
       {/* Hero Stats Grid */}
       {!isMobile && (
-        <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-0 border-2 border-neo-black">
           {/* Total Wins */}
-          <div className="glass rounded-2xl p-6 hover:scale-105 transition-transform">
-            <div className="flex items-center justify-between mb-4">
-              <div className="w-12 h-12 rounded-xl flex items-center justify-center"
-                style={{ background: 'var(--success)' }}>
-                <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M2,12V20A2,2 0 0,0 4,22H20A2,2 0 0,0 22,20V12A1,1 0 0,0 21,11H3A1,1 0 0,0 2,12M6,14H18V17H6V14M7,2H9V5H15V2H17V5A2,2 0 0,1 15,7H9A2,2 0 0,1 7,5V2M11,8H13A1,1 0 0,1 14,9V10H10V9A1,1 0 0,1 11,8Z" />
-                </svg>
-              </div>
-            </div>
-            <p className="text-3xl font-bold mb-1" style={{ color: 'var(--text-primary)' }}>
+          <div className="border-r-0 border-b-0 lg:border-r-2 border-neo-black p-6 bg-neo-white hover:-translate-y-0.5 hover:shadow-neo transition-all duration-150">
+            <p className="font-mono text-xs font-bold uppercase tracking-wider text-neo-black/50 mb-3">Total Wins</p>
+            <p className="text-4xl font-black font-mono text-neo-black">
               {stats.totalWins}
-            </p>
-            <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-              Total Wins
             </p>
           </div>
 
           {/* Total Losses */}
-          <div className="glass rounded-2xl p-6 hover:scale-105 transition-transform">
-            <div className="flex items-center justify-between mb-4">
-              <div className="w-12 h-12 rounded-xl flex items-center justify-center"
-                style={{ background: 'var(--error)' }}>
-                <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,4A8,8 0 0,1 20,12A8,8 0 0,1 12,20A8,8 0 0,1 4,12A8,8 0 0,1 12,4M12,6A6,6 0 0,0 6,12A6,6 0 0,0 12,18A6,6 0 0,0 18,12A6,6 0 0,0 12,6M12,8A4,4 0 0,1 16,12A4,4 0 0,1 12,16A4,4 0 0,1 8,12A4,4 0 0,1 12,8M12,10A2,2 0 0,0 10,12A2,2 0 0,0 12,14A2,2 0 0,0 14,12A2,2 0 0,0 12,10Z" />
-                </svg>
-              </div>
-            </div>
-            <p className="text-3xl font-bold mb-1" style={{ color: 'var(--text-primary)' }}>
+          <div className="border-b-2 lg:border-b-0 lg:border-r-2 border-neo-black p-6 bg-neo-white hover:-translate-y-0.5 hover:shadow-neo transition-all duration-150">
+            <p className="font-mono text-xs font-bold uppercase tracking-wider text-neo-black/50 mb-3">Total Losses</p>
+            <p className="text-4xl font-black font-mono text-neo-black">
               {stats.totalLosses}
-            </p>
-            <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-              Total Losses
             </p>
           </div>
 
           {/* Win Rate */}
-          <div className="glass rounded-2xl p-6 hover:scale-105 transition-transform">
-            <div className="flex items-center justify-between mb-4">
-              <div className="w-12 h-12 rounded-xl flex items-center justify-center"
-                style={{ background: 'var(--info)' }}>
-                <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M16,6L18.29,8.29L13.41,13.17L9.41,9.17L2,16.59L3.41,18L9.41,12L13.41,16L19.71,9.71L22,12V6H16Z" />
-                </svg>
-              </div>
-            </div>
-            <p className="text-3xl font-bold mb-1" style={{ color: 'var(--text-primary)' }}>
+          <div className="border-r-2 border-neo-black p-6 bg-neo-white hover:-translate-y-0.5 hover:shadow-neo transition-all duration-150">
+            <p className="font-mono text-xs font-bold uppercase tracking-wider text-neo-black/50 mb-3">Win Rate</p>
+            <p className="text-4xl font-black font-mono text-neo-black">
               {stats.totalGames > 0 ? Math.round((stats.totalWins / stats.totalGames) * 100) : 0}%
-            </p>
-            <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-              Win Rate
             </p>
           </div>
 
           {/* Total Earnings */}
-          <div className="glass rounded-2xl p-6 hover:scale-105 transition-transform">
-            <div className="flex items-center justify-between mb-4">
-              <div className="w-12 h-12 rounded-xl flex items-center justify-center"
-                style={{ background: 'var(--btn-primary-bg)' }}>
-                <svg className="w-6 h-6 text-white" fill="currentColor" viewBox="0 0 24 24">
-                  <path d="M5,16L3,5L8.5,10L12,4L15.5,10L21,5L19,16H5M19,19A1,1 0 0,1 18,20H6A1,1 0 0,1 5,19V18H19V19Z" />
-                </svg>
-              </div>
-            </div>
-            <p className="text-3xl font-bold mb-1" style={{ color: 'var(--text-primary)' }}>
+          <div className="p-6 bg-[var(--brown-primary)] hover:-translate-y-0.5 hover:shadow-neo transition-all duration-150">
+            <p className="font-mono text-xs font-bold uppercase tracking-wider text-white/70 mb-3">Total Earnings</p>
+            <p className="text-4xl font-black font-mono text-white">
               ${(stats.totalEarned / 1_000_000).toFixed(1)}K
-            </p>
-            <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
-              Total Earnings
             </p>
           </div>
         </div>
@@ -337,14 +297,14 @@ export function Dashboard() {
                 ))}
               </div>
 
-              <div className="grid grid-cols-2 gap-2 p-1.5 rounded-2xl bg-gradient-to-br from-muted/60 to-muted/40 border border-border/20 shadow-[0_2px_8px_rgba(0,0,0,0.06),inset_0_1px_0_rgba(255,255,255,0.1)] dark:shadow-[0_2px_8px_rgba(0,0,0,0.3),inset_0_1px_0_rgba(255,255,255,0.05)] backdrop-blur-xl">
+              <div className="flex gap-0 border-2 border-neo-black">
                 <button
                   type="button"
                   className={cn(
-                    "rounded-xl px-4 py-3 text-sm font-bold transition-all duration-300",
+                    "flex-1 px-4 py-2.5 font-mono text-sm font-bold uppercase tracking-wider border-r-2 border-neo-black transition-all duration-150",
                     activeMobileTab === "achievements"
-                      ? "bg-gradient-to-br from-background to-background border border-border/10 text-[color:var(--text-primary)] shadow-[0_4px_12px_rgba(0,0,0,0.08),inset_0_1px_2px_rgba(255,255,255,0.15)] dark:shadow-[0_4px_12px_rgba(0,0,0,0.4),inset_0_1px_2px_rgba(255,255,255,0.1)] scale-105"
-                      : "text-[color:var(--text-muted)] hover:text-[color:var(--text-primary)] hover:bg-background/30"
+                      ? "bg-neo-black text-neo-white"
+                      : "bg-neo-white text-neo-black hover:bg-neo-platinum"
                   )}
                   onClick={() => setActiveMobileTab("achievements")}
                 >
@@ -353,10 +313,10 @@ export function Dashboard() {
                 <button
                   type="button"
                   className={cn(
-                    "rounded-xl px-4 py-3 text-sm font-bold transition-all duration-300",
+                    "flex-1 px-4 py-2.5 font-mono text-sm font-bold uppercase tracking-wider transition-all duration-150",
                     activeMobileTab === "recent"
-                      ? "bg-gradient-to-br from-background to-background border border-border/10 text-[color:var(--text-primary)] shadow-[0_4px_12px_rgba(0,0,0,0.08),inset_0_1px_2px_rgba(255,255,255,0.15)] dark:shadow-[0_4px_12px_rgba(0,0,0,0.4),inset_0_1px_2px_rgba(255,255,255,0.1)] scale-105"
-                      : "text-[color:var(--text-muted)] hover:text-[color:var(--text-primary)] hover:bg-background/30"
+                      ? "bg-neo-black text-neo-white"
+                      : "bg-neo-white text-neo-black hover:bg-neo-platinum"
                   )}
                   onClick={() => setActiveMobileTab("recent")}
                 >
@@ -577,7 +537,7 @@ export function Dashboard() {
       ) : (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Achievement Badges */}
-          <div className="glass rounded-2xl p-6">
+          <div className="border-2 border-neo-black bg-neo-white p-6 shadow-neo">
             <div className="flex items-center justify-between mb-6">
               <h2 className="text-2xl font-display font-bold" style={{ color: 'var(--text-primary)' }}>
                 Achievements
@@ -637,7 +597,7 @@ export function Dashboard() {
           </div>
 
           {/* Recent Matches */}
-          <div className="glass rounded-2xl p-6">
+          <div className="border-2 border-neo-black bg-neo-white p-6 shadow-neo">
             <h2 className="text-2xl font-display font-bold mb-6" style={{ color: 'var(--text-primary)' }}>
               Recent Matches
             </h2>

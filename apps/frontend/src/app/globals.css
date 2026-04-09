@@ -48,10 +48,11 @@
   --surface-contrast: oklch(0.145 0 0);
 
   /* Neo-Brutalist Colors - Light */
-  --neo-black: #000000;
-  --neo-white: #FFFFFF;
-  --neo-platinum: #E1E1E1;
-  --neo-shadow-color: rgba(0, 0, 0, 1);
+  /* Tinted toward brand brown (hue 55) for subconscious warmth */
+  --neo-black: oklch(0.12 0.012 55);
+  --neo-white: oklch(0.98 0.005 55);
+  --neo-platinum: oklch(0.91 0.008 55);
+  --neo-shadow-color: oklch(0.12 0.012 55);
 
   /* Glass effects - polished and vibrant */
   --glass-bg: rgba(255, 255, 255, 0.85);
@@ -147,11 +148,11 @@
   --surface-elevated: oklch(0.269 0 0);
   --surface-contrast: oklch(0.985 0 0);
 
-  /* Neo-Brutalist Colors - Dark */
-  --neo-black: #FFFFFF; /* Inverted borders */
-  --neo-white: #121212; /* Dark background */
-  --neo-platinum: #2A2A2A; /* Darker grey */
-  --neo-shadow-color: rgba(255, 255, 255, 0.2); /* Subtle white glow/shadow */
+  /* Neo-Brutalist Colors - Dark (inverted, still warm-tinted) */
+  --neo-black: oklch(0.97 0.005 55); /* Inverted borders - warm white */
+  --neo-white: oklch(0.14 0.012 55); /* Dark background - warm dark */
+  --neo-platinum: oklch(0.22 0.008 55); /* Darker grey - warm */
+  --neo-shadow-color: oklch(0.97 0.005 55 / 0.25); /* Subtle warm white glow */
 
   --glass-bg: rgba(37, 37, 37, 0.85);
   --glass-border: rgba(255, 255, 255, 0.1);

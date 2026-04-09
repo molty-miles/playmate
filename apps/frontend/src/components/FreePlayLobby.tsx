@@ -28,7 +28,7 @@ const DIFFICULTY_OPTIONS = [
     value: AIDifficulty.EASY,
     label: "Easy",
     description: "Great for learning the basics.",
-    selectedClass: "bg-[#8B4513] text-white shadow-lg shadow-[#8B4513]/40 hover:bg-[#A0522D]/90",
+    selectedClass: "bg-[var(--brown-primary)] text-white border-neo-black shadow-neo-sm hover:bg-[var(--brown-hover)]",
   },
   {
     value: AIDifficulty.MEDIUM,
