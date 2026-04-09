@@ -57,11 +57,11 @@ export function TournamentLobby({ onTournamentSelected }: TournamentLobbyProps) 
 
     const getStatusBadge = (status: Tournament["status"]) => {
         const variants: Record<Tournament["status"], { label: string; className: string }> = {
-            registration: { label: "OPEN", className: "bg-green-300 text-neo-black" },
-            running: { label: "LIVE", className: "bg-blue-300 text-neo-black" },
-            finalized: { label: "ENDED", className: "bg-gray-300 text-gray-600" },
-            completed: { label: "DONE", className: "bg-purple-300 text-neo-black" },
-            cancelled: { label: "VOID", className: "bg-red-300 text-neo-black" },
+            registration: { label: "OPEN", className: "bg-[var(--success)] text-white" },
+            running: { label: "LIVE", className: "bg-[var(--info)] text-white" },
+            finalized: { label: "ENDED", className: "bg-neo-platinum text-neo-black/60" },
+            completed: { label: "DONE", className: "bg-neo-platinum text-neo-black/60" },
+            cancelled: { label: "VOID", className: "bg-[var(--error)] text-white" },
         };
 
         const variant = variants[status];
@@ -100,14 +100,14 @@ export function TournamentLobby({ onTournamentSelected }: TournamentLobbyProps) 
             <div className="flex items-center justify-between border-b-2 border-neo-black pb-4">
                 <div>
                     <h2 className="text-lg font-bold uppercase tracking-wider">Tournament List</h2>
-                    <p className="text-xs text-gray-600">Swiss System • 5m Timer</p>
+                    <p className="text-xs text-neo-black/60">Swiss System • 5m Timer</p>
                 </div>
                 <CreateTournamentWizard />
             </div>
 
             {/* Error Display */}
             {error && (
-                <div className="border-2 border-red-500 bg-red-100 p-3 text-sm font-bold text-red-700">
+                <div className="border-2 border-neo-black bg-[var(--error)]/10 p-3 text-sm font-bold text-neo-black">
                     ERROR: {error instanceof Error ? error.message : "Failed to load"}
                 </div>
             )}
@@ -145,8 +145,8 @@ export function TournamentLobby({ onTournamentSelected }: TournamentLobbyProps) 
                     </div>
                 ) : tournaments.length === 0 ? (
                     <div className="flex flex-col items-center justify-center py-12 border-2 border-dashed border-neo-black bg-neo-white">
-                        <Trophy className="h-10 w-10 text-gray-400 mb-2" />
-                        <p className="text-xs font-bold text-gray-500">NO TOURNAMENTS FOUND</p>
+                        <Trophy className="h-10 w-10 text-neo-black/40 mb-2" />
+                        <p className="text-xs font-bold text-neo-black/50">NO TOURNAMENTS FOUND</p>
                     </div>
                 ) : (
                     tournaments.map((tournament) => (

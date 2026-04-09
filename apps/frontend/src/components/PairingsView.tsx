@@ -65,10 +65,10 @@ export function PairingsView({ tournamentId, onMatchSelected }: PairingsViewProp
 
     const getResultBadge = (result: Match["result"]) => {
         const variants: Record<Match["result"], { label: string; className: string }> = {
-            pending: { label: "Pending", className: "bg-yellow-500/20 text-yellow-400 border-yellow-500/30" },
-            player_a_wins: { label: "White Wins", className: "bg-blue-500/20 text-blue-400 border-blue-500/30" },
-            player_b_wins: { label: "Black Wins", className: "bg-purple-500/20 text-purple-400 border-purple-500/30" },
-            draw: { label: "Draw", className: "bg-gray-500/20 text-gray-400 border-gray-500/30" },
+            pending: { label: "Pending", className: "bg-[var(--warning)]/20 text-neo-black border-neo-black/20" },
+            player_a_wins: { label: "White Wins", className: "bg-[var(--info)]/20 text-neo-black border-neo-black/20" },
+            player_b_wins: { label: "Black Wins", className: "bg-neo-platinum text-neo-black border-neo-black/20" },
+            draw: { label: "Draw", className: "bg-neo-platinum text-neo-black/60 border-neo-black/20" },
         };
 
         const variant = variants[result];
