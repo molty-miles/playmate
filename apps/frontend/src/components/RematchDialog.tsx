@@ -1,7 +1,6 @@
 "use client";
 
 import { BrutalistButton } from "@/components/ui/neo/BrutalistButton";
-import { MacWindow } from "@/components/ui/neo/MacWindow";
 import { Loader2 } from "lucide-react";
 
 interface RematchDialogProps {
@@ -25,39 +24,50 @@ export function RematchDialog({
 
   if (isIRequested) {
     return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-        <MacWindow title="STATUS" className="w-full max-w-md bg-neo-white">
-          <div className="text-center space-y-4">
-            <div className="flex items-center justify-center gap-3">
-              <Loader2 className="h-6 w-6 animate-spin" />
-              <span className="font-bold uppercase">WAITING FOR OPPONENT...</span>
-            </div>
-            <BrutalistButton className="w-full mt-4" onClick={onCancel}>
+      <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center p-4 bg-neo-black/60">
+        <div className="w-full max-w-sm border-2 border-neo-black bg-neo-white shadow-[6px_6px_0px_0px_var(--neo-black)] font-mono overflow-hidden">
+          <div className="bg-neo-black text-neo-white px-6 py-3 flex items-center gap-3">
+            <Loader2 className="h-4 w-4 animate-spin flex-shrink-0" />
+            <span className="text-xs font-bold uppercase tracking-[0.2em]">Rematch Requested</span>
+          </div>
+          <div className="px-6 py-5 space-y-4">
+            <p className="font-sans text-sm text-neo-black/70">
+              Waiting for your opponent to accept...
+            </p>
+            <BrutalistButton className="w-full h-12 text-sm" onClick={onCancel}>
               CANCEL REQUEST
             </BrutalistButton>
           </div>
-        </MacWindow>
+        </div>
       </div>
     );
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-      <MacWindow title="INCOMING TRANSMISSION" className="w-full max-w-md bg-neo-white">
-        <div className="text-center space-y-4">
-          <h3 className="font-bold uppercase text-lg">REMATCH REQUESTED</h3>
-          <p className="font-mono text-sm">Opponent wants to run it back.</p>
-
-          <div className="flex gap-3">
-            <BrutalistButton className="flex-1 bg-neo-white" onClick={onDecline}>
-              DECLINE
-            </BrutalistButton>
-            <BrutalistButton className="flex-1 bg-neo-black text-neo-white" onClick={onAccept}>
-              ACCEPT
-            </BrutalistButton>
-          </div>
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center p-4 bg-neo-black/60">
+      <div className="w-full max-w-sm border-2 border-neo-black bg-neo-white shadow-[6px_6px_0px_0px_var(--neo-black)] font-mono overflow-hidden">
+        <div className="bg-[var(--brown-primary)] text-white px-6 py-3">
+          <span className="text-xs font-bold uppercase tracking-[0.2em]">Run It Back?</span>
         </div>
-      </MacWindow>
+        <div className="px-6 py-5 space-y-1 border-b-2 border-neo-black">
+          <p className="text-base font-bold text-neo-black uppercase">Rematch Requested</p>
+          <p className="font-sans text-xs text-neo-black/60">Your opponent wants another game. Same rules, same stake.</p>
+        </div>
+        <div className="flex gap-0">
+          <BrutalistButton
+            className="flex-1 border-0 border-r-2 border-neo-black rounded-none h-14 text-sm bg-neo-white"
+            onClick={onDecline}
+          >
+            DECLINE
+          </BrutalistButton>
+          <BrutalistButton
+            className="flex-1 border-0 rounded-none h-14 text-sm bg-neo-black text-neo-white hover:bg-neo-black/80"
+            onClick={onAccept}
+          >
+            ACCEPT
+          </BrutalistButton>
+        </div>
+      </div>
     </div>
   );
 }

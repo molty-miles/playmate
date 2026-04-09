@@ -53,12 +53,12 @@ export function Settings() {
     return (
         <div className="border-2 border-neo-black bg-neo-white p-6 shadow-neo">
             <div className="flex items-center gap-4 mb-6">
-                <div className="w-12 h-12 border-2 border-neo-black bg-gray-200 dark:bg-gray-800 flex items-center justify-center shadow-neo-sm">
+                <div className="w-12 h-12 border-2 border-neo-black bg-neo-platinum flex items-center justify-center shadow-neo-sm">
                     <SettingsIcon className="w-6 h-6 text-neo-black" />
                 </div>
                 <div>
                     <h3 className="font-mono font-bold text-lg uppercase text-neo-black">Settings</h3>
-                    <p className="font-mono text-xs text-gray-600 dark:text-gray-400">Preferences and account options</p>
+                    <p className="font-mono text-xs text-neo-black/60">Preferences and account options</p>
                 </div>
             </div>
 
@@ -66,14 +66,14 @@ export function Settings() {
                 {/* Account Info */}
                 {authenticated && loginMethod && (
                     <div className="p-4 border-2 border-neo-black bg-neo-platinum mb-6">
-                        <p className="font-mono text-[10px] text-gray-500 dark:text-gray-400 uppercase font-bold mb-2">Logged in with</p>
+                        <p className="font-mono text-[10px] text-neo-black/50 uppercase font-bold mb-2">Logged in with</p>
                         <div className="flex items-center gap-2 text-neo-black">
                             {loginMethod.icon}
                             <span className="font-mono text-sm font-bold uppercase">
                                 {loginMethod.label}
                             </span>
                             {user?.email?.address && (
-                                <span className="font-mono text-xs text-gray-600 dark:text-gray-400">
+                                <span className="font-mono text-xs text-neo-black/60">
                                     ({user.email.address})
                                 </span>
                             )}
@@ -87,21 +87,21 @@ export function Settings() {
                     className="w-full flex items-center justify-between p-4 border-2 border-neo-black bg-neo-white hover:bg-neo-platinum transition-all active:translate-y-1 active:shadow-none shadow-neo-sm"
                 >
                     <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 flex items-center justify-center border-2 border-neo-black bg-yellow-200 dark:bg-yellow-800">
+                        <div className="w-8 h-8 flex items-center justify-center border-2 border-neo-black bg-[var(--warning)]/40">
                             {soundEnabled ? (
                                 <Volume2 className="w-4 h-4 text-neo-black" />
                             ) : (
-                                <VolumeX className="w-4 h-4 text-gray-500 dark:text-gray-400" />
+                                <VolumeX className="w-4 h-4 text-neo-black/50" />
                             )}
                         </div>
                         <div className="text-left">
                             <p className="font-mono text-sm font-bold text-neo-black uppercase">Sound Effects</p>
-                            <p className="font-mono text-[10px] text-gray-500 dark:text-gray-400">Game sounds and music</p>
+                            <p className="font-mono text-[10px] text-neo-black/50">Game sounds and music</p>
                         </div>
                     </div>
                     <div className={cn(
                         "w-12 h-6 border-2 border-neo-black transition-colors relative",
-                        soundEnabled ? "bg-green-400 dark:bg-green-600" : "bg-gray-200 dark:bg-gray-700"
+                        soundEnabled ? "bg-[var(--success)]" : "bg-neo-platinum"
                     )}>
                         <div className={cn(
                             "absolute w-4 h-4 border-2 border-neo-black bg-neo-white top-0.5 transition-transform",
@@ -116,21 +116,21 @@ export function Settings() {
                     className="w-full flex items-center justify-between p-4 border-2 border-neo-black bg-neo-white hover:bg-neo-platinum transition-all active:translate-y-1 active:shadow-none shadow-neo-sm"
                 >
                     <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 flex items-center justify-center border-2 border-neo-black bg-blue-200 dark:bg-blue-800">
+                        <div className="w-8 h-8 flex items-center justify-center border-2 border-neo-black bg-[var(--info)]/20">
                             {notificationsEnabled ? (
                                 <Bell className="w-4 h-4 text-neo-black" />
                             ) : (
-                                <BellOff className="w-4 h-4 text-gray-500 dark:text-gray-400" />
+                                <BellOff className="w-4 h-4 text-neo-black/50" />
                             )}
                         </div>
                         <div className="text-left">
                             <p className="font-mono text-sm font-bold text-neo-black uppercase">Notifications</p>
-                            <p className="font-mono text-[10px] text-gray-500 dark:text-gray-400">Game invites and updates</p>
+                            <p className="font-mono text-[10px] text-neo-black/50">Game invites and updates</p>
                         </div>
                     </div>
                     <div className={cn(
                         "w-12 h-6 border-2 border-neo-black transition-colors relative",
-                        notificationsEnabled ? "bg-green-400 dark:bg-green-600" : "bg-gray-200 dark:bg-gray-700"
+                        notificationsEnabled ? "bg-[var(--success)]" : "bg-neo-platinum"
                     )}>
                         <div className={cn(
                             "absolute w-4 h-4 border-2 border-neo-black bg-neo-white top-0.5 transition-transform",
@@ -145,7 +145,7 @@ export function Settings() {
                     className="w-full flex items-center justify-between p-4 border-2 border-neo-black bg-neo-white hover:bg-neo-platinum transition-all active:translate-y-1 active:shadow-none shadow-neo-sm"
                 >
                     <div className="flex items-center gap-3">
-                        <div className="w-8 h-8 flex items-center justify-center border-2 border-neo-black bg-purple-200 dark:bg-purple-800">
+                        <div className="w-8 h-8 flex items-center justify-center border-2 border-neo-black bg-neo-platinum">
                              {theme === "dark" ? (
                                 <Moon className="w-4 h-4 text-neo-black" />
                             ) : (
@@ -154,7 +154,7 @@ export function Settings() {
                         </div>
                         <div className="text-left">
                             <p className="font-mono text-sm font-bold text-neo-black uppercase">Appearance</p>
-                            <p className="font-mono text-[10px] text-gray-500 dark:text-gray-400">
+                            <p className="font-mono text-[10px] text-neo-black/50">
                                 {theme === "dark" ? "Dark mode" : "Light mode"}
                             </p>
                         </div>
@@ -168,7 +168,7 @@ export function Settings() {
                 {/* Logout */}
                 {authenticated && (
                     <BrutalistButton
-                        className="w-full justify-start gap-3 p-4 h-auto bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400 border-red-900 hover:bg-red-200 dark:hover:bg-red-900/50"
+                        className="w-full justify-start gap-3 p-4 h-auto bg-[var(--error)]/10 text-[var(--error)] border-neo-black hover:bg-[var(--error)]/20"
                         onClick={handleLogout}
                         disabled={isLoggingOut}
                     >

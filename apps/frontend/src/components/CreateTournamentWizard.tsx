@@ -548,8 +548,8 @@ export function CreateTournamentWizard() {
                                             className={cn(
                                                 "cursor-pointer transition-all duration-200 border-2 p-2 text-center hover:-translate-y-0.5",
                                                 formData.gameType === "checkers"
-                                                    ? "border-neo-black bg-[#8B4513] text-white shadow-neo-sm"
-                                                    : "border-gray-300 bg-neo-white hover:border-gray-500 dark:border-gray-600"
+                                                    ? "border-neo-black bg-[var(--brown-primary)] text-white shadow-neo-sm"
+                                                    : "border-neo-black/30 bg-neo-white hover:border-neo-black"
                                             )}
                                             onClick={() => setFormData({ ...formData, gameType: "checkers" })}
                                         >
@@ -560,8 +560,8 @@ export function CreateTournamentWizard() {
                                             className={cn(
                                                 "cursor-pointer transition-all duration-200 border-2 p-2 text-center hover:-translate-y-0.5",
                                                 formData.gameType === "chess"
-                                                    ? "border-neo-black bg-[#22c55e] text-white shadow-neo-sm"
-                                                    : "border-gray-300 bg-neo-white hover:border-gray-500 dark:border-gray-600"
+                                                    ? "border-[#15803d] bg-[var(--success)] text-white shadow-[2px_2px_0px_0px_#15803d]"
+                                                    : "border-neo-black/30 bg-neo-white hover:border-neo-black"
                                             )}
                                             onClick={() => setFormData({ ...formData, gameType: "chess" })}
                                         >

@@ -7,168 +7,178 @@ import type { CallBackProps, Step, Styles } from "react-joyride";
 // Dynamically import Joyride to avoid SSR issues
 const Joyride = dynamic(() => import("react-joyride"), { ssr: false });
 
-const TOUR_STORAGE_KEY = "product_tour_completed";
+const TOUR_STORAGE_KEY = "product_tour_v2_completed";
 
-// Custom styles for the tour tooltips with glassmorphism
+// Neo-brutalist tour styles — hard borders, no blur, mono font
 const tourStyles: Partial<Styles> = {
     options: {
-        arrowColor: "rgba(30, 30, 30, 0.95)",
-        backgroundColor: "rgba(30, 30, 30, 0.95)",
-        overlayColor: "rgba(0, 0, 0, 0.7)",
-        primaryColor: "#10b981",
-        textColor: "#ffffff",
+        arrowColor: "var(--neo-white, #f9f6f0)",
+        backgroundColor: "var(--neo-white, #f9f6f0)",
+        overlayColor: "rgba(0, 0, 0, 0.55)",
+        primaryColor: "var(--neo-black, #1a1814)",
+        textColor: "var(--neo-black, #1a1814)",
         zIndex: 10000,
     },
     tooltip: {
-        borderRadius: "16px",
-        padding: "20px",
-        boxShadow: "0 25px 50px -12px rgba(0, 0, 0, 0.5), 0 0 0 1px rgba(255, 255, 255, 0.1)",
-        backdropFilter: "blur(16px)",
+        borderRadius: "0px",
+        padding: "0px",
+        border: "2px solid var(--neo-black, #1a1814)",
+        boxShadow: "4px 4px 0px 0px var(--neo-black, #1a1814)",
+        fontFamily: "'Space Mono', monospace",
+        overflow: "hidden",
     },
     tooltipContainer: {
         textAlign: "left" as const,
+        padding: "0px",
     },
     tooltipTitle: {
-        fontSize: "18px",
+        fontSize: "13px",
         fontWeight: 700,
-        marginBottom: "8px",
-        color: "#ffffff",
+        letterSpacing: "0.1em",
+        textTransform: "uppercase" as const,
+        padding: "12px 16px",
+        borderBottom: "2px solid var(--neo-black, #1a1814)",
+        backgroundColor: "var(--neo-black, #1a1814)",
+        color: "var(--neo-white, #f9f6f0)",
+        margin: "0",
     },
     tooltipContent: {
-        fontSize: "14px",
+        fontSize: "13px",
         lineHeight: 1.6,
-        color: "rgba(255, 255, 255, 0.8)",
+        color: "var(--neo-black, #1a1814)",
+        padding: "14px 16px",
+        margin: "0",
     },
     buttonNext: {
-        backgroundColor: "#10b981",
-        borderRadius: "10px",
-        color: "#ffffff",
-        fontSize: "14px",
-        fontWeight: 600,
-        padding: "10px 20px",
-        transition: "all 0.2s ease",
+        backgroundColor: "var(--neo-black, #1a1814)",
+        borderRadius: "0px",
+        color: "var(--neo-white, #f9f6f0)",
+        fontSize: "12px",
+        fontWeight: 700,
+        letterSpacing: "0.08em",
+        textTransform: "uppercase" as const,
+        padding: "8px 16px",
+        border: "2px solid var(--neo-black, #1a1814)",
+        fontFamily: "'Space Mono', monospace",
     },
     buttonBack: {
-        color: "rgba(255, 255, 255, 0.7)",
-        fontSize: "14px",
-        fontWeight: 500,
+        color: "var(--neo-black, #1a1814)",
+        fontSize: "12px",
+        fontWeight: 700,
         marginRight: "8px",
+        fontFamily: "'Space Mono', monospace",
+        letterSpacing: "0.05em",
+        textTransform: "uppercase" as const,
+        background: "transparent",
+        border: "none",
     },
     buttonSkip: {
-        color: "rgba(255, 255, 255, 0.5)",
-        fontSize: "13px",
+        color: "oklch(0.5 0 0)",
+        fontSize: "11px",
+        fontFamily: "'Space Mono', monospace",
+        letterSpacing: "0.05em",
+        textTransform: "uppercase" as const,
+        background: "transparent",
+        border: "none",
     },
     buttonClose: {
-        color: "rgba(255, 255, 255, 0.5)",
+        color: "var(--neo-white, #f9f6f0)",
+        top: "8px",
+        right: "8px",
     },
     spotlight: {
-        borderRadius: "12px",
+        borderRadius: "0px",
+        border: "2px solid var(--neo-black, #1a1814)",
     },
     beacon: {
         display: "none",
     },
+    tooltipFooter: {
+        padding: "10px 16px",
+        borderTop: "2px solid var(--neo-black, #1a1814)",
+        margin: "0",
+        gap: "8px",
+    },
 };
 
-// Dynamic steps based on current view
-const getTourSteps = (currentView: string): Step[] => {
-    const baseSteps = [
-        {
-            target: "#tour-navigation",
-            title: "🧭 Navigation",
-            content: (
-                <div>
-                    <p className="mb-2">Navigate between different sections of the app:</p>
-                    <ul className="list-disc pl-4 space-y-1 text-sm opacity-90">
-                        <li><strong>Play</strong> – Create or join PvP matches</li>
-                        <li><strong>Tournaments</strong> – Compete for prizes</li>
-                        <li><strong>Practice</strong> – Train against AI</li>
-                        <li><strong>Live Game</strong> – Watch ongoing matches</li>
-                        <li><strong>Account</strong> – Manage wallet & stats</li>
-                    </ul>
-                </div>
-            ),
-            placement: "bottom" as const,
-            disableBeacon: true,
-        },
-        {
-            target: "#tour-pvp-match",
-            title: "⚔️ Create PvP Match",
-            content: (
-                <div>
-                    <p className="mb-2">Challenge other players for USDC stakes:</p>
-                    <ul className="list-disc pl-4 space-y-1 text-sm opacity-90">
-                        <li>Choose between <strong>Checkers</strong> or <strong>Chess</strong></li>
-                        <li>Select game rules (American, International, etc.)</li>
-                        <li>Set your stake amount</li>
-                        <li>Pick <strong>Quick Match</strong> or create a <strong>Private Game</strong> with invite code</li>
-                    </ul>
-                </div>
-            ),
-            placement: "top" as const,
-            disableBeacon: true,
-        }
-    ];
-
-    // Add view-specific steps
-    const viewSpecificSteps: Step[] = [];
-
-    if (currentView === "tournaments") {
-        viewSpecificSteps.push({
-            target: "#tour-tournaments",
-            title: "🏆 Tournaments",
-            content: (
-                <div>
-                    <p className="mb-2">Compete in organized tournaments:</p>
-                    <ul className="list-disc pl-4 space-y-1 text-sm opacity-90">
-                        <li><strong>Create</strong> your own tournament with custom settings</li>
-                        <li><strong>Register</strong> for upcoming tournaments</li>
-                        <li>View <strong>brackets</strong> and <strong>standings</strong></li>
-                        <li>Watch <strong>live games</strong> and cheer for players</li>
-                    </ul>
-                </div>
-            ),
-            placement: "top" as const,
-            disableBeacon: true,
-        });
-    }
-
-    if (currentView === "account") {
-        viewSpecificSteps.push({
-            target: "#tour-account",
-            title: "👤 Account Settings",
-            content: (
-                <div>
-                    <p className="mb-2">Manage your profile and funds:</p>
-                    <ul className="list-disc pl-4 space-y-1 text-sm opacity-90">
-                        <li><strong>Performance Stats</strong> – Win rate, streaks, achievements</li>
-                        <li><strong>Deposit</strong> – Add USDC to play</li>
-                        <li><strong>Withdraw</strong> – Cash out winnings</li>
-                        <li><strong>Export Private Key</strong> – Backup your social login wallet</li>
-                    </ul>
-                </div>
-            ),
-            placement: "top" as const,
-            disableBeacon: true,
-        });
-    }
-
-    // Always include music toggle (it's always visible)
-    viewSpecificSteps.push({
-        target: "#tour-music-toggle",
-        title: "🎵 Ambient Music",
+// Focused 3-step onboarding for new players — rules, stakes, matchmaking
+const LOBBY_STEPS: Step[] = [
+    {
+        target: "#tour-game-rules",
+        title: "Choose Your Rules",
         content: (
-            <div>
-                <p>Toggle background music on or off using this button.</p>
-                <p className="mt-2 text-sm opacity-75">
-                    The app starts silent – click the speaker icon anytime to enable relaxing ambient sounds while you play.
-                </p>
+            <div style={{ fontFamily: "'Space Mono', monospace", fontSize: "13px" }}>
+                <p style={{ marginBottom: "8px" }}>Each ruleset changes how pieces move and capture:</p>
+                <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+                    <div><strong>🌍 International</strong> — mandatory captures, kings fly across the board</div>
+                    <div><strong>🇺🇸 American</strong> — most familiar, kings move one square at a time</div>
+                    <div><strong>🇧🇷 Brazilian</strong> — International rules on an 8×8 board</div>
+                </div>
+                <p style={{ marginTop: "8px", opacity: 0.65, fontSize: "12px" }}>Your opponent must accept the same rules — only matching stakes are paired.</p>
             </div>
         ),
         placement: "bottom" as const,
         disableBeacon: true,
-    });
+    },
+    {
+        target: "#tour-stake",
+        title: "How Stakes Work",
+        content: (
+            <div style={{ fontFamily: "'Space Mono', monospace", fontSize: "13px" }}>
+                <p style={{ marginBottom: "8px" }}>Both players lock the same amount. Winner takes all.</p>
+                <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+                    <div>• Stakes are held in a <strong>smart contract</strong> — not by Playmate</div>
+                    <div>• Payout releases automatically when the game ends</div>
+                    <div>• A <strong>0.5% fee</strong> is deducted from the prize pool</div>
+                </div>
+                <p style={{ marginTop: "8px", opacity: 0.65, fontSize: "12px" }}>$10 stake → winner receives $19.90</p>
+            </div>
+        ),
+        placement: "bottom" as const,
+        disableBeacon: true,
+    },
+    {
+        target: "#tour-matchmaking",
+        title: "Finding a Match",
+        content: (
+            <div style={{ fontFamily: "'Space Mono', monospace", fontSize: "13px" }}>
+                <p style={{ marginBottom: "8px" }}>Two ways to start a game:</p>
+                <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
+                    <div>
+                        <strong>Auto</strong> — queues you against the next available player with matching stake and rules. Usually seconds.
+                    </div>
+                    <div>
+                        <strong>Invite</strong> — generates a private code. Share it with a friend; they enter it to join your exact game.
+                    </div>
+                </div>
+            </div>
+        ),
+        placement: "top" as const,
+        disableBeacon: true,
+    },
+];
 
-    return [...baseSteps, ...viewSpecificSteps];
+// Condensed navigation step shown on non-play views
+const NAV_STEP: Step = {
+    target: "#tour-navigation",
+    title: "Navigation",
+    content: (
+        <div style={{ fontFamily: "'Space Mono', monospace", fontSize: "13px" }}>
+            <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
+                <div><strong>Play</strong> — PvP matches with USDC stakes</div>
+                <div><strong>Tournaments</strong> — compete for prize pools</div>
+                <div><strong>Practice</strong> — sharpen skills against AI</div>
+                <div><strong>Account</strong> — wallet, history, settings</div>
+            </div>
+        </div>
+    ),
+    placement: "bottom" as const,
+    disableBeacon: true,
+};
+
+const getTourSteps = (currentView: string): Step[] => {
+    if (currentView === "play") return LOBBY_STEPS;
+    return [NAV_STEP];
 };
 
 interface ProductTourProps {
@@ -185,27 +195,18 @@ export function ProductTour({ currentView }: ProductTourProps) {
         setIsMounted(true);
     }, []);
 
-    // Update tour steps when currentView changes
     useEffect(() => {
         setTourSteps(getTourSteps(currentView));
+        setStepIndex(0);
     }, [currentView]);
 
     useEffect(() => {
         if (!isMounted) return;
-
-        // Check if tour was already completed
         const tourCompleted = localStorage.getItem(TOUR_STORAGE_KEY);
-        if (tourCompleted === "true") {
-            return;
-        }
+        if (tourCompleted === "true") return;
 
-        // Start tour on first visit when on play view
         if (currentView === "play") {
-            // Small delay to ensure DOM elements are rendered
-            const timer = setTimeout(() => {
-                setRunTour(true);
-            }, 1000);
-
+            const timer = setTimeout(() => setRunTour(true), 800);
             return () => clearTimeout(timer);
         }
     }, [isMounted, currentView]);
@@ -213,34 +214,21 @@ export function ProductTour({ currentView }: ProductTourProps) {
     const handleJoyrideCallback = (data: CallBackProps) => {
         const { status, action, index, type } = data;
 
-        // Handle step changes with error handling
         if (type === "step:after") {
             setStepIndex(index + 1);
         }
 
-        // Handle tour completion or skip
-        if (status === "finished" || status === "skipped") {
+        if (status === "finished" || status === "skipped" || action === "close") {
             setRunTour(false);
             localStorage.setItem(TOUR_STORAGE_KEY, "true");
         }
 
-        // Handle close button
-        if (action === "close") {
-            setRunTour(false);
-            localStorage.setItem(TOUR_STORAGE_KEY, "true");
-        }
-
-        // Handle errors - continue tour if step fails
         if (type === "error") {
-            console.warn("Joyride step error, continuing tour...");
-            // Try to continue to next step on error
             setStepIndex(index + 1);
         }
     };
 
-    if (!isMounted) {
-        return null;
-    }
+    if (!isMounted) return null;
 
     return (
         <Joyride
@@ -259,12 +247,12 @@ export function ProductTour({ currentView }: ProductTourProps) {
             locale={{
                 back: "Back",
                 close: "Close",
-                last: "Finish",
-                next: "Next",
-                skip: "Skip Tour",
+                last: "Got It",
+                next: "Next →",
+                skip: "Skip",
             }}
             floaterProps={{
-                disableAnimation: true,
+                disableAnimation: false,
             }}
         />
     );

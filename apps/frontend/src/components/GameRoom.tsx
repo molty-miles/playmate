@@ -155,13 +155,52 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
   return (
     <div className="min-h-screen bg-neo-platinum pb-20 font-mono">
       <div className="mx-auto flex w-full max-w-6xl flex-col items-center gap-3 px-2 py-4 md:gap-6 md:justify-center md:min-h-[calc(100vh-10rem)]">
-        {error && <div className="w-full max-w-2xl border-2 border-red-500 bg-red-100 dark:bg-red-900 px-4 py-3 text-sm font-bold text-red-700 dark:text-red-300 flex items-center gap-2"><AlertCircle className="h-4 w-4" />{error}</div>}
-        {!isConnected && <div className="w-full max-w-2xl border-2 border-yellow-500 bg-yellow-100 dark:bg-yellow-900 px-4 py-3 text-sm font-bold text-yellow-700 dark:text-yellow-300 flex items-center gap-2"><WifiOff className="h-4 w-4" />CONNECTION LOST - RECONNECTING...</div>}
-        {game?.game_mode !== GameMode.FREE_PLAY && !opponentConnected && gameStatus === GameStatus.PLAYING && <div className="w-full max-w-2xl border-2 border-gray-500 bg-gray-100 dark:bg-gray-800 px-4 py-3 text-sm font-bold text-gray-700 dark:text-gray-300 flex items-center gap-2"><WifiOff className="h-4 w-4" />OPPONENT DISCONNECTED</div>}
+        {error && (
+          <div className="w-full max-w-2xl border-2 border-neo-black bg-[var(--error)] p-4 shadow-neo-sm font-mono">
+            <div className="flex items-start gap-3">
+              <AlertCircle className="h-5 w-5 text-white flex-shrink-0 mt-0.5" />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-bold text-white uppercase tracking-wider">Game Error</p>
+                <p className="font-sans text-xs text-white/80 mt-0.5">{error}</p>
+              </div>
+              <button onClick={() => setError("")} className="text-white/70 hover:text-white transition-colors flex-shrink-0" aria-label="Dismiss error">
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
+        {!isConnected && (
+          <div className="w-full max-w-2xl border-2 border-neo-black bg-[var(--warning)] p-4 shadow-neo-sm font-mono">
+            <div className="flex items-center gap-3">
+              <WifiOff className="h-5 w-5 text-neo-black flex-shrink-0" />
+              <div className="flex-1 min-w-0">
+                <p className="text-sm font-bold text-neo-black uppercase tracking-wider">Connection Lost</p>
+                <p className="font-sans text-xs text-neo-black/70 mt-0.5">Reconnecting automatically. Your stake is held securely on-chain.</p>
+              </div>
+              <button
+                onClick={() => window.location.reload()}
+                className="flex-shrink-0 border-2 border-neo-black bg-neo-white px-3 py-1 text-xs font-bold uppercase tracking-wider hover:bg-neo-black hover:text-neo-white transition-colors duration-150"
+              >
+                Reload
+              </button>
+            </div>
+          </div>
+        )}
+        {game?.game_mode !== GameMode.FREE_PLAY && !opponentConnected && gameStatus === GameStatus.PLAYING && (
+          <div className="w-full max-w-2xl border-2 border-neo-black bg-neo-platinum p-4 shadow-neo-sm font-mono">
+            <div className="flex items-center gap-3">
+              <WifiOff className="h-5 w-5 text-neo-black flex-shrink-0" />
+              <div className="flex-1">
+                <p className="text-sm font-bold text-neo-black uppercase tracking-wider">Opponent Disconnected</p>
+                <p className="font-sans text-xs text-neo-black/70 mt-0.5">Waiting for them to reconnect. Your stake is held securely on-chain.</p>
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Top Header: Turn Indicator & Replay */}
         <div className="flex w-full max-w-2xl flex-wrap items-center justify-center gap-3">
-          <div className={cn("flex-1 min-w-[140px] border-2 border-neo-black px-4 py-2 text-center text-sm font-bold uppercase tracking-wider", gameStatus === GameStatus.PAUSED ? "bg-yellow-100 dark:bg-yellow-700" : isMyTurn ? "bg-red-500 text-white shadow-neo" : "bg-neo-white")}>{turnIndicatorText}</div>
+          <div className={cn("flex-1 min-w-[140px] border-2 border-neo-black px-4 py-2 text-center text-sm font-bold uppercase tracking-wider", gameStatus === GameStatus.PAUSED ? "bg-[var(--warning)]/30" : isMyTurn ? "bg-[var(--brown-primary)] text-white shadow-neo" : "bg-neo-white")}>{turnIndicatorText}</div>
 
           {(game?.game_mode === GameMode.FREE_PLAY || gameStatus === GameStatus.COMPLETED) && (
             <BrutalistButton onClick={handleReplay} className="flex-1 min-w-[140px]">

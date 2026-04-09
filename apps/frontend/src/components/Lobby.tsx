@@ -16,7 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
-import { Users, UserPlus, Loader2, DollarSign } from "lucide-react";
+import { Users, UserPlus, Loader2, DollarSign, AlertCircle, X } from "lucide-react";
 import { useAccount } from "wagmi";
 import { usePrivyAuth } from "@/lib/usePrivyAuth";
 
@@ -248,13 +248,22 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
     <div className="space-y-6 p-2">
       {showLoadingWave && <LoadingWave />}
       {error && (
-        <div className="border-2 border-red-500 bg-red-100 p-3 text-sm font-bold text-red-700">
-          ERROR: {error}
+        <div className="border-2 border-neo-black bg-[var(--error)] p-4 shadow-neo-sm font-mono">
+          <div className="flex items-start gap-3">
+            <AlertCircle className="h-5 w-5 text-white flex-shrink-0 mt-0.5" />
+            <div className="flex-1 min-w-0">
+              <p className="text-sm font-bold text-white uppercase tracking-wider">Setup Failed</p>
+              <p className="font-sans text-xs text-white/80 mt-0.5">{error} — Your funds have not been moved.</p>
+            </div>
+            <button onClick={() => setError("")} className="text-white/70 hover:text-white transition-colors flex-shrink-0" aria-label="Dismiss error">
+              <X className="h-4 w-4" />
+            </button>
+          </div>
         </div>
       )}
 
       {/* Game Rules Section */}
-      <div className="space-y-2">
+      <div id="tour-game-rules" className="space-y-2">
         <label className="font-mono text-xs font-bold uppercase tracking-wider text-neo-black">
           Game Rules
         </label>
@@ -274,7 +283,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
       </div>
 
       {/* Stake */}
-      <div className="space-y-3">
+      <div id="tour-stake" className="space-y-3">
         <label className="font-mono text-xs font-bold uppercase tracking-wider text-neo-black">
           Stake (USDC)
         </label>
@@ -312,7 +321,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
       </div>
 
       {/* Matchmaking Tabs */}
-      <div className="space-y-3">
+      <div id="tour-matchmaking" className="space-y-3">
         <label className="font-mono text-xs font-bold uppercase tracking-wider text-neo-black">
           Matchmaking
         </label>
@@ -346,7 +355,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
             <BrutalistButton
               onClick={handleCreateGame}
               disabled={isCreating || !isConnected}
-              className="w-full h-14 text-lg bg-neo-black text-neo-white hover:bg-gray-800"
+              className="w-full h-14 text-lg bg-neo-black text-neo-white hover:bg-neo-black/80"
             >
               {isCreating ? (
                 <>
@@ -367,7 +376,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
         <BrutalistButton
           onClick={handleCreateGame}
           disabled={isCreating || !isConnected}
-          className="w-full h-14 mt-4 text-lg bg-[#8B4513] text-white hover:bg-[#A0522D]"
+          className="w-full h-14 mt-4 text-lg bg-[var(--brown-primary)] text-white border-neo-black hover:bg-[var(--brown-hover)]"
         >
           {isCreating ? (
             <>
