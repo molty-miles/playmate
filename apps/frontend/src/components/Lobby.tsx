@@ -263,7 +263,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
       )}
 
       {/* Game Rules Section */}
-      <div className="space-y-2">
+      <div id="tour-game-rules" className="space-y-2">
         <label className="font-mono text-xs font-bold uppercase tracking-wider text-neo-black">
           Game Rules
         </label>
@@ -283,7 +283,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
       </div>
 
       {/* Stake */}
-      <div className="space-y-3">
+      <div id="tour-stake" className="space-y-3">
         <label className="font-mono text-xs font-bold uppercase tracking-wider text-neo-black">
           Stake (USDC)
         </label>
@@ -321,7 +321,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
       </div>
 
       {/* Matchmaking Tabs */}
-      <div className="space-y-3">
+      <div id="tour-matchmaking" className="space-y-3">
         <label className="font-mono text-xs font-bold uppercase tracking-wider text-neo-black">
           Matchmaking
         </label>
