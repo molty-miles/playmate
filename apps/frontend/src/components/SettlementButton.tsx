@@ -1,7 +1,7 @@
 /**
  * Settlement Button Component
  * Shows settlement UI for completed competitive games
- * 
+ *
  * Features:
  * - Listens for automatic settlement from backend
  * - Shows "Processing automatic payout..." while waiting
@@ -12,7 +12,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Button } from '@/components/ui/button';
+import { BrutalistButton } from '@/components/ui/neo/BrutalistButton';
 import { useGameSettlement } from '@/lib/useGameSettlement';
 import { useExistingSocket } from '@/lib/useSocket';
 import { Loader2, CheckCircle2, AlertCircle, ExternalLink, Zap } from 'lucide-react';
@@ -32,7 +32,7 @@ export function SettlementButton({ gameId, winner, isWinner, onSuccess }: Settle
         error: string | null;
         txHash?: string;
     }>({
-        pending: true, // Assume auto settlement is being attempted initially
+        pending: true,
         success: false,
         error: null,
     });
@@ -48,7 +48,6 @@ export function SettlementButton({ gameId, winner, isWinner, onSuccess }: Settle
         txHash: manualTxHash,
     } = useGameSettlement();
 
-    // Listen for automatic settlement result from backend
     useEffect(() => {
         if (!socket || !isConnected) return;
 
@@ -57,8 +56,6 @@ export function SettlementButton({ gameId, winner, isWinner, onSuccess }: Settle
             txHash?: string;
             error?: string;
         }) => {
-            console.log('[SettlementButton] Received auto settlement result:', data);
-            
             setAutoSettlementStatus({
                 pending: false,
                 success: data.success,
@@ -74,10 +71,8 @@ export function SettlementButton({ gameId, winner, isWinner, onSuccess }: Settle
 
         socket.on('game_settled_automatically', handleAutoSettlement);
 
-        // Timeout after 30 seconds if no response from backend
         const timeout = setTimeout(() => {
             if (autoSettlementStatus.pending) {
-                console.warn('[SettlementButton] Auto settlement timeout - showing manual option');
                 setAutoSettlementStatus({
                     pending: false,
                     success: false,
@@ -100,35 +95,35 @@ export function SettlementButton({ gameId, winner, isWinner, onSuccess }: Settle
         }
     };
 
-    // Show automatic settlement pending state
+    // Auto settlement pending
     if (autoSettlementStatus.pending) {
         return (
-            <div className="space-y-3">
-                <div className="flex items-center justify-center gap-2 text-blue-600 dark:text-blue-400">
-                    <Loader2 className="h-5 w-5 animate-spin" />
-                    <span className="font-semibold">Processing automatic payout...</span>
+            <div className="space-y-2 font-mono text-center">
+                <div className="flex items-center justify-center gap-2 text-neo-black">
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                    <span className="text-xs font-bold uppercase tracking-wider">Processing payout...</span>
                 </div>
-                <p className="text-sm text-gray-500 dark:text-gray-400 text-center">
-                    {isWinner 
-                        ? 'Your winnings are being sent automatically. This may take a few moments.'
-                        : 'The game is being settled on-chain automatically.'}
+                <p className="text-xs text-neo-black/60 normal-case">
+                    {isWinner
+                        ? 'Your winnings are being sent. This may take a few moments.'
+                        : 'Settling the game on-chain automatically.'}
                 </p>
-                <div className="flex items-center justify-center gap-1 text-xs text-gray-400">
+                <div className="flex items-center justify-center gap-1 text-xs text-neo-black/40">
                     <Zap className="h-3 w-3" />
-                    <span>Gasless settlement powered by relayer</span>
+                    <span className="normal-case">Gasless settlement — no fee on your end</span>
                 </div>
             </div>
         );
     }
 
-    // Show automatic settlement success
+    // Auto settlement success
     if (autoSettlementStatus.success) {
         return (
-            <div className="space-y-3">
-                <div className="flex items-center justify-center gap-2 text-green-600 dark:text-green-400">
-                    <CheckCircle2 className="h-5 w-5" />
-                    <span className="font-semibold">
-                        {isWinner ? 'Payout Completed!' : 'Game Settled Successfully!'}
+            <div className="space-y-2 font-mono text-center">
+                <div className="flex items-center justify-center gap-2 text-neo-black">
+                    <CheckCircle2 className="h-4 w-4 text-[var(--success)]" />
+                    <span className="text-xs font-bold uppercase tracking-wider">
+                        {isWinner ? 'Payout Complete' : 'Game Settled'}
                     </span>
                 </div>
                 {autoSettlementStatus.txHash && (
@@ -136,102 +131,90 @@ export function SettlementButton({ gameId, winner, isWinner, onSuccess }: Settle
                         href={`https://sepolia.basescan.org/tx/${autoSettlementStatus.txHash}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center justify-center gap-2 text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 transition-colors"
+                        className="inline-flex items-center gap-1 text-xs text-neo-black underline underline-offset-2 hover:text-neo-black/70 transition-colors normal-case"
                     >
-                        View Transaction
-                        <ExternalLink className="h-4 w-4" />
+                        View on-chain
+                        <ExternalLink className="h-3 w-3" />
                     </a>
                 )}
-                <p className="text-xs text-gray-500 dark:text-gray-400 text-center">
-                    ✨ Settled automatically - no gas fees paid by you!
-                </p>
             </div>
         );
     }
 
-    // Show manual settlement success (if user settled manually)
+    // Manual settlement success
     if (manualSuccess || hasSettled) {
         return (
-            <div className="space-y-3">
-                <div className="flex items-center justify-center gap-2 text-green-600 dark:text-green-400">
-                    <CheckCircle2 className="h-5 w-5" />
-                    <span className="font-semibold">Game Settled Successfully!</span>
+            <div className="space-y-2 font-mono text-center">
+                <div className="flex items-center justify-center gap-2 text-neo-black">
+                    <CheckCircle2 className="h-4 w-4 text-[var(--success)]" />
+                    <span className="text-xs font-bold uppercase tracking-wider">Game Settled</span>
                 </div>
                 {manualTxHash && (
                     <a
                         href={`https://sepolia.basescan.org/tx/${manualTxHash}`}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex items-center justify-center gap-2 text-sm text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300 transition-colors"
+                        className="inline-flex items-center gap-1 text-xs text-neo-black underline underline-offset-2 hover:text-neo-black/70 transition-colors normal-case"
                     >
-                        View Transaction
-                        <ExternalLink className="h-4 w-4" />
+                        View on-chain
+                        <ExternalLink className="h-3 w-3" />
                     </a>
                 )}
             </div>
         );
     }
 
-    // Show manual settlement option only if auto settlement failed
+    // Manual settlement fallback (auto failed)
     if (autoSettlementStatus.error || manualError) {
         const isLoading = isGettingSignature || isSettling || isConfirming;
         const loadingText = isGettingSignature
             ? 'Getting signature...'
             : isSettling
-                ? 'Confirming transaction...'
+                ? 'Confirming...'
                 : isConfirming
-                    ? 'Waiting for confirmation...'
+                    ? 'Waiting for block...'
                     : isWinner
                         ? 'Claim Prize Manually'
                         : 'Settle Match Manually';
 
         return (
-            <div className="space-y-3">
-                <div className="flex flex-col items-center gap-2 p-3 bg-yellow-50 dark:bg-yellow-900/20 rounded-lg border border-yellow-200 dark:border-yellow-800">
-                    <div className="flex items-center gap-2 text-yellow-700 dark:text-yellow-400 text-sm font-medium">
-                        <AlertCircle className="h-4 w-4" />
-                        <span>Automatic payout failed</span>
+            <div className="space-y-3 font-mono">
+                <div className="border-2 border-neo-black bg-[var(--warning)] p-3">
+                    <div className="flex items-center gap-2 text-neo-black mb-1">
+                        <AlertCircle className="h-4 w-4 flex-shrink-0" />
+                        <span className="text-xs font-bold uppercase tracking-wider">Auto payout failed</span>
                     </div>
-                    {autoSettlementStatus.error && (
-                        <p className="text-xs text-yellow-600 dark:text-yellow-500 text-center">
-                            {autoSettlementStatus.error}
-                        </p>
-                    )}
-                    <p className="text-xs text-gray-600 dark:text-gray-400 text-center">
-                        Please settle the game manually to claim your {isWinner ? 'winnings' : 'refund'}.
+                    <p className="text-xs text-neo-black/70 normal-case">
+                        {autoSettlementStatus.error || 'Please settle manually to claim your ' + (isWinner ? 'winnings' : 'refund') + '.'}
                     </p>
                 </div>
 
                 {manualError && (
-                    <div className="flex items-center gap-2 text-red-600 dark:text-red-400 text-sm p-2 bg-red-50 dark:bg-red-900/20 rounded">
-                        <AlertCircle className="h-4 w-4" />
-                        <span>{manualError}</span>
+                    <div className="border-2 border-neo-black bg-[var(--error)] p-3">
+                        <div className="flex items-center gap-2 text-white">
+                            <AlertCircle className="h-4 w-4 flex-shrink-0" />
+                            <span className="text-xs font-bold normal-case">{manualError}</span>
+                        </div>
                     </div>
                 )}
 
-                <Button
+                <BrutalistButton
                     onClick={handleManualSettle}
                     disabled={isLoading}
-                    className="w-full rounded-3xl py-4 text-base font-semibold"
+                    className="w-full h-12 text-sm"
                 >
-                    {isLoading && <Loader2 className="h-5 w-5 mr-2 animate-spin" />}
+                    {isLoading && <Loader2 className="h-4 w-4 mr-2 animate-spin" />}
                     {loadingText}
-                </Button>
+                </BrutalistButton>
 
-                <p className="text-xs text-gray-500 dark:text-gray-400 text-center">
-                    Note: You will pay gas fees for manual settlement
+                <p className="text-xs text-neo-black/50 text-center normal-case">
+                    Note: manual settlement requires a gas fee.
                 </p>
             </div>
         );
     }
 
-    // This state should never be reached with auto settlement enabled
-    // But provide a fallback just in case
     return (
-        <div className="space-y-3">
-            <p className="text-sm text-gray-500 dark:text-gray-400 text-center">
-                Waiting for settlement...
-            </p>
-        </div>
+        <p className="text-xs text-neo-black/50 text-center font-mono">Waiting for settlement...</p>
     );
 }
