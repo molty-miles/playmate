@@ -36,16 +36,24 @@ interface ChatMessage {
 export function useGameSocket(gameId: string) {
   const { socket, isConnected } = useExistingSocket();
   const [game, setGame] = useState<GameWithPlayers | null>(null);
-  const [boardState, setBoardState] = useState<BoardState | ChessBoardState | null>(null);
-  const [currentTurn, setCurrentTurn] = useState<PlayerColor | null>(null);
-  const [gameStatus, setGameStatus] = useState<GameStatus>(GameStatus.WAITING);
-  const [winner, setWinner] = useState<string | null>(null);
+  // Batched move state — all 4 fields update together in one render cycle
+  const [moveState, setMoveState] = useState<{
+    boardState: BoardState | ChessBoardState | null;
+    currentTurn: PlayerColor | null;
+    lastMove: Move | null;
+    moveSequence: number;
+  }>({ boardState: null, currentTurn: null, lastMove: null, moveSequence: 0 });
+
+  // Batched snapshot state — fields that update together on game events
+  const [snapshotState, setSnapshotState] = useState<{
+    gameStatus: GameStatus;
+    winner: string | null;
+    activeCapturePosition: Position | null;
+  }>({ gameStatus: GameStatus.WAITING, winner: null, activeCapturePosition: null });
+
   const [error, setError] = useState<string>("");
-  const [moveSequence, setMoveSequence] = useState<number>(0);
   const [drawOfferedBy, setDrawOfferedBy] = useState<string | null>(null);
   const [opponentConnected, setOpponentConnected] = useState<boolean>(true);
-  const [lastMove, setLastMove] = useState<Move | null>(null);
-  const [activeCapturePosition, setActiveCapturePosition] = useState<Position | null>(null);
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
   const [rematchRequestedBy, setRematchRequestedBy] = useState<string | null>(null);
   const [isNewGameCreated, setIsNewGameCreated] = useState<string | null>(null);
@@ -68,11 +76,20 @@ export function useGameSocket(gameId: string) {
       return merged;
     });
 
-    if (snapshot.board_state) setBoardState(snapshot.board_state as BoardState);
-    if (snapshot.current_turn) setCurrentTurn(snapshot.current_turn as PlayerColor);
-    if (snapshot.status) setGameStatus(snapshot.status as GameStatus);
-    setWinner(snapshot.winner_id || null);
-    setActiveCapturePosition(snapshot.active_capture_position || null);
+    // Batch board/turn/sequence into one render
+    setMoveState(prev => ({
+      boardState: snapshot.board_state ? (snapshot.board_state as BoardState) : prev.boardState,
+      currentTurn: snapshot.current_turn ? (snapshot.current_turn as PlayerColor) : prev.currentTurn,
+      lastMove: prev.lastMove,
+      moveSequence: prev.moveSequence,
+    }));
+
+    // Batch game status fields into one render
+    setSnapshotState({
+      gameStatus: (snapshot.status as GameStatus) ?? GameStatus.WAITING,
+      winner: snapshot.winner_id || null,
+      activeCapturePosition: snapshot.active_capture_position || null,
+    });
 
     if (snapshot.board_state && snapshot.current_turn) {
       gameStateCache.saveState(snapshot.id, {
@@ -80,7 +97,7 @@ export function useGameSocket(gameId: string) {
         boardState: snapshot.board_state as BoardState,
         currentTurn: snapshot.current_turn as PlayerColor,
         lastUpdated: Date.now(),
-        moveSequence: 0, // Simplified
+        moveSequence: 0,
       });
     }
   }, []);
@@ -101,36 +118,38 @@ export function useGameSocket(gameId: string) {
       game_matched: (incoming: Game) => applyGameSnapshot(incoming as GameWithPlayers),
       game_started: (incoming: Game) => {
         applyGameSnapshot(incoming as GameWithPlayers);
-        setGameStatus(GameStatus.PLAYING);
+        setSnapshotState(prev => ({ ...prev, gameStatus: GameStatus.PLAYING }));
       },
       move_made: (moveData: MoveData) => {
         if (moveStartTimeRef.current > 0) {
           performanceMonitor.trackMoveLatency(moveStartTimeRef.current, Date.now());
           moveStartTimeRef.current = 0;
         }
-        if (moveData.board_state_after) setBoardState(moveData.board_state_after as BoardState);
-        setCurrentTurn(moveData.player_color === PlayerColor.RED ? PlayerColor.BLACK : PlayerColor.RED);
-        setLastMove(moveData.move);
-        setMoveSequence(prev => prev + 1);
+        // Single setState = single render cycle
+        setMoveState(prev => ({
+          boardState: moveData.board_state_after ? (moveData.board_state_after as BoardState) : prev.boardState,
+          currentTurn: moveData.player_color === PlayerColor.RED ? PlayerColor.BLACK : PlayerColor.RED,
+          lastMove: moveData.move,
+          moveSequence: prev.moveSequence + 1,
+        }));
       },
-      invalid_move: (reason: string) => setError(`Invalid move: \${reason}`),
+      invalid_move: (reason: string) => setError(`Invalid move: ${reason}`),
       game_ended: (incoming: Game) => {
         applyGameSnapshot(incoming as GameWithPlayers);
-        setGameStatus(GameStatus.COMPLETED);
+        setSnapshotState(prev => ({ ...prev, gameStatus: GameStatus.COMPLETED }));
       },
       game_paused: (incoming: Game) => {
         applyGameSnapshot(incoming as GameWithPlayers);
-        setGameStatus(GameStatus.PAUSED);
+        setSnapshotState(prev => ({ ...prev, gameStatus: GameStatus.PAUSED }));
       },
       game_resumed: (incoming: Game) => {
         applyGameSnapshot(incoming as GameWithPlayers);
-        setGameStatus(GameStatus.PLAYING);
+        setSnapshotState(prev => ({ ...prev, gameStatus: GameStatus.PLAYING }));
       },
       draw_offered: (data: { offered_by: string }) => setDrawOfferedBy(data.offered_by),
       draw_accepted: (incoming: Game) => {
         applyGameSnapshot(incoming as GameWithPlayers);
-        setGameStatus(GameStatus.COMPLETED);
-        setWinner(null);
+        setSnapshotState(prev => ({ ...prev, gameStatus: GameStatus.COMPLETED, winner: null }));
         setDrawOfferedBy(null);
       },
       draw_declined: () => setDrawOfferedBy(null),
@@ -167,6 +186,9 @@ export function useGameSocket(gameId: string) {
     if (event === "make_move") moveStartTimeRef.current = Date.now();
     socket.emit(event as any, data);
   }, [socket, isConnected]);
+
+  const { boardState, currentTurn, lastMove, moveSequence } = moveState;
+  const { gameStatus, winner, activeCapturePosition } = snapshotState;
 
   return {
     game,

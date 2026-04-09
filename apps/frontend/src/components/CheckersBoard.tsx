@@ -81,8 +81,6 @@ export const CheckersBoard = memo(function CheckersBoard({
       return;
     }
 
-    console.log(`[CheckersBoard] Square clicked at internal position: (${position.row},${position.col})`);
-
     const piece = getPieceAt(boardState, position);
     const isSameSquare = samePosition(selectedSquare, position);
 
@@ -96,8 +94,6 @@ export const CheckersBoard = memo(function CheckersBoard({
 
       playClickSound();
       vibrateLight();
-
-      console.log(`[CheckersBoard] Selected ${piece.color} ${piece.type} at (${position.row},${position.col})`);
 
       if (isSameSquare) {
         setSelectedSquare(null);
@@ -116,9 +112,6 @@ export const CheckersBoard = memo(function CheckersBoard({
       if (!legalMoves) {
         legalMoves = validator.getAllLegalMoves(boardState, position, playerColor);
         legalMovesMap.current.set(posKey, legalMoves);
-        console.log(`[CheckersBoard] Computed and cached ${legalMoves.length} legal moves for position ${posKey}`);
-      } else {
-        console.log(`[CheckersBoard] Using cached ${legalMoves.length} legal moves for position ${posKey}`);
       }
 
       const legalDestinations = legalMoves.map(move => move.to);

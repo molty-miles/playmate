@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { MessageCircle, X, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -111,15 +111,14 @@ export function ChatPanel({
     setDragOffset(0);
   };
 
-  // Calculate effective height with drag offset
-  const getEffectiveHeight = () => {
+  // Memoized panel height — recomputed only when drag state changes, not on every render
+  const panelHeight = useMemo(() => {
+    if (typeof window === "undefined" || window.innerWidth >= 768) return undefined;
     if (!isDragging) return `${currentHeight}vh`;
-
     const viewportHeight = window.innerHeight;
     const dragPercentage = (dragOffset / viewportHeight) * 100;
-    const effectiveHeight = Math.max(30, Math.min(75, currentHeight + dragPercentage));
-    return `${effectiveHeight}vh`;
-  };
+    return `${Math.max(30, Math.min(75, currentHeight + dragPercentage))}vh`;
+  }, [isDragging, currentHeight, dragOffset]);
 
   const handleSend = () => {
     if (inputMessage.trim()) {
@@ -149,9 +148,7 @@ export function ChatPanel({
             // Desktop: side panel on right (fixed height)
             "md:bottom-6 md:right-6 md:left-auto md:h-[420px] md:w-[350px] md:rounded-3xl"
           )}
-          style={{
-            height: window.innerWidth < 768 ? getEffectiveHeight() : undefined,
-          }}
+          style={{ height: panelHeight }}
         >
           {/* Draggable Handle - Bottom sheet indicator (mobile only) */}
           <div

@@ -1,10 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { CardContent } from "@/components/ui/card";
 import { Clock, AlertCircle } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useExistingSocket } from "@/lib/useSocket";
 
 interface TournamentMoveTimerProps {
     matchId: string;
@@ -14,48 +14,46 @@ interface TournamentMoveTimerProps {
 
 export function TournamentMoveTimer({ matchId, currentTurn, onTimeout }: TournamentMoveTimerProps) {
     const [timeRemaining, setTimeRemaining] = useState<number>(300000); // 5 minutes in ms
-    const [isWarning, setIsWarning] = useState(false);
-    const [isCritical, setIsCritical] = useState(false);
+    const { socket, isConnected } = useExistingSocket();
 
+    // Subscribe to WebSocket timer updates — no HTTP polling
     useEffect(() => {
-        // Fetch initial time remaining
-        fetchTimeRemaining();
+        if (!socket || !isConnected) return;
 
-        // Update every second
-        const interval = setInterval(() => {
-            fetchTimeRemaining();
+        // Join the match room and request current time
+        socket.emit("join_tournament_match", { matchId });
+        socket.emit("request_match_timer", { matchId });
+
+        const handleTimerUpdate = (data: { matchId: string; timeRemainingMs: number }) => {
+            if (data.matchId === matchId) {
+                setTimeRemaining(data.timeRemainingMs);
+            }
+        };
+
+        socket.on("tournament_match_timer_update", handleTimerUpdate);
+
+        return () => {
+            socket.off("tournament_match_timer_update", handleTimerUpdate);
+        };
+    }, [socket, isConnected, matchId]);
+
+    // Local countdown between server sync events
+    useEffect(() => {
+        const tick = setInterval(() => {
+            setTimeRemaining(prev => Math.max(0, prev - 1000));
         }, 1000);
+        return () => clearInterval(tick);
+    }, []);
 
-        return () => clearInterval(interval);
-    }, [matchId]);
-
+    // Timeout callback
     useEffect(() => {
-        // Warning at 1 minute
-        setIsWarning(timeRemaining <= 60000 && timeRemaining > 30000);
-        // Critical at 30 seconds
-        setIsCritical(timeRemaining <= 30000);
-
-        // Timeout
         if (timeRemaining <= 0 && onTimeout) {
             onTimeout();
         }
     }, [timeRemaining, onTimeout]);
 
-    const fetchTimeRemaining = async () => {
-        try {
-            const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://localhost:3001";
-            const response = await fetch(
-                `${apiUrl}/api/tournaments/matches/${matchId}/time-remaining`
-            );
-
-            if (response.ok) {
-                const data = await response.json();
-                setTimeRemaining(data.data.timeRemainingMs);
-            }
-        } catch (err) {
-            console.error("Failed to fetch time remaining:", err);
-        }
-    };
+    const isWarning = timeRemaining <= 60000 && timeRemaining > 30000;
+    const isCritical = timeRemaining <= 30000;
 
     const formatTime = (ms: number) => {
         const totalSeconds = Math.max(0, Math.floor(ms / 1000));
@@ -77,7 +75,7 @@ export function TournamentMoveTimer({ matchId, currentTurn, onTimeout }: Tournam
     };
 
     return (
-        <Card className={cn("glass border", getTimerBg())}>
+        <div className={cn("glass border rounded-xl", getTimerBg())}>
             <CardContent className="py-3 px-4">
                 <div className="flex items-center justify-between">
                     <div className="flex items-center gap-2">
@@ -101,6 +99,6 @@ export function TournamentMoveTimer({ matchId, currentTurn, onTimeout }: Tournam
                     </div>
                 )}
             </CardContent>
-        </Card>
+        </div>
     );
 }
