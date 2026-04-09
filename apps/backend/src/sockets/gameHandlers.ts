@@ -113,6 +113,9 @@ export function registerGameManagementHandlers(
       } else {
         await socket.join(`game:${existingGame.id}`);
         socket.emit("game_joined", existingGame);
+        if (existingGame.status === "playing" || existingGame.status === "paused") {
+          socket.to(`game:${existingGame.id}`).emit("player_reconnected", { user_id: userId });
+        }
         if (existingGame.status === "playing") {
           socket.emit("game_started", existingGame as Game);
           if (existingGame.game_mode === "free_play" && existingGame.current_turn === "black") {
@@ -295,7 +298,7 @@ export function registerSocialHandlers(
   socket.on("forfeit_game", async (data: { game_id: string }) => {
     try {
       const game = await gameService.getGame(data.game_id);
-      if (!game || game.game_mode !== "competitive" || game.status !== "playing") return;
+      if (!game || game.game_mode !== "competitive" || (game.status !== "playing" && game.status !== "paused")) return;
 
       const winnerId = game.player1_id === userId ? game.player2_id! : game.player1_id;
       const updatedGame = await gameService.endGame(data.game_id, winnerId);

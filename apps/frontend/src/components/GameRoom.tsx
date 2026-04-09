@@ -109,6 +109,16 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
     if (currentTurn !== playerColor) setPendingMove(null);
   }, [currentTurn, playerColor]);
 
+  // Notify parent of competitive game activity so browser navigation guards work
+  useEffect(() => {
+    if (!onCompetitiveGameStateChange || game?.game_mode !== GameMode.COMPETITIVE) return;
+    const isActive = gameStatus === GameStatus.PLAYING || gameStatus === GameStatus.PAUSED;
+    onCompetitiveGameStateChange(isActive);
+    return () => {
+      onCompetitiveGameStateChange(false);
+    };
+  }, [game?.game_mode, gameStatus, onCompetitiveGameStateChange]);
+
   const commitMove = useCallback((move: Move) => {
     if (pendingMove) return false;
     emit("make_move", { game_id: gameId, move });
@@ -129,7 +139,10 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
   }, [game, gameStatus, emit, gameId, address, setRematchRequestedBy]);
 
   const handleExitMatch = () => {
-    if (game?.game_mode === GameMode.COMPETITIVE && gameStatus === GameStatus.PLAYING) {
+    if (
+      game?.game_mode === GameMode.COMPETITIVE &&
+      (gameStatus === GameStatus.PLAYING || gameStatus === GameStatus.PAUSED)
+    ) {
       setShowForfeitDialog(true);
       return;
     }
@@ -197,12 +210,6 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
                 <p className="text-sm font-bold text-neo-black uppercase tracking-wider">Connection Lost</p>
                 <p className="font-sans text-xs text-neo-black/70 mt-0.5">Reconnecting automatically. Your stake is held securely on-chain.</p>
               </div>
-              <button
-                onClick={() => window.location.reload()}
-                className="flex-shrink-0 border-2 border-neo-black bg-neo-white px-3 py-1 text-xs font-bold uppercase tracking-wider hover:bg-neo-black hover:text-neo-white transition-colors duration-150"
-              >
-                Reload
-              </button>
             </div>
           </div>
         )}
