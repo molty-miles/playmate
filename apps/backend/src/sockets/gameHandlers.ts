@@ -114,7 +114,7 @@ export function registerGameManagementHandlers(
         await socket.join(`game:${existingGame.id}`);
         socket.emit("game_joined", existingGame);
         if (existingGame.status === "playing" || existingGame.status === "paused") {
-          socket.to(`game:${existingGame.id}`).emit("player_reconnected", { user_id: userId });
+          socket.to(`game:${existingGame.id}`).emit("player_reconnected", userId);
         }
         if (existingGame.status === "playing") {
           socket.emit("game_started", existingGame as Game);
