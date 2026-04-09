@@ -32,7 +32,7 @@ const SECTIONS: SectionConfig[] = [
 
 export function AccountPage() {
     const [expandedSections, setExpandedSections] = useState<Set<AccountSection>>(
-        new Set(["performance", "wallet"])
+        new Set(["history"])
     );
 
     const toggleSection = (section: AccountSection) => {
@@ -84,7 +84,7 @@ export function AccountPage() {
                                     <p className="font-mono text-base font-bold uppercase tracking-wider text-neo-black">
                                         {section.label}
                                     </p>
-                                    <p className="font-mono text-xs text-gray-600">
+                                    <p className="font-mono text-xs text-neo-black/60">
                                         {section.description}
                                     </p>
                                 </div>

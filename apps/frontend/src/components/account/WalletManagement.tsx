@@ -93,10 +93,10 @@ export function WalletManagement() {
                             <Wallet className="w-6 h-6 text-white" />
                         </div>
                         <div>
-                            <p className="font-mono text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">Available Balance</p>
+                            <p className="font-mono text-xs font-bold uppercase tracking-wider text-neo-black/50">Available Balance</p>
                             <p className="font-mono text-3xl font-bold text-neo-black">
                                 {isLoadingBalance ? (
-                                    <span className="text-lg text-gray-400">LOADING...</span>
+                                    <span className="text-lg text-neo-black/40">LOADING...</span>
                                 ) : (
                                     `$${balanceUSDC.toFixed(2)}`
                                 )}
@@ -115,7 +115,7 @@ export function WalletManagement() {
                 {/* Wallet Address */}
                 <div className="p-3 border-2 border-neo-black bg-neo-platinum flex items-center justify-between gap-3">
                     <div className="flex flex-col overflow-hidden">
-                        <p className="font-mono text-[10px] uppercase font-bold text-gray-500 dark:text-gray-400">Wallet Address</p>
+                        <p className="font-mono text-[10px] uppercase font-bold text-neo-black/50">Wallet Address</p>
                         <p className="font-mono text-xs md:text-sm truncate text-neo-black">
                             {address || "NOT CONNECTED"}
                         </p>
@@ -141,13 +141,13 @@ export function WalletManagement() {
                     </div>
                     <div>
                         <h3 className="font-mono font-bold text-lg uppercase text-neo-black">Deposit</h3>
-                        <p className="font-mono text-xs text-gray-600 dark:text-gray-400">Add USDC to your account</p>
+                        <p className="font-mono text-xs text-neo-black/60">Add USDC to your account</p>
                     </div>
                 </div>
 
                 <div className="space-y-4">
-                    <div className="p-4 border-2 border-dashed border-neo-black bg-gray-50 dark:bg-gray-800 text-center">
-                        <p className="font-mono text-xs text-gray-500 dark:text-gray-400 uppercase mb-2">Send USDC to this address</p>
+                    <div className="p-4 border-2 border-dashed border-neo-black bg-neo-platinum text-center">
+                        <p className="font-mono text-xs text-neo-black/50 uppercase mb-2">Send USDC to this address</p>
                         <div className="flex items-center justify-center gap-2 bg-neo-white border-2 border-neo-black p-2 max-w-full">
                             <p className="font-mono text-xs md:text-sm truncate text-neo-black">
                                 {address}
@@ -184,7 +184,7 @@ export function WalletManagement() {
                     </div>
                     <div>
                         <h3 className="font-mono font-bold text-lg uppercase text-neo-black">Withdraw</h3>
-                        <p className="font-mono text-xs text-gray-600 dark:text-gray-400">Send USDC to another wallet</p>
+                        <p className="font-mono text-xs text-neo-black/60">Send USDC to another wallet</p>
                     </div>
                 </div>
 
@@ -218,7 +218,7 @@ export function WalletManagement() {
                     </div>
 
                     <BrutalistButton
-                        className="w-full bg-neo-black text-neo-white hover:bg-gray-800 dark:hover:bg-gray-200"
+                        className="w-full bg-neo-black text-neo-white hover:bg-neo-black/80 dark:hover:bg-gray-200"
                         disabled={!withdrawAmount || !withdrawAddress || Number(withdrawAmount) > balanceUSDC}
                         onClick={handleWithdraw}
                     >
@@ -267,14 +267,15 @@ export function WalletManagement() {
 
                     {/* Export Warning Modal */}
                     {showExportWarning && (
-                        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-                            <div className="w-full max-w-md border-4 border-red-600 bg-neo-white shadow-2xl p-6">
-                                <div className="flex items-center gap-3 mb-4 border-b-2 border-red-600 pb-4">
-                                    <AlertCircle className="w-8 h-8 text-red-600" />
-                                    <h3 className="font-mono font-bold text-xl uppercase text-red-600">
+                        <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center bg-neo-black/60 p-4">
+                            <div className="w-full max-w-sm border-2 border-neo-black bg-neo-white shadow-[6px_6px_0px_0px_var(--neo-black)] overflow-hidden font-mono">
+                                <div className="bg-[var(--error)] px-6 py-3 flex items-center gap-3 border-b-2 border-neo-black">
+                                    <AlertCircle className="w-5 h-5 text-white flex-shrink-0" />
+                                    <h3 className="font-mono font-bold text-xs uppercase tracking-[0.2em] text-white">
                                         Security Warning
                                     </h3>
                                 </div>
+                                <div className="p-6">
 
                                 <p className="font-mono text-sm text-neo-black mb-6">
                                     Your private key gives full access to your wallet. Anyone with this key
@@ -289,7 +290,7 @@ export function WalletManagement() {
                                         CANCEL
                                     </BrutalistButton>
                                     <BrutalistButton
-                                        className="flex-1 bg-red-600 text-white border-red-900 hover:bg-red-700"
+                                        className="flex-1 bg-[var(--error)] text-white border-neo-black hover:opacity-90"
                                         onClick={() => {
                                             setShowExportWarning(false);
                                             handleExportWallet();
@@ -297,6 +298,7 @@ export function WalletManagement() {
                                     >
                                         I UNDERSTAND, EXPORT
                                     </BrutalistButton>
+                                </div>
                                 </div>
                             </div>
                         </div>

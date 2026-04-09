@@ -98,10 +98,10 @@ export function PlayHistory() {
                 <div className="flex items-center gap-3">
                     <div className={cn(
                         "w-10 h-10 border-2 border-neo-black flex items-center justify-center shadow-neo-sm",
-                        isDraw ? "bg-gray-200 dark:bg-gray-700" : isWin ? "bg-green-200 dark:bg-green-900" : "bg-red-200 dark:bg-red-900"
+                        isDraw ? "bg-neo-platinum" : isWin ? "bg-[var(--success)]/20" : "bg-[var(--error)]/20"
                     )}>
                         {isDraw ? (
-                            <div className="w-4 h-4 rounded-full border-2 border-neo-black bg-gray-400" />
+                            <div className="w-4 h-4 border-2 border-neo-black bg-neo-black/30" />
                         ) : isWin ? (
                             <Trophy className="w-5 h-5 text-neo-black" />
                         ) : (
@@ -114,12 +114,12 @@ export function PlayHistory() {
                         </p>
                         <div className="flex items-center gap-2 mt-0.5">
                             <Gamepad2 className="w-3 h-3 text-neo-black" />
-                            <span className="font-mono text-xs text-gray-600 dark:text-gray-400 uppercase">
+                            <span className="font-mono text-xs text-neo-black/60 uppercase">
                                 {game.game_type || "Checkers"}
                             </span>
                             <span className="text-xs text-neo-black">•</span>
                             <Clock className="w-3 h-3 text-neo-black" />
-                            <span className="font-mono text-xs text-gray-600 dark:text-gray-400">
+                            <span className="font-mono text-xs text-neo-black/60">
                                 {getTimeSince(game.created_at)}
                             </span>
                         </div>
@@ -129,7 +129,7 @@ export function PlayHistory() {
                 <div className="text-right">
                     <p className={cn(
                         "font-mono font-bold",
-                        isDraw ? "text-gray-500 dark:text-gray-400" : isWin ? "text-green-600 dark:text-green-400" : "text-red-500 dark:text-red-400"
+                        isDraw ? "text-neo-black/50" : isWin ? "text-[var(--success)]" : "text-[var(--error)]"
                     )}>
                         {isDraw ? "$0" : isWin ? `+$${stakeAmount.toFixed(0)}` : `-$${stakeAmount.toFixed(0)}`}
                     </p>
@@ -153,7 +153,7 @@ export function PlayHistory() {
                 <div className="flex items-center gap-3">
                     <div className={cn(
                         "w-10 h-10 border-2 border-neo-black flex items-center justify-center shadow-neo-sm",
-                        isDeposit ? "bg-green-200 dark:bg-green-900" : "bg-orange-200 dark:bg-orange-900"
+                        isDeposit ? "bg-[var(--success)]/20" : "bg-[var(--warning)]/40"
                     )}>
                         {isDeposit ? (
                             <ArrowDownLeft className="w-5 h-5 text-neo-black" />
@@ -168,11 +168,11 @@ export function PlayHistory() {
                         <div className="flex items-center gap-2 mt-0.5">
                             <span className={cn(
                                 "font-mono text-[10px] px-1 border border-neo-black uppercase text-neo-black",
-                                tx.status === "completed" ? "bg-green-200 dark:bg-green-900" : tx.status === "pending" ? "bg-yellow-200 dark:bg-yellow-900" : "bg-red-200 dark:bg-red-900"
+                                tx.status === "completed" ? "bg-[var(--success)]/20" : tx.status === "pending" ? "bg-[var(--warning)]/40" : "bg-[var(--error)]/20"
                             )}>
                                 {tx.status}
                             </span>
-                            <span className="font-mono text-xs text-gray-600 dark:text-gray-400">
+                            <span className="font-mono text-xs text-neo-black/60">
                                 {getTimeSince(tx.createdAt)}
                             </span>
                         </div>
@@ -182,7 +182,7 @@ export function PlayHistory() {
                 <div className="text-right">
                     <p className={cn(
                         "font-mono font-bold",
-                        isDeposit ? "text-green-600 dark:text-green-400" : "text-orange-600 dark:text-orange-400"
+                        isDeposit ? "text-[var(--success)]" : "text-[var(--warning)]"
                     )}>
                         {isDeposit ? "+" : "-"}${amount.toFixed(2)}
                     </p>
