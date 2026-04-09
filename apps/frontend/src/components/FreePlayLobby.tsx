@@ -34,13 +34,13 @@ const DIFFICULTY_OPTIONS = [
     value: AIDifficulty.MEDIUM,
     label: "Medium",
     description: "A balanced challenge.",
-    selectedClass: "bg-yellow-500 text-white shadow-lg shadow-yellow-500/40 hover:bg-yellow-500/90",
+    selectedClass: "bg-[var(--warning)] text-neo-black border-neo-black shadow-neo-sm hover:opacity-90",
   },
   {
     value: AIDifficulty.HARD,
     label: "Hard",
     description: "Test yourself against our toughest AI.",
-    selectedClass: "bg-red-500 text-white shadow-lg shadow-red-500/40 hover:bg-red-500/90",
+    selectedClass: "bg-[var(--error)] text-white border-neo-black shadow-neo-sm hover:opacity-90",
   },
 ];
 
@@ -106,7 +106,7 @@ export function FreePlayLobby({ onGameCreated }: FreePlayLobbyProps) {
   return (
     <div className="relative mx-auto max-w-xl space-y-6">
       <div className="space-y-2 text-center">
-        <h1 className="text-3xl font-display font-semibold text-[color:var(--text-primary)]">Practice mode</h1>
+        <h1 className="text-3xl font-sans font-bold text-neo-black">Practice mode</h1>
       </div>
 
       {error && (
@@ -173,7 +173,7 @@ export function FreePlayLobby({ onGameCreated }: FreePlayLobbyProps) {
 
           <div className="flex items-center gap-2">
             {!isConnected && (
-              <span className="flex h-2 w-2 rounded-full bg-yellow-400 animate-pulse" title="Connecting to server..." />
+              <span className="flex h-2 w-2 bg-[var(--warning)] animate-pulse" title="Connecting to server..." />
             )}
             <Button
               type="button"

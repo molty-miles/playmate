@@ -227,18 +227,18 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
         {/* Bottom Controls: Pause, Exit, Chat */}
         <div className="flex w-full max-w-2xl flex-wrap items-center justify-center gap-3">
           {gameStatus === GameStatus.PAUSED ? (
-            <BrutalistButton onClick={() => emit("resume_game", { game_id: gameId })} className="flex-1 min-w-[140px] bg-green-200 dark:bg-green-800 dark:border-green-500">
+            <BrutalistButton onClick={() => emit("resume_game", { game_id: gameId })} className="flex-1 min-w-[140px] bg-[var(--success)]/20">
               <Play className="h-5 w-5 mr-2" />
               RESUME
             </BrutalistButton>
           ) : gameStatus === GameStatus.PLAYING ? (
-            <BrutalistButton onClick={() => emit("pause_game", { game_id: gameId })} className="flex-1 min-w-[140px] bg-yellow-100 dark:bg-yellow-700 dark:border-yellow-500">
+            <BrutalistButton onClick={() => emit("pause_game", { game_id: gameId })} className="flex-1 min-w-[140px] bg-[var(--warning)]/20">
               <Pause className="h-5 w-5 mr-2" />
               PAUSE
             </BrutalistButton>
           ) : null}
 
-          <BrutalistButton onClick={handleExitMatch} className="flex-1 min-w-[140px] bg-red-100 dark:bg-red-800 border-red-900 dark:border-red-500">
+          <BrutalistButton onClick={handleExitMatch} className="flex-1 min-w-[140px] bg-[var(--error)]/10">
             <DoorOpen className="h-5 w-5 mr-2" />
             EXIT
           </BrutalistButton>
@@ -248,7 +248,7 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
             <BrutalistButton className="flex-1 min-w-[140px] bg-neo-white relative" onClick={() => { setIsChatOpen(true); setUnreadChatCount(0); }}>
               <MessageCircle className="h-5 w-5 mr-2" />
               <span className="text-sm font-bold">CHAT</span>
-              {unreadChatCount > 0 && <span className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center border-2 border-neo-black bg-red-500 text-xs font-bold text-white">{unreadChatCount}</span>}
+              {unreadChatCount > 0 && <span className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center border-2 border-neo-black bg-[var(--error)] text-xs font-bold text-white">{unreadChatCount}</span>}
             </BrutalistButton>
           )}
         </div>

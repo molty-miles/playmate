@@ -50,11 +50,11 @@ export function StandingsTable({ tournamentId }: StandingsTableProps) {
 
     const getRankBadge = (rank: number) => {
         if (rank === 1) {
-            return <Trophy className="h-4 w-4 text-yellow-500" />;
+            return <Trophy className="h-4 w-4 text-[var(--brown-primary)]" />;
         } else if (rank === 2) {
-            return <Medal className="h-4 w-4 text-gray-400" />;
+            return <Medal className="h-4 w-4 text-neo-black/40" />;
         } else if (rank === 3) {
-            return <Medal className="h-4 w-4 text-amber-700" />;
+            return <Medal className="h-4 w-4 text-[var(--brown-primary)]/70" />;
         }
         return <span className="text-xs text-[color:var(--text-muted)]">#{rank}</span>;
     };
@@ -110,7 +110,7 @@ export function StandingsTable({ tournamentId }: StandingsTableProps) {
                             className={cn(
                                 "flex items-center justify-between p-2.5 rounded-lg border transition-colors",
                                 standing.rank <= 3
-                                    ? "border-yellow-500/30 bg-yellow-500/5"
+                                    ? "border-[var(--brown-primary)]/30 bg-[var(--brown-primary)]/10"
                                     : "border-[color:var(--border)] hover:border-[color:var(--border-hover)]"
                             )}
                         >

@@ -149,7 +149,7 @@ export function HostDashboard({ tournament, onRefresh }: HostDashboardProps) {
         <Card className="glass border-yellow-500/30 mb-6">
             <CardHeader className="pb-3">
                 <div className="flex items-center gap-2">
-                    <AlertTriangle className="h-5 w-5 text-yellow-500" />
+                    <AlertTriangle className="h-5 w-5 text-[var(--warning)]" />
                     <CardTitle className="text-lg">Host Controls</CardTitle>
                 </div>
                 <CardDescription>
@@ -163,7 +163,7 @@ export function HostDashboard({ tournament, onRefresh }: HostDashboardProps) {
                         <Button
                             onClick={handleStartTournament}
                             disabled={isPending || isConfirming || tournament.playerCount < tournament.minPlayers || generatingPairings}
-                            className="bg-green-600 hover:bg-green-700"
+                            className="bg-[var(--success)] hover:opacity-90"
                         >
                             {(isPending || isConfirming || generatingPairings) ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Play className="mr-2 h-4 w-4" />}
                             Start Tournament
@@ -175,7 +175,7 @@ export function HostDashboard({ tournament, onRefresh }: HostDashboardProps) {
                         <Button
                             onClick={handleSubmitPairings}
                             disabled={isPending || isConfirming || generatingPairings}
-                            className="bg-blue-600 hover:bg-blue-700"
+                            className="bg-[var(--info)] hover:opacity-90"
                         >
                             {(isPending || isConfirming || generatingPairings) ? <Loader2 className="mr-2 h-4 w-4 animate-spin" /> : <Shuffle className="mr-2 h-4 w-4" />}
                             Generate & Submit Pairings
@@ -184,7 +184,7 @@ export function HostDashboard({ tournament, onRefresh }: HostDashboardProps) {
 
                     {/* Status Message */}
                     {isSuccess && (
-                        <div className="flex items-center text-green-500 text-sm font-medium">
+                        <div className="flex items-center text-[var(--success)] text-sm font-medium">
                             <CheckCircle2 className="mr-2 h-4 w-4" />
                             Transaction Confirmed! Refreshing...
                         </div>

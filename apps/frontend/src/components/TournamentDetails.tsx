@@ -152,11 +152,11 @@ export const TournamentDetails = memo(function TournamentDetails({ tournamentId,
 
     // Memoize status badge variants to prevent recreation on each render
     const statusVariants = useMemo(() => ({
-        registration: { label: "OPEN", className: "bg-green-300 text-neo-black" },
-        running: { label: "LIVE", className: "bg-blue-300 text-neo-black" },
-        finalized: { label: "ENDED", className: "bg-gray-300 text-gray-600" },
-        completed: { label: "DONE", className: "bg-purple-300 text-neo-black" },
-        cancelled: { label: "VOID", className: "bg-red-300 text-neo-black" },
+        registration: { label: "OPEN", className: "bg-[var(--success)] text-white" },
+        running: { label: "LIVE", className: "bg-[var(--info)] text-white" },
+        finalized: { label: "ENDED", className: "bg-neo-platinum text-neo-black/60" },
+        completed: { label: "DONE", className: "bg-neo-platinum text-neo-black/60" },
+        cancelled: { label: "VOID", className: "bg-[var(--error)] text-white" },
     }), []);
 
     const getStatusBadge = useCallback((status: Tournament["status"]) => {
@@ -184,7 +184,7 @@ export const TournamentDetails = memo(function TournamentDetails({ tournamentId,
                     <ArrowLeft className="h-4 w-4" />
                     BACK
                 </BrutalistButton>
-                <div className="border-2 border-red-500 bg-red-100 p-4 text-sm font-bold text-red-700">
+                <div className="border-2 border-neo-black bg-[var(--error)]/10 p-4 text-sm font-bold text-neo-black">
                     <div className="flex items-center gap-2">
                         <AlertCircle className="h-4 w-4" />
                         <span>{errorMessage}</span>
@@ -225,7 +225,7 @@ export const TournamentDetails = memo(function TournamentDetails({ tournamentId,
                             <h1 className="text-xl font-bold uppercase">{tournament.name}</h1>
                             {getStatusBadge(tournament.status)}
                         </div>
-                        <p className="text-xs text-gray-600 uppercase tracking-wide">
+                        <p className="text-xs text-neo-black/60 uppercase tracking-wide">
                             {tournament.status === "running" && (
                                 <span>Round {tournament.currentRound} of {tournament.totalRounds}</span>
                             )}
@@ -245,7 +245,7 @@ export const TournamentDetails = memo(function TournamentDetails({ tournamentId,
                 
                 <div className="grid grid-cols-2 md:grid-cols-5 gap-4 text-sm">
                     <div className="flex flex-col gap-1">
-                        <span className="text-xs font-bold uppercase text-gray-500">Game</span>
+                        <span className="text-xs font-bold uppercase text-neo-black/50">Game</span>
                         <div className="flex items-center gap-1.5 font-bold uppercase">
                             {(tournament.gameType || tournament.game_type) === "chess" ? (
                                 <>
@@ -261,28 +261,28 @@ export const TournamentDetails = memo(function TournamentDetails({ tournamentId,
                         </div>
                     </div>
                     <div className="flex flex-col gap-1">
-                        <span className="text-xs font-bold uppercase text-gray-500">Entry Fee</span>
+                        <span className="text-xs font-bold uppercase text-neo-black/50">Entry Fee</span>
                         <div className="flex items-center gap-1.5 font-bold">
                             <Coins className="h-4 w-4" />
                             <span>{Number(tournament.entryFee) > 0 ? `${tournament.entryFee}` : "FREE"}</span>
                         </div>
                     </div>
                     <div className="flex flex-col gap-1">
-                        <span className="text-xs font-bold uppercase text-gray-500">Prize Pool</span>
+                        <span className="text-xs font-bold uppercase text-neo-black/50">Prize Pool</span>
                         <div className="flex items-center gap-1.5 font-bold">
                             <Trophy className="h-4 w-4" />
                             <span>${tournament.prizePool}</span>
                         </div>
                     </div>
                     <div className="flex flex-col gap-1">
-                        <span className="text-xs font-bold uppercase text-gray-500">Players</span>
+                        <span className="text-xs font-bold uppercase text-neo-black/50">Players</span>
                         <div className="flex items-center gap-1.5 font-bold">
                             <Users className="h-4 w-4" />
                             <span>{tournament.playerCount}/{tournament.maxPlayers}</span>
                         </div>
                     </div>
                     <div className="flex flex-col gap-1">
-                        <span className="text-xs font-bold uppercase text-gray-500">Format</span>
+                        <span className="text-xs font-bold uppercase text-neo-black/50">Format</span>
                         <div className="flex items-center gap-1.5 font-bold uppercase">
                             <Target className="h-4 w-4" />
                             <span>{tournament.tournamentType === 1 ? "Elimination" : "Swiss"}</span>
@@ -294,7 +294,7 @@ export const TournamentDetails = memo(function TournamentDetails({ tournamentId,
                     <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
                         <DialogTrigger asChild>
                             <BrutalistButton
-                                className="w-full mt-6 h-14 text-lg bg-neo-black text-neo-white hover:bg-gray-800"
+                                className="w-full mt-6 h-14 text-lg bg-neo-black text-neo-white hover:bg-neo-black/80"
                                 disabled={isRegistering || isApproving}
                                 onClick={handleRegisterClick}
                             >
@@ -310,7 +310,7 @@ export const TournamentDetails = memo(function TournamentDetails({ tournamentId,
                             </DialogHeader>
 
                             { (registrationError || viewError) && (
-                                <div className="mx-4 mt-4 p-3 text-sm border-2 border-red-500 bg-red-100 text-red-700 font-bold">
+                                <div className="mx-4 mt-4 p-3 text-sm border-2 border-neo-black bg-[var(--error)]/10 text-neo-black font-bold">
                                     <div className="flex items-center gap-2 mb-1">
                                         <AlertCircle className="h-4 w-4" />
                                         <span>ERROR</span>
@@ -327,7 +327,7 @@ export const TournamentDetails = memo(function TournamentDetails({ tournamentId,
                                         {Number(tournament.entryFee) > 0 ? (
                                             <div className="flex flex-col">
                                                 <span>${tournament.entryFee} USDC</span>
-                                                <span className="text-xs font-normal text-gray-500 uppercase">Approval required</span>
+                                                <span className="text-xs font-normal text-neo-black/50 uppercase">Approval required</span>
                                             </div>
                                         ) : (
                                             <span>FREE</span>
@@ -341,7 +341,7 @@ export const TournamentDetails = memo(function TournamentDetails({ tournamentId,
                                         (tournament as any).passcode_hash !== "0x0000000000000000000000000000000000000000000000000000000000000000")) && (
                                         <div className="flex flex-col gap-2">
                                             <Label htmlFor="passcode" className="text-xs font-bold uppercase">
-                                                Passcode <span className="text-red-500">*</span>
+                                                Passcode <span className="text-[var(--error)]">*</span>
                                             </Label>
                                             <BrutalistInput
                                                 id="passcode"
@@ -357,7 +357,7 @@ export const TournamentDetails = memo(function TournamentDetails({ tournamentId,
                                 <BrutalistButton
                                     onClick={confirmRegistration}
                                     disabled={isRegistering || isApproving || isSubmittingRegistration || isConfirmingRegistration}
-                                    className="w-full bg-neo-black text-neo-white hover:bg-gray-800"
+                                    className="w-full bg-neo-black text-neo-white hover:bg-neo-black/80"
                                 >
                                     {isApproving ? (
                                         <>
