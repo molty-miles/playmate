@@ -60,7 +60,7 @@ export default function TournamentOverlay() {
                     </div>
 
                     <div className="space-y-4">
-                        <h2 className="text-2xl font-bold text-white/90 uppercase tracking-wider pl-2 border-l-4 border-blue-500">Current Matches</h2>
+                        <h2 className="text-2xl font-bold text-white/90 uppercase tracking-wider flex items-center gap-3"><span className="h-5 w-5 bg-blue-500 inline-block flex-shrink-0" />Current Matches</h2>
                         {data.matches.map((match: any) => (
                             <Card key={match.id} className="bg-black/80 border-white/10 backdrop-blur-md overflow-hidden">
                                 <CardContent className="p-0">

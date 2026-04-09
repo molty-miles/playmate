@@ -161,7 +161,7 @@ export function TournamentBroadcast({ tournamentId, matchId }: TournamentBroadca
             </main>
 
             {/* Footer / Ticker */}
-            <footer className="relative z-10 h-16 bg-yellow-500 text-slate-900 flex items-center px-12 overflow-hidden">
+            <footer className="relative z-10 h-16 bg-[var(--warning)] text-neo-black flex items-center px-12 overflow-hidden">
                 <div className="font-bold uppercase tracking-wider mr-8 whitespace-nowrap">Latest Results:</div>
                 <div className="flex-1 overflow-hidden relative">
                     <div className="animate-marquee whitespace-nowrap flex gap-12 font-medium">
