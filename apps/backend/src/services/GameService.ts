@@ -1,5 +1,5 @@
 import { db, games, moves, users, type Game as DBGame, type Move as DBMove } from "../db";
-import { desc, eq, or, sql } from "drizzle-orm";
+import { desc, eq, max, or, sql } from "drizzle-orm";
 import { GameEngine, getRuleConfig } from "@playmate/game-engine";
 import { ChessEngine } from "@playmate/chess-engine";
 import { GameMode, GameType, getGameTypeFromRule } from "@playmate/shared-types";
