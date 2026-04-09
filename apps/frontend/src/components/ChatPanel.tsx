@@ -21,6 +21,10 @@ interface ChatPanelProps {
   messages: ChatMessage[];
   onSendMessage: (message: string) => void;
   unreadCount?: number;
+  player1Id?: string;
+  player2Id?: string;
+  player1WalletAddress?: string;
+  player2WalletAddress?: string;
 }
 
 export function ChatPanel({
@@ -31,6 +35,10 @@ export function ChatPanel({
   messages,
   onSendMessage,
   unreadCount = 0,
+  player1Id,
+  player2Id,
+  player1WalletAddress,
+  player2WalletAddress,
 }: ChatPanelProps) {
   const [inputMessage, setInputMessage] = useState("");
   const messagesEndRef = useRef<HTMLDivElement>(null);
@@ -48,6 +56,21 @@ export function ChatPanel({
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  };
+
+  const formatAddress = (addr: string) =>
+    addr.length > 10 ? `${addr.slice(0, 6)}...${addr.slice(-4)}` : addr;
+
+  const getSenderInfo = (senderId: string): { label: string; colorClass: string } => {
+    if (senderId === player1Id) {
+      const label = player1WalletAddress ? formatAddress(player1WalletAddress) : senderId.slice(0, 8);
+      return { label, colorClass: "text-red-600" };
+    }
+    if (senderId === player2Id) {
+      const label = player2WalletAddress ? formatAddress(player2WalletAddress) : senderId.slice(0, 8);
+      return { label, colorClass: "text-blue-600" };
+    }
+    return { label: senderId.slice(0, 8), colorClass: "text-[color:var(--text-muted)]" };
   };
 
   useEffect(() => {
@@ -193,6 +216,7 @@ export function ChatPanel({
             ) : (
               messages.map((msg) => {
                 const isMe = msg.sender_id === currentUserId;
+                const { label, colorClass } = getSenderInfo(msg.sender_id);
                 return (
                   <div
                     key={msg.id}
@@ -209,11 +233,9 @@ export function ChatPanel({
                           : "bg-[color:var(--muted)] text-[color:var(--text-primary)]"
                       )}
                     >
-                      {!isMe && (
-                        <div className="mb-1 text-xs font-semibold opacity-70">
-                          {msg.sender_name}
-                        </div>
-                      )}
+                      <div className={cn("mb-1 text-xs font-semibold", colorClass)}>
+                        {label}
+                      </div>
                       <div className="whitespace-pre-wrap break-words">{msg.message}</div>
                     </div>
                     <div className="text-xs text-[color:var(--text-muted)] px-1">

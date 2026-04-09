@@ -46,6 +46,7 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
   const [showForfeitDialog, setShowForfeitDialog] = useState<boolean>(false);
   const [isChatOpen, setIsChatOpen] = useState<boolean>(false);
   const [unreadChatCount, setUnreadChatCount] = useState<number>(0);
+  const prevMessageCountRef = useRef<number>(0);
 
   const isChessGame = useMemo(() => game?.rule_type === RuleType.CHESS_STANDARD, [game?.rule_type]);
 
@@ -89,6 +90,19 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
     if (game.player1_wallet_address?.toLowerCase() === normalizedAddress) setPlayerColor(PlayerColor.RED);
     else if (game.player2_wallet_address?.toLowerCase() === normalizedAddress) setPlayerColor(PlayerColor.BLACK);
   }, [address, game]);
+
+  // Increment unread badge when new messages arrive and chat is closed
+  useEffect(() => {
+    const newCount = chatMessages.length;
+    if (newCount > prevMessageCountRef.current && !isChatOpen) {
+      const latestMsg = chatMessages[newCount - 1];
+      const currentPlayerId = playerColor === PlayerColor.RED ? game?.player1_id : game?.player2_id;
+      if (latestMsg && latestMsg.sender_id !== currentPlayerId) {
+        setUnreadChatCount(prev => prev + 1);
+      }
+    }
+    prevMessageCountRef.current = newCount;
+  }, [chatMessages, isChatOpen, playerColor, game]);
 
   // Reset pending move when turn changes
   useEffect(() => {
@@ -200,7 +214,7 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
 
         {/* Top Header: Turn Indicator & Replay */}
         <div className="flex w-full max-w-2xl flex-wrap items-center justify-center gap-3">
-          <div className={cn("flex-1 min-w-[140px] border-2 border-neo-black px-4 py-2 text-center text-sm font-bold uppercase tracking-wider", gameStatus === GameStatus.PAUSED ? "bg-[var(--warning)]/30" : isMyTurn ? "bg-[var(--brown-primary)] text-white shadow-neo" : "bg-neo-white")}>{turnIndicatorText}</div>
+          <div className={cn("flex-1 min-w-[140px] border-2 border-neo-black px-4 py-2 text-center text-sm font-bold uppercase tracking-wider", gameStatus === GameStatus.PAUSED ? "bg-[var(--warning)]/30" : gameStatus === GameStatus.COMPLETED ? "bg-neo-white" : currentTurn === PlayerColor.RED ? "bg-[var(--piece-red-end)] text-white shadow-neo" : currentTurn === PlayerColor.BLACK ? "bg-[var(--piece-blue-end)] text-white shadow-neo" : "bg-neo-white")}>{turnIndicatorText}</div>
 
           {(game?.game_mode === GameMode.FREE_PLAY || gameStatus === GameStatus.COMPLETED) && (
             <BrutalistButton onClick={handleReplay} className="flex-1 min-w-[140px]">
@@ -260,7 +274,7 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
       <RematchDialog rematchRequestedBy={rematchRequestedBy} address={address} onDecline={() => { emit("decline_rematch", { game_id: gameId }); setRematchRequestedBy(null); }} onAccept={() => { emit("accept_rematch", { game_id: gameId }); setRematchRequestedBy(null); }} onCancel={() => { setRematchRequestedBy(null); handleExitMatch(); }} />
 
       {/* Chat */}
-      {game?.game_mode === GameMode.COMPETITIVE && address && <ChatPanel gameId={gameId} currentUserId={address} isOpen={isChatOpen} onToggle={() => { setIsChatOpen(!isChatOpen); if (!isChatOpen) setUnreadChatCount(0); }} messages={chatMessages} onSendMessage={(m) => emit("chat_message", { game_id: gameId, message: m })} unreadCount={unreadChatCount} />}
+      {game?.game_mode === GameMode.COMPETITIVE && address && <ChatPanel gameId={gameId} currentUserId={address} isOpen={isChatOpen} onToggle={() => { setIsChatOpen(!isChatOpen); if (!isChatOpen) setUnreadChatCount(0); }} messages={chatMessages} onSendMessage={(m) => emit("chat_message", { game_id: gameId, message: m })} unreadCount={unreadChatCount} player1Id={game?.player1_id} player2Id={game?.player2_id ?? undefined} player1WalletAddress={game?.player1_wallet_address ?? undefined} player2WalletAddress={game?.player2_wallet_address ?? undefined} />}
     </div>
   );
 }
