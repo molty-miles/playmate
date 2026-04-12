@@ -147,23 +147,33 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
       return;
     }
 
-    // Optimistic update: apply move client-side immediately so the piece moves
-    // to its destination without waiting for the server round-trip (~150–500ms).
-    // The server's authoritative board_state_after overwrites this on move_made.
-    // On invalid_move the hook rolls back to pre-move state automatically.
+    // Full optimistic update: apply board change AND flip currentTurn immediately.
+    // The turn indicator switches to "OPPONENT'S TURN" at 0ms latency while server
+    // validation happens in parallel. Server's move_made overwrites with authoritative state.
+    // On invalid_move the hook rolls back boardState, currentTurn, and activeCapturePosition.
     if (boardState && playerColor) {
+      const flippedTurn = playerColor === PlayerColor.RED ? PlayerColor.BLACK : PlayerColor.RED;
+
       if (isChessGame) {
         const newBoard = applyChessMove(boardState as ChessBoardState, m as ChessMove, playerColor);
-        applyOptimisticMove(newBoard);
+        applyOptimisticMove(newBoard, flippedTurn, null);
       } else if (engineRef.current) {
-        const newBoard = engineRef.current.applyMove(boardState as BoardState, m, playerColor);
-        if (newBoard) applyOptimisticMove(newBoard);
+        // Use applyMoveWithContinuation so we know if the turn stays (continuation capture)
+        const result = engineRef.current.applyMoveWithContinuation(
+          boardState as BoardState, m, playerColor, activeCapturePosition
+        );
+        if (result.isValid && result.newBoard) {
+          // If more captures are available, the player keeps their turn
+          const nextTurn = result.capturesAvailable ? playerColor : flippedTurn;
+          applyOptimisticMove(result.newBoard, nextTurn, result.capturePosition ?? null);
+        }
       }
     }
 
     commitMove(m);
     setPendingMove(m);
-  }, [commitMove, boardState, playerColor, isChessGame, applyChessMove, applyOptimisticMove]);
+  }, [commitMove, boardState, playerColor, isChessGame, applyChessMove,
+      applyOptimisticMove, activeCapturePosition]);
 
   const handleReplay = useCallback(() => {
     if (game?.game_mode === GameMode.COMPETITIVE && gameStatus === GameStatus.COMPLETED) {
