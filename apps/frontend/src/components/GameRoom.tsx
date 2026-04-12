@@ -296,14 +296,36 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
           </div>
         )}
 
-        {/* Top Header: Turn Indicator & Replay */}
-        <div className="flex w-full max-w-2xl flex-wrap items-center justify-center gap-3">
-          <div className={cn("flex-1 min-w-[140px] border-2 border-neo-black px-4 py-2 text-center text-sm font-bold uppercase tracking-wider", gameStatus === GameStatus.PAUSED ? "bg-[var(--warning)]/30" : gameStatus === GameStatus.COMPLETED ? "bg-neo-white" : currentTurn === PlayerColor.RED ? "bg-[var(--piece-red-end)] text-white shadow-neo" : currentTurn === PlayerColor.BLACK ? "bg-[var(--piece-blue-end)] text-white shadow-neo" : "bg-neo-white")}>{turnIndicatorText}</div>
+        {/* Top Header: Turn Indicator + Draw Offer + Rematch/Replay */}
+        <div className="flex w-full max-w-2xl items-center gap-2">
+          {/* Turn indicator — shrinks to share space with action buttons */}
+          <div className={cn(
+            "flex-1 min-w-0 border-2 border-neo-black px-3 py-2 text-center text-xs font-bold uppercase tracking-wider truncate",
+            gameStatus === GameStatus.PAUSED ? "bg-[var(--warning)]/30"
+            : gameStatus === GameStatus.COMPLETED ? "bg-neo-white"
+            : currentTurn === PlayerColor.RED ? "bg-[var(--piece-red-end)] text-white shadow-neo"
+            : currentTurn === PlayerColor.BLACK ? "bg-[var(--piece-blue-end)] text-white shadow-neo"
+            : "bg-neo-white"
+          )}>{turnIndicatorText}</div>
 
+          {/* Draw offer — competitive + actively playing + no pending draw */}
+          {game?.game_mode === GameMode.COMPETITIVE && gameStatus === GameStatus.PLAYING && !drawOfferedBy && colorConfirmed && (
+            <BrutalistButton
+              className="h-9 px-3 text-xs gap-1 flex-none"
+              onClick={() => emit("offer_draw", { game_id: gameId })}
+              title="Offer Draw"
+              aria-label="Offer draw"
+            >
+              <Equal className="h-4 w-4" />
+              <span>DRAW</span>
+            </BrutalistButton>
+          )}
+
+          {/* Replay / Rematch */}
           {(game?.game_mode === GameMode.FREE_PLAY || gameStatus === GameStatus.COMPLETED) && (
-            <BrutalistButton onClick={handleReplay} className="flex-1 min-w-[140px]">
-              <RotateCcw className="h-5 w-5 mr-2" />
-              REPLAY
+            <BrutalistButton onClick={handleReplay} className="h-9 px-3 text-xs gap-1 flex-none">
+              <RotateCcw className="h-4 w-4" />
+              <span>{game?.game_mode === GameMode.FREE_PLAY ? "REPLAY" : "REMATCH"}</span>
             </BrutalistButton>
           )}
         </div>
@@ -323,48 +345,36 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
           )}
         </div>
 
-        {/* Bottom Controls: Pause, Exit, Chat */}
-        <div className="flex w-full max-w-2xl flex-wrap items-center justify-center gap-3">
+        {/* Bottom Controls: Pause/Resume · Exit · Chat — all on one row, no wrapping */}
+        <div className="flex w-full max-w-2xl items-center gap-2">
           {gameStatus === GameStatus.PAUSED ? (
-            <BrutalistButton onClick={() => emit("resume_game", { game_id: gameId })} className="flex-1 min-w-[140px] bg-[var(--success)]/20">
-              <Play className="h-5 w-5 mr-2" />
+            <BrutalistButton onClick={() => emit("resume_game", { game_id: gameId })} className="flex-1 h-11 text-xs bg-[var(--success)]/20">
+              <Play className="h-4 w-4 mr-1" />
               RESUME
             </BrutalistButton>
           ) : gameStatus === GameStatus.PLAYING ? (
-            <BrutalistButton onClick={() => emit("pause_game", { game_id: gameId })} className="flex-1 min-w-[140px] bg-[var(--warning)]/20">
-              <Pause className="h-5 w-5 mr-2" />
+            <BrutalistButton onClick={() => emit("pause_game", { game_id: gameId })} className="flex-1 h-11 text-xs bg-[var(--warning)]/20">
+              <Pause className="h-4 w-4 mr-1" />
               PAUSE
             </BrutalistButton>
           ) : null}
 
-          <BrutalistButton onClick={handleExitMatch} className="flex-1 min-w-[140px] bg-[var(--error)]/10">
-            <DoorOpen className="h-5 w-5 mr-2" />
+          <BrutalistButton onClick={handleExitMatch} className="flex-1 h-11 text-xs bg-[var(--error)]/10">
+            <DoorOpen className="h-4 w-4 mr-1" />
             EXIT
           </BrutalistButton>
 
-          {/* Draw Offer — only during an active competitive game with no pending draw */}
-          {game?.game_mode === GameMode.COMPETITIVE && gameStatus === GameStatus.PLAYING && !drawOfferedBy && (
-            <BrutalistButton
-              className="h-10 w-10 flex-none bg-neo-white"
-              onClick={() => emit("offer_draw", { game_id: gameId })}
-              title="Offer Draw"
-              aria-label="Offer draw"
-            >
-              <Equal className="h-5 w-5" />
-            </BrutalistButton>
-          )}
-
-          {/* Chat Toggle — icon-only button */}
+          {/* Chat — icon-only square button, always fits alongside Pause + Exit */}
           {game?.game_mode === GameMode.COMPETITIVE && address && !isChatOpen && (
             <button
-              className="relative h-10 w-10 flex-none border-2 border-neo-black bg-neo-white flex items-center justify-center shadow-[4px_4px_0px_0px_var(--neo-black)] hover:bg-neo-platinum active:shadow-none active:translate-x-[2px] active:translate-y-[2px] transition-all"
+              className="relative h-11 w-11 flex-none border-2 border-neo-black bg-neo-white flex items-center justify-center shadow-[4px_4px_0px_0px_var(--neo-black)] hover:bg-neo-platinum active:shadow-none active:translate-x-[2px] active:translate-y-[2px] transition-all"
               onClick={() => { setIsChatOpen(true); setUnreadChatCount(0); }}
               aria-label="Open chat"
               title="Chat"
             >
               <MessageCircle className="h-5 w-5" />
               {unreadChatCount > 0 && (
-                <span className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center border-2 border-neo-black bg-[var(--error)] text-xs font-bold text-white">
+                <span className="absolute -top-2 -right-2 flex h-5 w-5 items-center justify-center border-2 border-neo-black bg-[var(--error)] text-xs font-bold text-white">
                   {unreadChatCount}
                 </span>
               )}
