@@ -584,11 +584,22 @@ apiRouter.post("/games/:gameId/sign-result", async (req, res, next) => {
     // Import GameResultSigner dynamically to avoid circular dependencies
     const { GameResultSigner, GameOutcome } = await import('../services/GameResultSigner');
 
+    // Early validation — return 503 with a clear message before touching ethers.Wallet
+    const signerPrivateKey = process.env.SIGNER_PRIVATE_KEY || process.env.PRIVATE_KEY || '';
+    const contractAddress = process.env.CONTRACT_ADDRESS || '';
+
+    if (!signerPrivateKey) {
+      throw new AppError(503, 'Settlement service unavailable: SIGNER_PRIVATE_KEY is not configured');
+    }
+    if (!contractAddress) {
+      throw new AppError(503, 'Settlement service unavailable: CONTRACT_ADDRESS is not configured');
+    }
+
     // Create signer instance
     const config = {
       chainId: parseInt(process.env.CHAIN_ID || String(DEFAULT_CHAIN_ID)),
-      contractAddress: process.env.CONTRACT_ADDRESS || '',
-      signerPrivateKey: process.env.SIGNER_PRIVATE_KEY || '',
+      contractAddress,
+      signerPrivateKey,
       signatureValidityMinutes: parseInt(process.env.SIGNATURE_VALIDITY_MINUTES || String(DEFAULT_SIGNATURE_VALIDITY_MINUTES)),
       redisUrl: process.env.REDIS_URL,
     };

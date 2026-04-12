@@ -198,8 +198,12 @@ export class GameResultSigner {
         // Check rate limits (if Redis available)
         await this._checkRateLimit(gameIdBigInt);
 
-        // Check if already signed (prevent double-signing)
-        await this._checkDuplicateSignature(gameIdBigInt);
+        // Check if already signed — reuse cached result if still valid
+        const cached = await this._checkDuplicateSignature(gameIdBigInt);
+        if (cached !== null) {
+            logger.info('Returning cached signed result', { gameId: gameIdBigInt.toString() });
+            return cached;
+        }
 
         // Calculate deadline (current time + validity period)
         const deadline = BigInt(
@@ -408,10 +412,12 @@ export class GameResultSigner {
     }
 
     /**
-     * Check if game already has a valid signature
+     * Check if game already has a valid signature.
+     * Returns the cached SignedGameResult if one is still valid, or null otherwise.
+     * Never throws — Redis failures are logged and treated as a cache miss.
      */
-    private async _checkDuplicateSignature(gameId: bigint): Promise<void> {
-        if (!this.redis || this.redis.status !== 'ready') return;
+    private async _checkDuplicateSignature(gameId: bigint): Promise<SignedGameResult | null> {
+        if (!this.redis || this.redis.status !== 'ready') return null;
 
         try {
             const key = `signature:${gameId}`;
@@ -422,25 +428,30 @@ export class GameResultSigner {
                 const deadline = BigInt(data.deadline);
                 const currentTime = BigInt(Math.floor(Date.now() / 1000));
 
-                // If existing signature is still valid, prevent duplicate
+                // If existing signature is still valid, return it for reuse
                 if (currentTime < deadline) {
-                    logger.warn('Duplicate signature attempt', {
+                    logger.info('Returning cached signature for game', {
                         gameId: gameId.toString(),
                         existingDeadline: deadline.toString(),
                     });
-                    throw new Error(`Game ${gameId} already has a valid signature`);
+                    return {
+                        gameId: gameId.toString(),
+                        outcome: data.outcome as GameOutcome,
+                        deadline: data.deadline,
+                        signature: data.signature,
+                        signer: data.signer,
+                        timestamp: data.timestamp,
+                    };
                 }
             }
         } catch (error) {
-            // Log but don't fail if Redis is unavailable
-            if (error instanceof Error && !error.message.includes('already has a valid signature')) {
-                logger.warn('Duplicate check failed, continuing without it', {
-                    error: error.message,
-                });
-            } else {
-                throw error;
-            }
+            // Log but don't fail if Redis is unavailable — treat as a cache miss
+            logger.warn('Duplicate check failed, continuing without it', {
+                error: error instanceof Error ? error.message : 'Unknown error',
+            });
         }
+
+        return null;
     }
 
     /**
@@ -522,7 +533,7 @@ export function createSignerFromEnv(): GameResultSigner {
     const config: SignerConfig = {
         chainId: parseInt(process.env.CHAIN_ID || String(DEFAULT_CHAIN_ID)),
         contractAddress: process.env.CONTRACT_ADDRESS || '',
-        signerPrivateKey: process.env.SIGNER_PRIVATE_KEY || '',
+        signerPrivateKey: process.env.SIGNER_PRIVATE_KEY || process.env.PRIVATE_KEY || '',
         signatureValidityMinutes: parseInt(process.env.SIGNATURE_VALIDITY_MINUTES || String(DEFAULT_SIGNATURE_VALIDITY_MINUTES)),
         redisUrl: process.env.REDIS_URL,
     };
@@ -532,7 +543,7 @@ export function createSignerFromEnv(): GameResultSigner {
         throw new Error('CONTRACT_ADDRESS environment variable is required');
     }
     if (!config.signerPrivateKey) {
-        throw new Error('SIGNER_PRIVATE_KEY environment variable is required');
+        throw new Error('SIGNER_PRIVATE_KEY (or PRIVATE_KEY) environment variable is required');
     }
 
     return new GameResultSigner(config);
