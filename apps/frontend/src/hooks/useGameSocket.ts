@@ -61,13 +61,15 @@ export function useGameSocket(gameId: string) {
   const gameRef = useRef<GameWithPlayers | null>(null);
   const moveStartTimeRef = useRef<number>(0);
   const hasJoinedGameRef = useRef(false);
-  // Stores board state before an optimistic move so we can rollback on invalid_move
+  // Stores state before an optimistic move so we can fully rollback on invalid_move
   const preMoveStateRef = useRef<{
     boardState: BoardState | ChessBoardState | null;
     currentTurn: PlayerColor | null;
     lastMove: Move | null;
     moveSequence: number;
   } | null>(null);
+  // Stores activeCapturePosition before optimistic update for rollback
+  const preMoveCapturePositionRef = useRef<Position | null>(null);
 
   const applyGameSnapshot = useCallback((snapshot: GameWithPlayers) => {
     setGame((prev) => {
@@ -110,14 +112,22 @@ export function useGameSocket(gameId: string) {
   }, []);
 
   // Apply a move client-side immediately for instant visual feedback.
-  // The server's move_made event will overwrite this with authoritative state.
-  // If the server rejects the move, invalid_move triggers a rollback.
+  // Flips currentTurn immediately so the turn indicator updates at 0ms latency.
+  // The server's move_made event will overwrite with authoritative state (~150ms later).
+  // On invalid_move, both boardState and currentTurn are rolled back.
   const applyOptimisticMove = useCallback((
     newBoardState: BoardState | ChessBoardState,
+    nextTurn: PlayerColor,
+    capturePosition: Position | null = null,
   ) => {
     setMoveState(prev => {
       preMoveStateRef.current = prev;
-      return { ...prev, boardState: newBoardState };
+      return { ...prev, boardState: newBoardState, currentTurn: nextTurn };
+    });
+    // Optimistically update activeCapturePosition (relevant for checkers continuation captures)
+    setSnapshotState(prev => {
+      preMoveCapturePositionRef.current = prev.activeCapturePosition;
+      return { ...prev, activeCapturePosition: capturePosition };
     });
   }, []);
 
@@ -145,21 +155,31 @@ export function useGameSocket(gameId: string) {
           moveStartTimeRef.current = 0;
         }
         preMoveStateRef.current = null; // optimistic move confirmed — no rollback needed
-        // Single setState = single render cycle; server state is authoritative
+        // Use server's authoritative current_turn (correct for continuation captures too)
         setMoveState(prev => ({
           boardState: moveData.board_state_after ? (moveData.board_state_after as BoardState) : prev.boardState,
-          currentTurn: moveData.player_color === PlayerColor.RED ? PlayerColor.BLACK : PlayerColor.RED,
+          currentTurn: moveData.current_turn,
           lastMove: moveData.move,
           moveSequence: prev.moveSequence + 1,
+        }));
+        // Sync activeCapturePosition from server — handles continuation capture position correctly
+        setSnapshotState(prev => ({
+          ...prev,
+          activeCapturePosition: moveData.active_capture_position ?? null,
         }));
       },
       invalid_move: (reason: string) => {
         setError(`Invalid move: ${reason}`);
-        // Rollback optimistic board state if the server rejected the move
+        // Rollback both boardState+currentTurn and activeCapturePosition
         if (preMoveStateRef.current) {
           setMoveState(preMoveStateRef.current);
           preMoveStateRef.current = null;
         }
+        setSnapshotState(prev => ({
+          ...prev,
+          activeCapturePosition: preMoveCapturePositionRef.current,
+        }));
+        preMoveCapturePositionRef.current = null;
       },
       game_ended: (incoming: Game) => {
         applyGameSnapshot(incoming as GameWithPlayers);

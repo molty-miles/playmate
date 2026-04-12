@@ -240,6 +240,9 @@ export interface MoveData {
   move: Move;
   board_state_after: BoardState;
   timestamp: Date;
+  // Server-authoritative turn state — required so the frontend never has to guess
+  current_turn: PlayerColor;
+  active_capture_position: Position | null;
 }
 
 export interface ValidMove {

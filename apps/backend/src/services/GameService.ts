@@ -39,6 +39,8 @@ interface MoveResult {
   moveData?: MoveData;
   gameEnded?: boolean;
   winner?: string;
+  nextTurn?: PlayerColor;
+  capturePosition?: Position | null;
 }
 
 // Track game engine usage for memory management
@@ -284,7 +286,7 @@ export class GameService {
   /**
    * Convert database move record to MoveData interface
    */
-  private toMoveData(dbMove: DBMove): MoveData {
+  private toMoveData(dbMove: DBMove, nextTurn: PlayerColor, capturePosition: Position | null): MoveData {
     return {
       id: dbMove.id,
       game_id: dbMove.game_id,
@@ -293,6 +295,8 @@ export class GameService {
       move: dbMove.move_data as Move,
       board_state_after: dbMove.board_state_after as BoardState,
       timestamp: dbMove.timestamp,
+      current_turn: nextTurn,
+      active_capture_position: capturePosition,
     };
   }
 
@@ -862,12 +866,16 @@ export class GameService {
   ): Promise<MoveResult> {
     await redisService.invalidateGame(game.id);
 
+    const capturePosition = (outcome.capturePosition as Position | null | undefined) ?? null;
+
     if (isChess && outcome.gameEnded) {
       return {
         isValid: true,
-        moveData: this.toMoveData(savedMove),
+        moveData: this.toMoveData(savedMove, nextTurn, capturePosition),
         gameEnded: true,
         winner: outcome.winnerId,
+        nextTurn,
+        capturePosition,
       };
     }
 
@@ -878,21 +886,25 @@ export class GameService {
       if (gameResult.winner || gameResult.isDraw) {
         return {
           isValid: true,
-          moveData: this.toMoveData(savedMove),
+          moveData: this.toMoveData(savedMove, nextTurn, capturePosition),
           gameEnded: true,
           winner: gameResult.winner
             ? gameResult.winner === "red"
               ? game.player1_id
               : game.player2_id || undefined
             : undefined,
+          nextTurn,
+          capturePosition,
         };
       }
     }
 
     return {
       isValid: true,
-      moveData: this.toMoveData(savedMove),
+      moveData: this.toMoveData(savedMove, nextTurn, capturePosition),
       gameEnded: false,
+      nextTurn,
+      capturePosition,
     };
   }
 
@@ -1494,11 +1506,14 @@ export class GameService {
       // Invalidate Redis so other readers get fresh data
       await redisService.invalidateGame(gameId);
 
+      // AI never produces continuation captures, so capturePosition is always null
       return {
         isValid: true,
-        moveData: this.toMoveData(savedMove),
+        moveData: this.toMoveData(savedMove, nextTurn, null),
         gameEnded: gameOver,
         winner: winnerId,
+        nextTurn,
+        capturePosition: null,
       };
     } catch (error) {
       logger.error("Error making AI move:", error);
