@@ -84,13 +84,21 @@ export function registerGameManagementHandlers(
 
       if (data.invite_code) {
         const game = await gameService.joinGame(userId, { invite_code: data.invite_code.trim().toUpperCase() });
-        await socket.join(`game:${game.id}`);
         matchmakingService.removeFromQueue(game.id);
+
+        // Parallelize: socket room join (local, fast) + startGame DB write are independent.
+        // Both must complete before we emit so the joining socket is in the room first.
+        const [, startedGame] = await Promise.all([
+          socket.join(`game:${game.id}`),
+          gameService.startGame(game.id),
+        ]);
+
         io.to(`game:${game.id}`).emit("game_matched", game);
-        const startedGame = await gameService.startGame(game.id);
         io.to(`game:${game.id}`).emit("game_started", startedGame);
-        await emitActiveGamesSnapshot();
-        
+
+        // Fire-and-forget lobby refresh — doesn't affect the players' experience
+        emitActiveGamesSnapshot().catch(() => {});
+
         if (startedGame.game_mode === "free_play" && startedGame.current_turn === "black") {
           makeAIMove(io, startedGame.id);
         }
@@ -106,12 +114,17 @@ export function registerGameManagementHandlers(
 
       if (!isPlayer) {
         const game = await gameService.joinGame(userId, { game_id: data.game_id });
-        await socket.join(`game:${game.id}`);
         matchmakingService.removeFromQueue(game.id);
+
+        // Same parallelization as invite code path: socket join + DB startGame are independent
+        const [, startedGame] = await Promise.all([
+          socket.join(`game:${game.id}`),
+          gameService.startGame(game.id),
+        ]);
+
         io.to(`game:${game.id}`).emit("game_matched", game);
-        const startedGame = await gameService.startGame(game.id);
         io.to(`game:${game.id}`).emit("game_started", startedGame);
-        await emitActiveGamesSnapshot();
+        emitActiveGamesSnapshot().catch(() => {});
       } else {
         await socket.join(`game:${existingGame.id}`);
         socket.emit("game_joined", existingGame);

@@ -67,6 +67,7 @@ export class GameService {
   // In-process hot cache: game state for active competitive games
   private hotGameCache: Map<string, HotGameEntry> = new Map();
   private readonly HOT_GAME_CACHE_TTL = 120_000; // 2 min — active games are continuously updated
+  private readonly HOT_GAME_CACHE_MAX_SIZE = 500; // cap to prevent unbounded memory growth
 
   // Memory management configuration — see config/constants.ts for tuning
 
@@ -618,8 +619,10 @@ export class GameService {
 
       logger.info(`Player ${userId} joined game ${game.id}`);
 
-      // Invalidate caches since game state changed
-      await redisService.invalidateGameRelated(game.id);
+      // Fire-and-forget cache invalidation — DB is source of truth; doesn't block join path
+      redisService.invalidateGameRelated(game.id).catch((err) =>
+        logger.warn("Failed to invalidate cache after joinGame:", err)
+      );
 
       return this.toGame(updatedGame);
     } catch (error) {
@@ -648,8 +651,10 @@ export class GameService {
       "Start game"
     );
 
-    // Invalidate caches since game state changed
-    await redisService.invalidateGameRelated(gameId);
+    // Fire-and-forget cache invalidation — doesn't block the match-start critical path
+    redisService.invalidateGameRelated(gameId).catch((err) =>
+      logger.warn("Failed to invalidate cache after startGame:", err)
+    );
 
     return this.toGame(game);
   }
@@ -704,6 +709,11 @@ export class GameService {
     );
 
     if (game) {
+      // Enforce size cap: evict the oldest entry (Map preserves insertion order)
+      if (this.hotGameCache.size >= this.HOT_GAME_CACHE_MAX_SIZE) {
+        const oldestKey = this.hotGameCache.keys().next().value;
+        if (oldestKey) this.hotGameCache.delete(oldestKey);
+      }
       this.hotGameCache.set(gameId, { game, cachedAt: Date.now() });
     }
     return game;
@@ -880,7 +890,11 @@ export class GameService {
     savedMove: DBMove,
     nextTurn: PlayerColor
   ): Promise<MoveResult> {
-    await redisService.invalidateGame(game.id);
+    // Fire-and-forget: hot cache is already updated with the new board state above.
+    // Redis staleness is bounded by its 15 s TTL — no need to block the move response.
+    redisService.invalidateGame(game.id).catch((err) =>
+      logger.warn("Failed to invalidate game cache after move:", err)
+    );
 
     const capturePosition = (outcome.capturePosition as Position | null | undefined) ?? null;
 

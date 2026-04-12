@@ -19,7 +19,7 @@ export class MatchmakingService {
   private matchingInterval: NodeJS.Timeout | null = null;
   private readonly STAKE_TOLERANCE = 0.1; // ±10%
   private readonly CLEANUP_INTERVAL = 60_000; // 1 minute
-  private readonly MATCHING_INTERVAL = 2_000; // 2 seconds - improved responsiveness
+  private readonly MATCHING_INTERVAL = 1_000; // 1 second — halves worst-case wait for periodic batch
 
   constructor(
     private readonly gameService: GameService,
@@ -241,9 +241,16 @@ export class MatchmakingService {
         game_id: game1.id,
       });
 
-      await player1Socket.join(`game:${matchedGame.id}`);
-      await player2Socket.leave(`game:${game2.id}`);
-      await player2Socket.join(`game:${matchedGame.id}`);
+      // Parallelize socket room transitions:
+      // - player1 joins the canonical room (may already be in it, becomes a no-op)
+      // - player2 leaves its old room and joins the canonical room (sequential within player2)
+      await Promise.all([
+        player1Socket.join(`game:${matchedGame.id}`),
+        (async () => {
+          await player2Socket.leave(`game:${game2.id}`);
+          await player2Socket.join(`game:${matchedGame.id}`);
+        })(),
+      ]);
 
       this.removeFromQueue(matchedGame.id);
 
@@ -253,12 +260,17 @@ export class MatchmakingService {
       const startedGame = await this.gameService.startGame(matchedGame.id);
       this.io.to(`game:${matchedGame.id}`).emit("game_started", startedGame);
 
-      await this.gameService.cancelGame(game2.id);
+      // Notify lobby immediately — game2 cleanup is non-critical and runs in background
+      this.notifyActiveGamesChange();
+
+      // Fire-and-forget: cancel the now-redundant game2 record without blocking the match path
+      this.gameService.cancelGame(game2.id)
+        .then(() => logger.info(`Cancelled merged game ${game2.id}`))
+        .catch((err) => logger.warn(`Failed to cancel merged game ${game2.id}:`, err));
 
       logger.info(
         `Match completed: Player ${game2.player1_id} joined game ${matchedGame.id}, game ${game2.id} cancelled`
       );
-      this.notifyActiveGamesChange();
     } catch (error) {
       logger.error("Error during matchmaking:", error);
       this.requeueEntry({ ...game1Entry, timestamp: Date.now() });
@@ -318,13 +330,18 @@ export class MatchmakingService {
   }
 
   /**
-   * Process all queues for potential matches
+   * Process all queues for potential matches.
+   * Queues for different rule types are independent — run them in parallel.
    */
   private async processAllQueues(): Promise<void> {
+    const matchPromises: Promise<void>[] = [];
     for (const [queueKey, queue] of this.queue.entries()) {
       if (queue.length >= 2) {
-        await this.tryMatchInQueue(queueKey);
+        matchPromises.push(this.tryMatchInQueue(queueKey));
       }
+    }
+    if (matchPromises.length > 0) {
+      await Promise.allSettled(matchPromises);
     }
   }
 
@@ -347,17 +364,20 @@ export class MatchmakingService {
         `Cleaned up ${expiredEntries.length} old entries from queue ${key}`
       );
 
-      for (const entry of expiredEntries) {
-        this.gameService
-          .cancelGame(entry.gameId)
-          .then(() => {
-            logger.info(`Cancelled stale queued game ${entry.gameId}`);
-            this.notifyActiveGamesChange();
-          })
-          .catch((err) =>
-            logger.warn(`Failed to cancel stale queued game ${entry.gameId}:`, err)
-          );
-      }
+      // Cancel all expired games in parallel — each is independent
+      Promise.allSettled(
+        expiredEntries.map((entry) =>
+          this.gameService
+            .cancelGame(entry.gameId)
+            .then(() => {
+              logger.info(`Cancelled stale queued game ${entry.gameId}`);
+              this.notifyActiveGamesChange();
+            })
+            .catch((err) =>
+              logger.warn(`Failed to cancel stale queued game ${entry.gameId}:`, err)
+            )
+        )
+      );
     }
   }
 
