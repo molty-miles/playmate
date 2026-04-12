@@ -709,6 +709,22 @@ export class GameService {
     return game;
   }
 
+  /**
+   * Synchronous hot-cache lookup — O(1), zero I/O.
+   *
+   * Use this when you need basic game metadata immediately after processing a
+   * player's move (e.g. to decide AI priority before enqueueing).  The hot
+   * cache is always warm at that point because executeMoveTransaction writes it.
+   * Returns null on cache miss so callers can fall back to getGame().
+   */
+  getGameFast(gameId: string): any | null {
+    const cached = this.hotGameCache.get(gameId);
+    if (cached && Date.now() - cached.cachedAt < this.HOT_GAME_CACHE_TTL) {
+      return cached.game;
+    }
+    return null;
+  }
+
   /** Evict a game from the hot cache (on end, forfeit, pause, or external mutation). */
   private evictHotGameCache(gameId: string): void {
     this.hotGameCache.delete(gameId);
@@ -1387,10 +1403,12 @@ export class GameService {
       if (cachedGame && Date.now() - cachedGame.cachedAt < this.HOT_GAME_CACHE_TTL) {
         game = cachedGame.game;
       } else {
+        // Hot cache miss (rare — should be warm right after player's move).
+        // Fail fast: 3 s, 1 attempt. A slow DB here blocks the entire AI response.
         const [dbGame] = await withTimeoutAndRetry(
           async () => db.select().from(games).where(eq(games.id, gameId)),
-          10000,
-          { maxAttempts: 3 },
+          3000,
+          { maxAttempts: 1 },
           "Get game for AI move"
         );
         game = dbGame;
@@ -1487,12 +1505,15 @@ export class GameService {
 
             return { savedMove: saved };
           }),
-        15000,
-        { maxAttempts: 3 },
+        // Fail fast: a single 5-second window is the maximum acceptable wait for an
+        // AI move commit. Retrying a timed-out transaction risks duplicate writes and
+        // extends player-perceived latency by up to 45 s (15 s × 3 old config).
+        5000,
+        { maxAttempts: 1 },
         "AI move transaction"
       );
 
-      // Update hot cache with fresh state
+      // Update hot cache with fresh state — always keep it warm
       this.hotGameCache.set(gameId, {
         game: {
           ...game,
@@ -1503,8 +1524,11 @@ export class GameService {
         cachedAt: Date.now(),
       });
 
-      // Invalidate Redis so other readers get fresh data
-      await redisService.invalidateGame(gameId);
+      // Fire-and-forget: Redis invalidation is best-effort and must not block the emit.
+      // The hot cache above is the source of truth for the next request.
+      redisService.invalidateGame(gameId).catch(err =>
+        logger.warn("Redis invalidation failed after AI move:", err)
+      );
 
       // AI never produces continuation captures, so capturePosition is always null
       return {

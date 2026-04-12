@@ -75,8 +75,15 @@ async function makeAIMove(io: Server, gameId: string) {
       return;
     }
 
+    // Peek at the hot cache (O(1), no I/O) to determine priority before we queue.
+    // The cache is always warm here — it was just written by the player's move handler.
+    const gameHint = gameService.getGameFast(gameId);
+    const isFreePlay = gameHint?.game_mode === "free_play";
+
+    // Free-play games get higher queue priority (lower number) so they jump ahead of
+    // background competitive-game AI moves when the server is busy.
     try {
-      await aiMoveQueue.enqueue(gameId, 0);
+      await aiMoveQueue.enqueue(gameId, isFreePlay ? -1 : 0);
     } catch (error) {
       activeAIMoves.delete(gameId);
       io.to(`game:${gameId}`).emit("error", { code: "AI_QUEUE_ERROR", message: "Queue error" });
@@ -84,8 +91,9 @@ async function makeAIMove(io: Server, gameId: string) {
     }
 
     try {
-      // Single DB fetch — we own the lock for this gameId now
-      const game = await gameService.getGame(gameId);
+      // Use the hot cache when available (post-move it's always fresh) — falls back
+      // to getGame() only on a cold start or after a server restart.
+      const game = gameHint ?? await gameService.getGame(gameId);
       if (!game || !game.board_state || game.status !== "playing" || game.current_turn !== "black") return;
 
       const aiDifficulty = (game.ai_difficulty || "medium") as AIDifficulty;
@@ -106,9 +114,11 @@ async function makeAIMove(io: Server, gameId: string) {
       let aiMove: Move | ChessMove | null = null;
 
       if (isChess) {
-        aiMove = chessAIService.getAIMove(engine as ChessEngine, game.board_state as ChessBoardState, "black" as PlayerColor, aiDifficulty);
+        // Pass isFreePlay so chess AI uses the shorter time budget (200 ms vs 800 ms)
+        aiMove = chessAIService.getAIMove(engine as ChessEngine, game.board_state as ChessBoardState, "black" as PlayerColor, aiDifficulty, isFreePlay);
       } else {
-        aiMove = aiService.getAIMove(engine as GameEngine, game.board_state as BoardState, "black" as PlayerColor, aiDifficulty);
+        // Pass isFreePlay so minimax cuts search short for snappier practice-mode play
+        aiMove = aiService.getAIMove(engine as GameEngine, game.board_state as BoardState, "black" as PlayerColor, aiDifficulty, isFreePlay);
       }
 
       if (!aiMove) {

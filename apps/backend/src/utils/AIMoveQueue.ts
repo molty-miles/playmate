@@ -36,7 +36,7 @@ export class AIMoveQueue {
     lastFailedAt: 0,
   };
 
-  constructor(maxConcurrent = 20, queueTimeout = 30000) {
+  constructor(maxConcurrent = 20, queueTimeout = 10000) {
     this.maxConcurrent = maxConcurrent;
     this.queueTimeout = queueTimeout;
   }
@@ -268,5 +268,5 @@ export class AIMoveQueue {
 // MemoryMonitor calls aiMoveQueue.updateConcurrency() at runtime to adapt.
 export const aiMoveQueue = new AIMoveQueue(
   parseInt(process.env.AI_MOVE_CONCURRENCY || '20'),
-  parseInt(process.env.AI_MOVE_QUEUE_TIMEOUT || '30000')
+  parseInt(process.env.AI_MOVE_QUEUE_TIMEOUT || '10000')
 );
