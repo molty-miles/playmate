@@ -8,7 +8,8 @@ const logger = createLogger("TournamentEventListener");
 const TOURNAMENT_FACTORY_ADDRESS = process.env.TOURNAMENT_FACTORY_ADDRESS as `0x${string}`;
 
 export class TournamentEventListener {
-    private publicClient: any;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    private publicClient!: any; // viem PublicClient — typed as any due to duplicate viem installs in monorepo
     private tournamentManager: TournamentManagerService = new TournamentManagerService();
     private isRunning: boolean = false;
 

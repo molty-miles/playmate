@@ -1,11 +1,14 @@
 import { Router, type Router as ExpressRouter } from "express";
 import { db, users, games, leaderboard, transactions } from "../db";
-import { desc, eq, inArray, or } from "drizzle-orm";
+import { and, desc, eq, inArray, or } from "drizzle-orm";
 import { SignatureService } from "../services/SignatureService";
 import { GameService } from "../services/GameService";
 import { AppError } from "../middleware/errorHandler";
 import { logger } from "../utils/logger";
 import { tournamentRouter } from "./tournaments";
+import { serializeBigInts } from "../utils/serialization";
+import { USDC_DECIMALS, DEFAULT_LEADERBOARD_LIMIT, DEFAULT_CHAIN_ID, DEFAULT_SIGNATURE_VALIDITY_MINUTES } from "../config/constants";
+import { getErrorMessage } from "../utils/errors";
 
 export const apiRouter: ExpressRouter = Router();
 
@@ -15,21 +18,6 @@ const gameService = new GameService();
 // Mount tournament routes
 apiRouter.use("/tournaments", tournamentRouter);
 
-// Helper function to convert bigints to strings for JSON serialization
-function serializeBigInts(obj: any): any {
-  if (obj === null || obj === undefined) return obj;
-  if (obj instanceof Date) return obj.toISOString();
-  if (typeof obj === "bigint") return obj.toString();
-  if (Array.isArray(obj)) return obj.map(serializeBigInts);
-  if (typeof obj === "object") {
-    const serialized: any = {};
-    for (const key in obj) {
-      serialized[key] = serializeBigInts(obj[key]);
-    }
-    return serialized;
-  }
-  return obj;
-}
 
 /**
  * Create or get user
@@ -230,11 +218,11 @@ apiRouter.get("/users/:address/stats", async (req, res, next) => {
         totalWins,
         totalLosses,
         winRate,
-        totalEarned: Number(user.total_earned) / 1_000_000, // Convert to USDC
+        totalEarned: Number(user.total_earned) / USDC_DECIMALS, // Convert to USDC
         recentGames: competitiveGames,
       }),
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     logger.error("Error fetching user stats:", error);
     next(error);
   }
@@ -262,11 +250,21 @@ apiRouter.get("/dashboard/:userId", async (req, res, next) => {
       .orderBy(desc(games.created_at))
       .limit(10);
 
-    // Get active games
+    // Get active games (both as player1 and player2, in-progress statuses only)
     const activeGames = await db
       .select()
       .from(games)
-      .where(eq(games.player1_id, userId));
+      .where(
+        and(
+          or(
+            eq(games.player1_id, userId),
+            eq(games.player2_id, userId)
+          ),
+          inArray(games.status, ["waiting", "matched", "playing", "paused"])
+        )
+      )
+      .orderBy(desc(games.created_at))
+      .limit(20);
 
     // Calculate stats
     const totalGames = user.total_games;
@@ -302,7 +300,7 @@ apiRouter.get("/dashboard/:userId", async (req, res, next) => {
  */
 apiRouter.get("/leaderboard", async (req, res, next) => {
   try {
-    const limit = parseInt(req.query.limit as string) || 100;
+    const limit = parseInt(req.query.limit as string) || DEFAULT_LEADERBOARD_LIMIT;
 
     const leaderboardData = await db
       .select()
@@ -323,7 +321,7 @@ apiRouter.get("/games/active", async (req, res, next) => {
   try {
     const activeGames = await gameService.getActiveCompetitiveGames();
     res.json({ success: true, data: { games: serializeBigInts(activeGames) } });
-  } catch (error: any) {
+  } catch (error: unknown) {
     logger.error("Error fetching active games:", error);
     next(error);
   }
@@ -467,7 +465,7 @@ apiRouter.get("/games/by-invite/:code", async (req, res, next) => {
     }
 
     // Convert stake to USDC format (divide by 1,000,000)
-    const stakeUSDC = Number(game.stake) / 1_000_000;
+    const stakeUSDC = Number(game.stake) / USDC_DECIMALS;
 
     // Return simplified game details needed for joining
     const gameDetails = {
@@ -588,10 +586,10 @@ apiRouter.post("/games/:gameId/sign-result", async (req, res, next) => {
 
     // Create signer instance
     const config = {
-      chainId: parseInt(process.env.CHAIN_ID || '84532'),
+      chainId: parseInt(process.env.CHAIN_ID || String(DEFAULT_CHAIN_ID)),
       contractAddress: process.env.CONTRACT_ADDRESS || '',
       signerPrivateKey: process.env.SIGNER_PRIVATE_KEY || '',
-      signatureValidityMinutes: parseInt(process.env.SIGNATURE_VALIDITY_MINUTES || '30'),
+      signatureValidityMinutes: parseInt(process.env.SIGNATURE_VALIDITY_MINUTES || String(DEFAULT_SIGNATURE_VALIDITY_MINUTES)),
       redisUrl: process.env.REDIS_URL,
     };
 
@@ -773,12 +771,12 @@ apiRouter.get("/metrics/health", async (req, res) => {
       status,
       ...perfMetrics,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     logger.error("Health check error:", error);
     res.status(500).json({
       success: false,
       status: "error",
-      message: error.message,
+      message: getErrorMessage(error),
     });
   }
 });
@@ -844,11 +842,11 @@ apiRouter.get("/metrics/memory", async (req, res) => {
       success: true,
       data: memoryMetrics,
     });
-  } catch (error: any) {
+  } catch (error: unknown) {
     logger.error("Memory metrics error:", error);
     res.status(500).json({
       success: false,
-      message: error.message,
+      message: getErrorMessage(error),
     });
   }
 });

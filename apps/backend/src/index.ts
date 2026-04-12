@@ -19,6 +19,7 @@ import { logger } from "./utils/logger";
 import { db, startConnectionMonitoring } from "./db";
 import { sql } from "drizzle-orm";
 import { memoryMonitor } from "./utils/memoryMonitor";
+import { getErrorMessage, getErrorProperties } from "./utils/errors";
 
 // Log environment info after logger is available
 logger.info("🔍 Environment check:", {
@@ -171,10 +172,11 @@ async function testDatabaseConnection() {
     await db.execute(sql`SELECT 1`);
     logger.info("✅ Database connection successful");
     return true;
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const props = getErrorProperties(error);
     logger.error("❌ Database connection failed:", {
-      error: error.message,
-      stack: error.stack,
+      error: props.message,
+      stack: props.stack,
     });
     return false;
   }
@@ -197,22 +199,24 @@ async function runMigrations() {
       migrationsFolder: migrationsPath,
     });
     logger.info("✅ Database migrations completed");
-  } catch (error: any) {
+  } catch (error: unknown) {
     // Check if this is an "already exists" error - these are safe to ignore
     // as they indicate the database is already in the correct state
-    const isAlreadyExistsError = error.message?.includes("already exists") ||
-      error.message?.includes("duplicate_object") ||
-      error.message?.includes("duplicate key");
+    const errMsg = getErrorMessage(error);
+    const isAlreadyExistsError = errMsg.includes("already exists") ||
+      errMsg.includes("duplicate_object") ||
+      errMsg.includes("duplicate key");
 
     if (isAlreadyExistsError) {
       logger.warn("⚠️ Migration encountered 'already exists' error (database state is likely correct):", {
-        error: error.message,
+        error: errMsg,
       });
       logger.info("✅ Continuing with server startup - database schema appears up-to-date");
     } else {
+      const props = getErrorProperties(error);
       logger.error("❌ Database migration failed:", {
-        error: error.message,
-        stack: error.stack,
+        error: props.message,
+        stack: props.stack,
       });
       throw error;
     }
@@ -238,10 +242,11 @@ async function startServer() {
 
   try {
     await runMigrations();
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const props = getErrorProperties(error);
     logger.error("🚫 Aborting server startup due to migration failure", {
-      error: error.message,
-      stack: error.stack,
+      error: props.message,
+      stack: props.stack,
     });
     process.exit(1);
     return;
@@ -271,10 +276,11 @@ async function startServer() {
     const tournamentListener = new TournamentEventListener();
     await tournamentListener.start();
     logger.info("🏆 Tournament Event Listener started");
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const props = getErrorProperties(error);
     logger.error("❌ Contract/Tournament initialization failed (non-fatal):", {
-      error: error.message,
-      stack: error.stack,
+      error: props.message,
+      stack: props.stack,
     });
     // Don't crash on contract init failure - backend can still run
     // (though games won't work until contract is initialized)

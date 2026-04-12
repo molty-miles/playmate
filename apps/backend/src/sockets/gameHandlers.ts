@@ -3,6 +3,7 @@ import { AuthenticatedSocket } from "../middleware/socketAuth";
 import { GameService } from "../services/GameService";
 import { MatchmakingService } from "../services/MatchmakingService";
 import { logger } from "../utils/logger";
+import { getErrorMessage } from "../utils/errors";
 import {
   CreateGameRequest,
   JoinGameRequest,
@@ -45,10 +46,10 @@ export function registerGameManagementHandlers(
       } else {
         socket.emit("game_started", game);
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       logger.error("Error creating game:", error);
-      socket.emit("error", { code: "CREATE_GAME_ERROR", message: error.message || "Failed to create game" });
-      if (callback) callback({ success: false, error: error.message });
+      socket.emit("error", { code: "CREATE_GAME_ERROR", message: getErrorMessage(error) || "Failed to create game" });
+      if (callback) callback({ success: false, error: getErrorMessage(error) });
     }
   });
 
@@ -70,7 +71,7 @@ export function registerGameManagementHandlers(
         await matchmakingService.addToQueue(game.id, game.rule_type as RuleType, game.stake, socket.id, userId);
       }
       scheduleActiveGamesBroadcast();
-    } catch (error: any) {
+    } catch (error: unknown) {
       logger.error("Error handling game_created_on_chain:", error);
     }
   });
@@ -123,9 +124,9 @@ export function registerGameManagementHandlers(
           }
         }
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       logger.error("Error joining game:", error);
-      socket.emit("error", { code: "JOIN_GAME_ERROR", message: error.message });
+      socket.emit("error", { code: "JOIN_GAME_ERROR", message: getErrorMessage(error) });
     }
   });
 }
@@ -166,9 +167,9 @@ export function registerGameplayHandlers(
       } else if (game.game_mode === "free_play") {
         makeAIMove(io, data.game_id);
       }
-    } catch (error: any) {
+    } catch (error: unknown) {
       logger.error("Error making move:", error);
-      socket.emit("error", { code: "MOVE_ERROR", message: error.message });
+      socket.emit("error", { code: "MOVE_ERROR", message: getErrorMessage(error) });
     }
   });
 }
@@ -189,8 +190,8 @@ export function registerControlHandlers(
       const pausedGame = await gameService.pauseGame(data.game_id, userId!);
       io.to(`game:${data.game_id}`).emit("game_paused", pausedGame);
       scheduleActiveGamesBroadcast();
-    } catch (error: any) {
-      socket.emit("error", { code: "PAUSE_GAME_ERROR", message: error.message });
+    } catch (error: unknown) {
+      socket.emit("error", { code: "PAUSE_GAME_ERROR", message: getErrorMessage(error) });
     }
   });
 
@@ -199,8 +200,8 @@ export function registerControlHandlers(
       const resumedGame = await gameService.resumeGame(data.game_id, userId!);
       io.to(`game:${data.game_id}`).emit("game_resumed", resumedGame);
       scheduleActiveGamesBroadcast();
-    } catch (error: any) {
-      socket.emit("error", { code: "RESUME_GAME_ERROR", message: error.message });
+    } catch (error: unknown) {
+      socket.emit("error", { code: "RESUME_GAME_ERROR", message: getErrorMessage(error) });
     }
   });
 
@@ -208,8 +209,8 @@ export function registerControlHandlers(
     try {
       await gameService.offerDraw(data.game_id, userId!);
       io.to(`game:${data.game_id}`).emit("draw_offered", { game_id: data.game_id, offered_by: userId });
-    } catch (error: any) {
-      socket.emit("error", { code: "OFFER_DRAW_ERROR", message: error.message });
+    } catch (error: unknown) {
+      socket.emit("error", { code: "OFFER_DRAW_ERROR", message: getErrorMessage(error) });
     }
   });
 
@@ -218,8 +219,8 @@ export function registerControlHandlers(
       const game = await gameService.acceptDraw(data.game_id, userId!);
       io.to(`game:${data.game_id}`).emit("draw_accepted", game);
       scheduleActiveGamesBroadcast();
-    } catch (error: any) {
-      socket.emit("error", { code: "ACCEPT_DRAW_ERROR", message: error.message });
+    } catch (error: unknown) {
+      socket.emit("error", { code: "ACCEPT_DRAW_ERROR", message: getErrorMessage(error) });
     }
   });
 
@@ -227,8 +228,8 @@ export function registerControlHandlers(
     try {
       await gameService.declineDraw(data.game_id, userId!);
       io.to(`game:${data.game_id}`).emit("draw_declined", { game_id: data.game_id });
-    } catch (error: any) {
-      socket.emit("error", { code: "DECLINE_DRAW_ERROR", message: error.message });
+    } catch (error: unknown) {
+      socket.emit("error", { code: "DECLINE_DRAW_ERROR", message: getErrorMessage(error) });
     }
   });
 }
@@ -257,8 +258,8 @@ export function registerSocialHandlers(
         rule_type: game.rule_type,
         stake: game.stake,
       });
-    } catch (error: any) {
-      socket.emit("error", { code: "REMATCH_ERROR", message: error.message });
+    } catch (error: unknown) {
+      socket.emit("error", { code: "REMATCH_ERROR", message: getErrorMessage(error) });
     }
   });
 
@@ -290,8 +291,8 @@ export function registerSocialHandlers(
       const startedGame = await gameService.startGame(matchedGame.id);
       io.to(`game:${matchedGame.id}`).emit("game_started", startedGame);
       scheduleActiveGamesBroadcast();
-    } catch (error: any) {
-      socket.emit("error", { code: "REMATCH_ERROR", message: error.message });
+    } catch (error: unknown) {
+      socket.emit("error", { code: "REMATCH_ERROR", message: getErrorMessage(error) });
     }
   });
 
@@ -305,8 +306,8 @@ export function registerSocialHandlers(
       io.to(`game:${data.game_id}`).emit("game_ended", updatedGame);
       attemptAutoSettlement(updatedGame, io);
       socket.leave(`game:${data.game_id}`);
-    } catch (error: any) {
-      socket.emit("error", { code: "FORFEIT_ERROR", message: error.message });
+    } catch (error: unknown) {
+      socket.emit("error", { code: "FORFEIT_ERROR", message: getErrorMessage(error) });
     }
   });
 
@@ -326,7 +327,7 @@ export function registerSocialHandlers(
         message: sanitized,
         timestamp: Date.now(),
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       logger.error("Chat error:", error);
     }
   });
