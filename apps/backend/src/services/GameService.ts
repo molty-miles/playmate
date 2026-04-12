@@ -1,4 +1,9 @@
 import { db, games, moves, users, type Game as DBGame, type Move as DBMove } from "../db";
+import {
+  ENGINE_CLEANUP_INTERVAL_MS,
+  ENGINE_IDLE_TIMEOUT_MS,
+  MAX_ENGINES_IN_MEMORY,
+} from "../config/constants";
 import { desc, eq, max, or, sql } from "drizzle-orm";
 import { GameEngine, getRuleConfig } from "@playmate/game-engine";
 import { ChessEngine } from "@playmate/chess-engine";
@@ -24,26 +29,9 @@ import { withTimeoutAndRetry } from "../utils/db-helpers";
 import { redisService } from "./RedisService";
 import { ethers } from "ethers";
 import { CheckersEscrowV4Helper, GameState } from "../utils/contractHelpers";
+import { getErrorMessage, getErrorProperties } from "../utils/errors";
 
 const logger = createLogger("GameService");
-
-// Helper to safely get error message
-function getErrorMessage(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  return String(error);
-}
-
-// Helper to safely get error properties
-function getErrorProperties(error: unknown): { message: string; code?: string; stack?: string } {
-  if (error instanceof Error) {
-    return {
-      message: error.message,
-      code: 'code' in error ? String(error.code) : undefined,
-      stack: error.stack,
-    };
-  }
-  return { message: String(error) };
-}
 
 interface MoveResult {
   isValid: boolean;
@@ -78,12 +66,7 @@ export class GameService {
   private hotGameCache: Map<string, HotGameEntry> = new Map();
   private readonly HOT_GAME_CACHE_TTL = 10_000; // 10 s — evict stale entries
 
-  // Memory management configuration
-  // SCALED for 1000+ concurrent players on 8GB RAM server
-  // Increased from 100 to 120 for extra headroom during peak load
-  private readonly ENGINE_CLEANUP_INTERVAL_MS = 45 * 1000; // 45 seconds (more frequent cleanup)
-  private readonly ENGINE_IDLE_TIMEOUT_MS = 90 * 1000; // 1.5 minutes (shorter idle timeout)
-  private readonly MAX_ENGINES_IN_MEMORY = 120; // 120 cached engines (~240MB baseline)
+  // Memory management configuration — see config/constants.ts for tuning
 
   constructor() {
     // Start periodic cleanup to prevent memory leaks
@@ -97,7 +80,7 @@ export class GameService {
     // Clean up idle engines every minute for aggressive memory management
     this.cleanupInterval = setInterval(() => {
       this.cleanupIdleEngines();
-    }, this.ENGINE_CLEANUP_INTERVAL_MS);
+    }, ENGINE_CLEANUP_INTERVAL_MS);
 
     // Ensure cleanup stops on process exit
     process.on('beforeExit', () => {
@@ -119,18 +102,18 @@ export class GameService {
     // Remove engines idle for more than 2 minutes (aggressive cleanup)
     for (const [gameId, entry] of this.gameEngines.entries()) {
       const idleTime = now - entry.lastAccessed;
-      if (idleTime > this.ENGINE_IDLE_TIMEOUT_MS) {
+      if (idleTime > ENGINE_IDLE_TIMEOUT_MS) {
         this.gameEngines.delete(gameId);
         removedCount++;
       }
     }
 
     // Aggressive cleanup if we have too many engines (LRU eviction)
-    if (this.gameEngines.size > this.MAX_ENGINES_IN_MEMORY) {
+    if (this.gameEngines.size > MAX_ENGINES_IN_MEMORY) {
       const sortedEntries = Array.from(this.gameEngines.entries())
         .sort((a, b) => a[1].lastAccessed - b[1].lastAccessed);
 
-      const toRemove = this.gameEngines.size - this.MAX_ENGINES_IN_MEMORY;
+      const toRemove = this.gameEngines.size - MAX_ENGINES_IN_MEMORY;
       for (let i = 0; i < toRemove; i++) {
         this.gameEngines.delete(sortedEntries[i][0]);
         removedCount++;
@@ -220,7 +203,7 @@ export class GameService {
     }
 
     // Enforce strict memory limit BEFORE creating new cached engine
-    if (this.gameEngines.size >= this.MAX_ENGINES_IN_MEMORY) {
+    if (this.gameEngines.size >= MAX_ENGINES_IN_MEMORY) {
       // Evict least recently used engine
       let oldestId: string | null = null;
       let oldestTime = Infinity;
@@ -1662,9 +1645,9 @@ export class GameService {
   } {
     return {
       cachedEngines: this.gameEngines.size,
-      maxEngines: this.MAX_ENGINES_IN_MEMORY,
-      cleanupIntervalMs: this.ENGINE_CLEANUP_INTERVAL_MS,
-      idleTimeoutMs: this.ENGINE_IDLE_TIMEOUT_MS,
+      maxEngines: MAX_ENGINES_IN_MEMORY,
+      cleanupIntervalMs: ENGINE_CLEANUP_INTERVAL_MS,
+      idleTimeoutMs: ENGINE_IDLE_TIMEOUT_MS,
     };
   }
 }

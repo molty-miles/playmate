@@ -155,7 +155,7 @@ export function rateLimitMiddleware(options?: {
       }
 
       next();
-    } catch (error: any) {
+    } catch (error: unknown) {
       // If rate limiter fails, log error and allow request through
       logger.error('Rate limiter error:', error);
       next();

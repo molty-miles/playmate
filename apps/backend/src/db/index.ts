@@ -2,6 +2,7 @@ import { drizzle } from "drizzle-orm/postgres-js";
 import postgres from "postgres";
 import * as schema from "./schema";
 import { logger } from "../utils/logger";
+import { getErrorProperties } from "../utils/errors";
 
 if (!process.env.DATABASE_URL) {
   throw new Error("DATABASE_URL environment variable is required");
@@ -74,11 +75,12 @@ export async function checkDatabaseHealth(): Promise<boolean> {
     lastConnectionCheck = Date.now();
     reconnectionAttempts = 0;
     return true;
-  } catch (error: any) {
+  } catch (error: unknown) {
     connectionHealthy = false;
+    const props = getErrorProperties(error);
     logger.error('Database health check failed', {
-      error: error?.message,
-      code: error?.code,
+      error: props.message,
+      code: props.code,
       attempts: reconnectionAttempts
     });
     return false;

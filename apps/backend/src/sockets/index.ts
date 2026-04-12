@@ -10,6 +10,7 @@ import { GameEngine } from "@playmate/game-engine";
 import { ChessEngine } from "@playmate/chess-engine";
 import { aiMoveQueue } from "../utils/AIMoveQueue";
 import { memoryMonitor } from "../utils/memoryMonitor";
+import { getErrorMessage } from "../utils/errors";
 import type {
   Move,
   ChessMove,
@@ -166,8 +167,8 @@ export function setupSocketHandlers(io: Server) {
       const activeGames = await gameService.getActiveCompetitiveGames();
       if (target) target.emit("active_games_snapshot", { games: activeGames });
       else io.emit("active_games_snapshot", { games: activeGames });
-    } catch (error: any) {
-      logger.warn("Failed to emit active games snapshot", { error: error?.message });
+    } catch (error: unknown) {
+      logger.warn("Failed to emit active games snapshot", { error: getErrorMessage(error) });
     }
   };
 
@@ -207,7 +208,9 @@ export function setupSocketHandlers(io: Server) {
           if (game && game.game_mode === "competitive" && (game.status === "playing" || game.status === "matched")) {
             socket.to(room).emit("player_disconnected", userId);
           }
-        } catch (e) {}
+        } catch (e) {
+          logger.warn('Error handling disconnect for game room', { gameId, error: e });
+        }
       }
       socket.removeAllListeners();
     });

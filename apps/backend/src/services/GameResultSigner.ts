@@ -18,6 +18,7 @@
 import { ethers } from 'ethers';
 import Redis from 'ioredis';
 import { createLogger } from '../utils/logger';
+import { DEFAULT_CHAIN_ID, DEFAULT_SIGNATURE_VALIDITY_MINUTES } from '../config/constants';
 
 const logger = createLogger('GameResultSigner');
 
@@ -519,10 +520,10 @@ export class GameResultSigner {
  */
 export function createSignerFromEnv(): GameResultSigner {
     const config: SignerConfig = {
-        chainId: parseInt(process.env.CHAIN_ID || '84532'), // Base Sepolia by default
+        chainId: parseInt(process.env.CHAIN_ID || String(DEFAULT_CHAIN_ID)),
         contractAddress: process.env.CONTRACT_ADDRESS || '',
         signerPrivateKey: process.env.SIGNER_PRIVATE_KEY || '',
-        signatureValidityMinutes: parseInt(process.env.SIGNATURE_VALIDITY_MINUTES || '30'),
+        signatureValidityMinutes: parseInt(process.env.SIGNATURE_VALIDITY_MINUTES || String(DEFAULT_SIGNATURE_VALIDITY_MINUTES)),
         redisUrl: process.env.REDIS_URL,
     };
 

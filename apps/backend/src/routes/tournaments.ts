@@ -8,6 +8,9 @@ import { logger } from "../utils/logger";
 import { db, tournament_players, tournament_matches, tournaments } from "../db";
 import { eq, and, desc } from "drizzle-orm";
 import { PlayerColor } from "@playmate/shared-types";
+import { serializeBigInts, toIsoDateTime } from "../utils/serialization";
+import { USDC_DECIMALS } from "../config/constants";
+import { getErrorMessage } from "../utils/errors";
 
 export const tournamentRouter: Router = Router();
 
@@ -16,36 +19,6 @@ const tournamentManager = new TournamentManagerService();
 const gameEngine = new TournamentGameEngine();
 const resultValidator = new TournamentResultValidator();
 
-// Helper function to serialize BigInts
-function serializeBigInts(obj: any): any {
-    if (obj === null || obj === undefined) return obj;
-    if (obj instanceof Date) return obj.toISOString();
-    if (typeof obj === "bigint") return obj.toString();
-    if (Array.isArray(obj)) return obj.map(serializeBigInts);
-    if (typeof obj === "object") {
-        const serialized: any = {};
-        for (const key in obj) {
-            serialized[key] = serializeBigInts(obj[key]);
-        }
-        return serialized;
-    }
-    return obj;
-}
-
-/**
- * Normalize a date-like value into an ISO-8601 string.
- * Ensures the frontend always receives a parseable date/time.
- */
-function toIsoDateTime(value: unknown): string | null {
-    if (!value) return null;
-    if (value instanceof Date) return value.toISOString();
-    if (typeof value === "string") {
-        const date = new Date(value);
-        if (Number.isNaN(date.getTime())) return null;
-        return date.toISOString();
-    }
-    return null;
-}
 
 /**
  * Transform tournament data for frontend (snake_case to camelCase)
@@ -54,15 +27,12 @@ function toIsoDateTime(value: unknown): string | null {
 function transformTournamentForFrontend(tournament: any): any {
     if (!tournament) return tournament;
 
-    // Use shared USDC multiplier constant for consistent decimal handling
-    const { USDC_MULTIPLIER } = require("@playmate/shared-types");
-
     // Convert entry_fee from wei to USDC (6 decimals)
     const entryFeeWei = BigInt(tournament.entry_fee || 0);
-    const entryFee = Number(entryFeeWei) / USDC_MULTIPLIER;
+    const entryFee = Number(entryFeeWei) / USDC_DECIMALS;
 
     const prizePoolWei = BigInt(tournament.prize_pool || 0);
-    const prizePool = Number(prizePoolWei) / USDC_MULTIPLIER;
+    const prizePool = Number(prizePoolWei) / USDC_DECIMALS;
 
     return {
         ...tournament,
@@ -115,7 +85,7 @@ tournamentRouter.get("/", async (req: Request, res: Response, next: NextFunction
 
         res.json({
             success: true,
-            data: transformTournamentsForFrontend(serializeBigInts(tournamentList)),
+            data: serializeBigInts(transformTournamentsForFrontend(tournamentList)),
             pagination: {
                 limit: parseInt(limit as string),
                 offset: parseInt(offset as string),
@@ -330,9 +300,9 @@ tournamentRouter.post("/sync", async (req: Request, res: Response, next: NextFun
             data: serializeBigInts(tournament),
             message: "Tournament synced successfully",
         });
-    } catch (error: any) {
-        console.error("[SYNC DEBUG] Error:", error?.message || error);
-        console.error("[SYNC DEBUG] Stack:", error?.stack);
+    } catch (error: unknown) {
+        console.error("[SYNC DEBUG] Error:", getErrorMessage(error));
+        console.error("[SYNC DEBUG] Stack:", error instanceof Error ? error.stack : undefined);
         next(error);
     }
 });
@@ -726,14 +696,14 @@ tournamentRouter.post("/admin/resync-all", requireApiKey, async (req: Request, r
 
                 results.success++;
                 console.log(`[ADMIN] ✅ Re-synced: ${tournament.name}`);
-            } catch (error: any) {
+            } catch (error: unknown) {
                 results.failed++;
                 results.errors.push({
                     id: tournament.id,
                     name: tournament.name,
-                    error: error?.message || "Unknown error"
+                    error: getErrorMessage(error)
                 });
-                console.error(`[ADMIN] ❌ Failed to re-sync ${tournament.name}:`, error?.message);
+                console.error(`[ADMIN] ❌ Failed to re-sync ${tournament.name}:`, getErrorMessage(error));
             }
         }
 

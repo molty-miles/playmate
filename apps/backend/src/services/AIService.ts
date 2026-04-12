@@ -1,4 +1,5 @@
 import { GameEngine } from "@playmate/game-engine";
+import { AI_MAX_DEPTH, AI_TIME_LIMIT_MS, AI_MAX_TT_SIZE } from "../config/constants";
 import { ChessEngine } from "@playmate/chess-engine";
 import type {
   BoardState,
@@ -124,16 +125,14 @@ export class AIService {
     moves: Move[],
     aiColor: PlayerColor
   ): Move {
-    const MAX_DEPTH = 3; // Maintained depth 3 for AI strength
-    const TIME_LIMIT_MS = 800; // reduced from 2000ms - depth 3 completes well within this
+    const MAX_DEPTH = AI_MAX_DEPTH;
+    const TIME_LIMIT_MS = AI_TIME_LIMIT_MS;
     const startTime = Date.now();
 
     let bestMove = moves[0];
 
-    // MEMORY OPTIMIZATION: Reduced transposition table size from 20,000 to 5,000
-    // This reduces memory usage from ~4MB to ~1MB per AI move
     const transpositionTable = new Map<string, { score: number; depth: number; flag: 'exact' | 'lower' | 'upper'; bestMove?: Move }>();
-    const MAX_TT_SIZE = 5000; // Reduced from 20,000
+    const MAX_TT_SIZE = AI_MAX_TT_SIZE;
 
     // Iterative Deepening - Start at depth 1 and increase
     for (let currentDepth = 1; currentDepth <= MAX_DEPTH; currentDepth++) {

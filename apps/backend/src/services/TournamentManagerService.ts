@@ -1,4 +1,5 @@
 import { eq, and, desc, inArray } from "drizzle-orm";
+import { ZERO_ADDRESS, ZERO_BYTES32 } from "../config/constants";
 import { createPublicClient, createWalletClient, http, parseUnits, formatUnits } from "viem";
 import { privateKeyToAccount } from "viem/accounts";
 import { baseSepolia } from "viem/chains";
@@ -40,8 +41,10 @@ export interface TournamentWithPlayers extends Tournament {
 
 export class TournamentManagerService {
     private signatureService: TournamentSignatureService;
-    private publicClient: any;
-    private walletClient: any;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    private publicClient!: any; // viem PublicClient — typed as any due to duplicate viem installs in monorepo
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    private walletClient!: any; // viem WalletClient — typed as any due to duplicate viem installs in monorepo
     private factoryAddress: string;
 
     constructor() {
@@ -115,11 +118,11 @@ export class TournamentManagerService {
                 entryFee: entryFeeWei,
                 startTime: BigInt(params.startTime || 0),
                 endTime: BigInt(params.endTime || 0),
-                host: params.whitelist ? params.whitelist[0] : "0x0000000000000000000000000000000000000000", // Placeholder, frontend should override with user address
-                gameAddress: "0x0000000000000000000000000000000000000000", // TODO: Set based on GameType
+                host: params.whitelist ? params.whitelist[0] : ZERO_ADDRESS, // Placeholder, frontend should override with user address
+                gameAddress: ZERO_ADDRESS, // TODO: Set based on GameType
                 seedingMode: 0, // Random
                 whitelist: params.whitelist || [],
-                passcodeHash: params.passcodeHash || "0x0000000000000000000000000000000000000000000000000000000000000000",
+                passcodeHash: params.passcodeHash || ZERO_BYTES32,
                 prizes: {
                     firstPlaceBps: BigInt(prizes.firstPlaceBps),
                     secondPlaceBps: BigInt(prizes.secondPlaceBps),
