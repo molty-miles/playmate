@@ -221,21 +221,24 @@ export function ChatPanel({
                   <div
                     key={msg.id}
                     className={cn(
-                      "flex flex-col gap-1",
+                      "flex flex-col gap-0.5",
                       isMe ? "items-end" : "items-start"
                     )}
                   >
+                    {/* Sender label — only shown for opponent messages, above the bubble */}
+                    {!isMe && (
+                      <span className={cn("text-xs font-semibold px-1", colorClass)}>
+                        {label}
+                      </span>
+                    )}
                     <div
                       className={cn(
-                        "max-w-[80%] rounded-2xl px-3 py-2 text-sm",
+                        "max-w-[78%] px-3 py-2 text-sm",
                         isMe
-                          ? "bg-[color:var(--primary)] text-white"
-                          : "bg-[color:var(--muted)] text-[color:var(--text-primary)]"
+                          ? "bg-[color:var(--primary)] text-white rounded-2xl rounded-tr-sm"
+                          : "bg-[color:var(--muted)] text-[color:var(--text-primary)] rounded-2xl rounded-tl-sm"
                       )}
                     >
-                      <div className={cn("mb-1 text-xs font-semibold", colorClass)}>
-                        {label}
-                      </div>
                       <div className="whitespace-pre-wrap break-words">{msg.message}</div>
                     </div>
                     <div className="text-xs text-[color:var(--text-muted)] px-1">

@@ -242,9 +242,19 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
     }
   }, [address, socket, isConnected, inviteCode, joinCompetitiveGame, ensureWalletConnected]);
 
-  const isCreating = isCreatingOnChain;
+  const isCreating = isCreatingOnChain || isApprovingCreate;
   const isJoining = isJoiningOnChain || isWaitingForJoinBackend;
   const showLoadingWave = matchmakingType === MatchmakingType.AUTO && createStep === 'complete';
+
+  const createStepLabel = (() => {
+    switch (createStep) {
+      case 'approving':       return 'Approving USDC...';
+      case 'creating':        return 'Waiting for signature...';
+      case 'extracting_id':   return 'Confirming transaction...';
+      case 'notifying':       return 'Generating invite code...';
+      default:                return 'Processing...';
+    }
+  })();
 
   return (
     <div className="space-y-6 p-2">
@@ -353,23 +363,41 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
           <label className="font-mono text-xs font-bold uppercase tracking-wider text-neo-black">
             Invite Code
           </label>
-          {!createdGame ? (
+          {createdGame ? (
+            <InviteCodeDisplay inviteCode={createdGame.invite_code!} />
+          ) : isCreating ? (
+            /* Step-aware loading panel shown after signing the transaction */
+            <div className="border-2 border-neo-black bg-neo-white p-4 shadow-neo-sm space-y-3 font-mono">
+              <div className="flex items-center gap-3">
+                <Loader2 className="h-5 w-5 animate-spin flex-shrink-0 text-neo-black" />
+                <span className="text-xs font-bold uppercase tracking-wider text-neo-black">
+                  {createStepLabel}
+                </span>
+              </div>
+              {/* Step progress dots */}
+              <div className="flex items-center gap-2">
+                {(['approving', 'creating', 'extracting_id', 'notifying'] as const).map((s, i) => {
+                  const steps = ['approving', 'creating', 'extracting_id', 'notifying'] as const;
+                  const currentIdx = steps.indexOf(createStep as typeof steps[number]);
+                  const isDone = currentIdx > i;
+                  const isActive = currentIdx === i;
+                  return (
+                    <div key={s} className={`h-2 flex-1 border border-neo-black ${isDone ? 'bg-neo-black' : isActive ? 'bg-[var(--warning)]' : 'bg-neo-platinum'}`} />
+                  );
+                })}
+              </div>
+              <p className="font-sans text-xs text-neo-black/60">
+                Please keep this page open. Do not close or refresh.
+              </p>
+            </div>
+          ) : (
             <BrutalistButton
               onClick={handleCreateGame}
-              disabled={isCreating || !isConnected}
+              disabled={!isConnected}
               className="w-full h-14 text-lg bg-neo-black text-neo-white hover:bg-neo-black/80"
             >
-              {isCreating ? (
-                <>
-                  <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-                  PROCESSING...
-                </>
-              ) : (
-                "GENERATE INVITE"
-              )}
+              GENERATE INVITE
             </BrutalistButton>
-          ) : (
-            <InviteCodeDisplay inviteCode={createdGame.invite_code!} />
           )}
         </div>
       )}
@@ -383,7 +411,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
           {isCreating ? (
             <>
               <Loader2 className="mr-2 h-5 w-5 animate-spin" />
-              SEARCHING...
+              {createStep === 'approving' ? 'APPROVING...' : createStep === 'creating' ? 'SIGNING...' : 'SEARCHING...'}
             </>
           ) : (
             "FIND OPPONENT"

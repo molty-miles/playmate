@@ -19,9 +19,10 @@ import { useChessEngine } from "@/hooks/useChessEngine";
 import { CheckersBoard } from "./CheckersBoard";
 import { ChessBoard } from "./ChessBoard";
 import { ChatPanel } from "./ChatPanel";
+import { DrawOfferDialog } from "./DrawOfferDialog";
 import { BrutalistButton } from "@/components/ui/neo/BrutalistButton";
 import { cn } from "@/lib/utils";
-import { AlertCircle, DoorOpen, Loader2, MessageCircle, Pause, Play, WifiOff, RotateCcw, Equal, Check, X } from "lucide-react";
+import { AlertCircle, DoorOpen, Loader2, MessageCircle, Pause, Play, WifiOff, RotateCcw, Equal, X } from "lucide-react";
 import { useGameSocket } from "@/hooks/useGameSocket";
 import { GameOverModal } from "./GameOverModal";
 import { ForfeitDialog } from "./ForfeitDialog";
@@ -91,6 +92,25 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
   }, [gameId, isFetching, game, applyGameSnapshot]);
 
   useEffect(() => { fetchGame(); }, [fetchGame]);
+
+  // If playerColor can't be resolved from the initial snapshot (wallet address missing),
+  // re-fetch via HTTP after 2 s to pick up the updated game record.
+  useEffect(() => {
+    if (!game || gameStatus !== GameStatus.PLAYING || playerColor !== null || !address) return;
+    const t = setTimeout(async () => {
+      try {
+        const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
+        const res = await fetch(`${baseUrl}/api/games/${gameId}`);
+        if (res.ok) {
+          const result = await res.json();
+          applyGameSnapshot(result?.data ?? result);
+        }
+      } catch {
+        // silent — next render cycle will retry via socket
+      }
+    }, 2000);
+    return () => clearTimeout(t);
+  }, [game, gameStatus, playerColor, address, gameId, applyGameSnapshot]);
 
   // Determine player color
   useEffect(() => {
@@ -322,21 +342,48 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
             EXIT
           </BrutalistButton>
 
-          {/* Chat Toggle */}
-          {game?.game_mode === GameMode.COMPETITIVE && address && !isChatOpen && (
-            <BrutalistButton className="flex-1 min-w-[140px] bg-neo-white relative" onClick={() => { setIsChatOpen(true); setUnreadChatCount(0); }}>
-              <MessageCircle className="h-5 w-5 mr-2" />
-              <span className="text-sm font-bold">CHAT</span>
-              {unreadChatCount > 0 && <span className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center border-2 border-neo-black bg-[var(--error)] text-xs font-bold text-white">{unreadChatCount}</span>}
+          {/* Draw Offer — only during an active competitive game with no pending draw */}
+          {game?.game_mode === GameMode.COMPETITIVE && gameStatus === GameStatus.PLAYING && !drawOfferedBy && (
+            <BrutalistButton
+              className="h-10 w-10 flex-none bg-neo-white"
+              onClick={() => emit("offer_draw", { game_id: gameId })}
+              title="Offer Draw"
+              aria-label="Offer draw"
+            >
+              <Equal className="h-5 w-5" />
             </BrutalistButton>
+          )}
+
+          {/* Chat Toggle — icon-only button */}
+          {game?.game_mode === GameMode.COMPETITIVE && address && !isChatOpen && (
+            <button
+              className="relative h-10 w-10 flex-none border-2 border-neo-black bg-neo-white flex items-center justify-center shadow-[4px_4px_0px_0px_var(--neo-black)] hover:bg-neo-platinum active:shadow-none active:translate-x-[2px] active:translate-y-[2px] transition-all"
+              onClick={() => { setIsChatOpen(true); setUnreadChatCount(0); }}
+              aria-label="Open chat"
+              title="Chat"
+            >
+              <MessageCircle className="h-5 w-5" />
+              {unreadChatCount > 0 && (
+                <span className="absolute -top-2 -right-2 flex h-6 w-6 items-center justify-center border-2 border-neo-black bg-[var(--error)] text-xs font-bold text-white">
+                  {unreadChatCount}
+                </span>
+              )}
+            </button>
           )}
         </div>
       </div>
 
       {/* Modals */}
-      {gameStatus === GameStatus.COMPLETED && <GameOverModal winner={winner} didIWin={didIWin} prizeAmount={prizeAmount} contractGameId={game?.contract_game_id} playerColor={effectiveColor} isFreePlay={game?.game_mode === GameMode.FREE_PLAY} onReplay={handleReplay} onLobby={handleExitMatch} />}
+      {gameStatus === GameStatus.COMPLETED && <GameOverModal winner={winner} didIWin={didIWin} prizeAmount={prizeAmount} backendGameId={gameId} contractGameId={game?.contract_game_id} playerColor={effectiveColor} isFreePlay={game?.game_mode === GameMode.FREE_PLAY} onReplay={handleReplay} onLobby={handleExitMatch} />}
       {showForfeitDialog && <ForfeitDialog onCancel={() => setShowForfeitDialog(false)} onConfirm={() => { emit("forfeit_game", { game_id: gameId }); setShowForfeitDialog(false); }} />}
       <RematchDialog rematchRequestedBy={rematchRequestedBy} address={address} onDecline={() => { emit("decline_rematch", { game_id: gameId }); setRematchRequestedBy(null); }} onAccept={() => { emit("accept_rematch", { game_id: gameId }); setRematchRequestedBy(null); }} onCancel={() => { setRematchRequestedBy(null); handleExitMatch(); }} />
+      <DrawOfferDialog
+        drawOfferedBy={drawOfferedBy}
+        currentPlayerId={playerColor === PlayerColor.RED ? game?.player1_id : game?.player2_id}
+        onOffer={() => emit("offer_draw", { game_id: gameId })}
+        onAccept={() => emit("accept_draw", { game_id: gameId })}
+        onDecline={() => emit("decline_draw", { game_id: gameId })}
+      />
 
       {/* Chat */}
       {game?.game_mode === GameMode.COMPETITIVE && address && <ChatPanel gameId={gameId} currentUserId={address} isOpen={isChatOpen} onToggle={() => { setIsChatOpen(!isChatOpen); if (!isChatOpen) setUnreadChatCount(0); }} messages={chatMessages} onSendMessage={(m) => emit("chat_message", { game_id: gameId, message: m })} unreadCount={unreadChatCount} player1Id={game?.player1_id} player2Id={game?.player2_id ?? undefined} player1WalletAddress={game?.player1_wallet_address ?? undefined} player2WalletAddress={game?.player2_wallet_address ?? undefined} />}

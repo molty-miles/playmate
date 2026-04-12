@@ -9,6 +9,9 @@ interface GameOverModalProps {
   winner: string | null;
   didIWin: boolean;
   prizeAmount: number;
+  /** Internal backend UUID — forwarded to SettlementButton for the sign-result API call */
+  backendGameId?: string | null;
+  /** On-chain numeric game ID — forwarded to SettlementButton for the smart-contract call */
   contractGameId?: string | null;
   playerColor: PlayerColor | null;
   isFreePlay: boolean;
@@ -20,6 +23,7 @@ export function GameOverModal({
   winner,
   didIWin,
   prizeAmount,
+  backendGameId,
   contractGameId,
   playerColor,
   isFreePlay,
@@ -106,10 +110,11 @@ export function GameOverModal({
         )}
 
         {/* Settlement */}
-        {!isFreePlay && contractGameId && (
+        {!isFreePlay && backendGameId && contractGameId && (
           <div className="px-6 py-4 border-b-2 border-neo-black">
             <SettlementButton
-              gameId={contractGameId}
+              backendGameId={backendGameId}
+              contractGameId={contractGameId}
               winner={
                 isDraw
                   ? "draw"

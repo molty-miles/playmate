@@ -8,7 +8,10 @@ import { useSettleGame, useTransactionConfirmation } from './contracts/useEscrow
 import { GameOutcome } from './contracts/escrowV4';
 
 interface SettleGameParams {
-    gameId: string;
+    /** Internal backend UUID — used for the sign-result API call */
+    backendGameId: string;
+    /** On-chain numeric game ID — used for the smart-contract call */
+    contractGameId: string;
     winner: 'host' | 'opponent' | 'draw';
 }
 
@@ -29,14 +32,14 @@ export function useGameSettlement(): SettleGameResult {
     const { settleGame: settleOnChain, hash, isPending: isSettling } = useSettleGame();
     const { isLoading: isConfirming, isSuccess } = useTransactionConfirmation(hash);
 
-    const settleGame = useCallback(async ({ gameId, winner }: SettleGameParams) => {
+    const settleGame = useCallback(async ({ backendGameId, contractGameId, winner }: SettleGameParams) => {
         try {
             setError(null);
             setIsGettingSignature(true);
 
-            // Step 1: Get EIP-712 signature from backend
+            // Step 1: Get EIP-712 signature from backend using the internal game UUID
             const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
-            const response = await fetch(`${apiUrl}/api/games/${gameId}/sign-result`, {
+            const response = await fetch(`${apiUrl}/api/games/${backendGameId}/sign-result`, {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
@@ -75,9 +78,9 @@ export function useGameSettlement(): SettleGameResult {
                     throw new Error('Invalid game outcome');
             }
 
-            // Step 3: Settle on-chain with signature
+            // Step 3: Settle on-chain using the numeric contract game ID
             settleOnChain({
-                gameId: BigInt(gameId),
+                gameId: BigInt(contractGameId),
                 outcome: outcomeEnum,
                 deadline: BigInt(deadline),
                 signature: signature as `0x${string}`,
