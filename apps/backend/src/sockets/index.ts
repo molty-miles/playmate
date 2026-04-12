@@ -101,6 +101,7 @@ async function makeAIMove(io: Server, gameId: string) {
       // Free-play (practice) mode uses near-instant delays — player is waiting for the AI
       // so every millisecond counts. Competitive spectators don't see AI moves directly.
       // A tiny delay keeps the response from feeling robotic while staying snappy.
+      const isFreePlay = game.game_mode === "free_play";
       const delays: Record<string, number> = isFreePlay
         ? { easy: 10, medium: 30, hard: 80 }    // ~40–90ms total in free-play
         : { easy: 50, medium: 80, hard: 150 };   // ~80–200ms in competitive (spectator feel)
