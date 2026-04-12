@@ -26,8 +26,9 @@ export class AutoSettlementService {
 
     constructor() {
         // Check if automatic payout is enabled via environment variable
-        this.enabled = process.env.AUTOMATIC_PAYOUT === 'true';
-        
+        // Accept both AUTOMATIC_PAYOUT (canonical) and ENABLE_GASLESS_SETTLEMENT (legacy alias)
+        this.enabled = (process.env.AUTOMATIC_PAYOUT ?? process.env.ENABLE_GASLESS_SETTLEMENT) === 'true';
+
         if (this.enabled) {
             this.initializeServices();
         } else {
@@ -43,7 +44,8 @@ export class AutoSettlementService {
             const contractAddress = process.env.CONTRACT_ADDRESS;
             const rpcUrl = process.env.RPC_URL;
             const relayerPrivateKey = process.env.RELAYER_PRIVATE_KEY;
-            const signerPrivateKey = process.env.SIGNER_PRIVATE_KEY;
+            // Accept SIGNER_PRIVATE_KEY (canonical) or PRIVATE_KEY (legacy alias)
+            const signerPrivateKey = process.env.SIGNER_PRIVATE_KEY || process.env.PRIVATE_KEY;
 
             // Validate required environment variables
             if (!contractAddress) {
@@ -65,7 +67,7 @@ export class AutoSettlementService {
             }
 
             if (!signerPrivateKey) {
-                logger.error('SIGNER_PRIVATE_KEY not set - auto settlement disabled');
+                logger.error('SIGNER_PRIVATE_KEY (or PRIVATE_KEY) not set - auto settlement disabled');
                 this.enabled = false;
                 return;
             }
@@ -107,7 +109,7 @@ export class AutoSettlementService {
                 contractAddress,
                 signerPrivateKey,
                 signatureValidityMinutes,
-                redisUrl: process.env.UPSTASH_REDIS_REST_URL,
+                redisUrl: process.env.REDIS_URL,
             });
 
             logger.info('✅ Auto settlement service initialized successfully', {
