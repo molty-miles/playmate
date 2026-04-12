@@ -162,5 +162,40 @@ export function useChessEngine() {
     return moves;
   };
 
-  return { isValidChessMove, getPossibleMoves };
+  // Apply a chess move client-side for instant optimistic UI feedback.
+  // Handles: regular moves, captures, castling (rook swap), en passant, promotion.
+  // The server's authoritative board_state_after will overwrite this ~150ms later.
+  const applyChessMove = useCallback((
+    board: ChessBoardState,
+    move: ChessMove,
+    playerColor: PlayerColor
+  ): ChessBoardState => {
+    const pieces = board.pieces
+      .filter(p => {
+        // Remove captured pieces (regular capture or en passant)
+        if (move.captures?.some(c => c.row === p.position.row && c.col === p.position.col)) return false;
+        return true;
+      })
+      .map(p => {
+        // Move the main piece, handle promotion
+        if (p.position.row === move.from.row && p.position.col === move.from.col) {
+          return { ...p, position: { ...move.to }, type: move.promotion ?? p.type, hasMoved: true };
+        }
+        // Castling: also move the rook to its new square
+        if (move.isCastling) {
+          const kingRow = playerColor === PlayerColor.RED ? 7 : 0;
+          if (move.isCastling === "kingside" && p.position.row === kingRow && p.position.col === 7) {
+            return { ...p, position: { row: kingRow, col: 5 }, hasMoved: true };
+          }
+          if (move.isCastling === "queenside" && p.position.row === kingRow && p.position.col === 0) {
+            return { ...p, position: { row: kingRow, col: 3 }, hasMoved: true };
+          }
+        }
+        return p;
+      });
+
+    return { ...board, pieces, enPassantTarget: undefined };
+  }, []);
+
+  return { isValidChessMove, getPossibleMoves, applyChessMove };
 }

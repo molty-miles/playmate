@@ -5,6 +5,7 @@ import { useAccount } from "wagmi";
 import {
   BoardState,
   ChessBoardState,
+  ChessMove,
   GameMode,
   GameStatus,
   MatchmakingType,
@@ -12,6 +13,8 @@ import {
   PlayerColor,
   RuleType,
 } from "@playmate/shared-types";
+import { GameEngine, getRuleConfig } from "@playmate/game-engine";
+import { useChessEngine } from "@/hooks/useChessEngine";
 
 import { CheckersBoard } from "./CheckersBoard";
 import { ChessBoard } from "./ChessBoard";
@@ -38,8 +41,18 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
     drawOfferedBy, opponentConnected, lastMove, activeCapturePosition,
     moveSequence,
     chatMessages, rematchRequestedBy, setRematchRequestedBy,
-    isNewGameCreated, setIsNewGameCreated, emit, isConnected, applyGameSnapshot
+    isNewGameCreated, setIsNewGameCreated, emit, isConnected, applyGameSnapshot,
+    applyOptimisticMove,
   } = useGameSocket(gameId);
+
+  const { applyChessMove } = useChessEngine();
+  // Checkers engine instance — recreated only when rule type changes
+  const engineRef = useRef<GameEngine | null>(null);
+  useEffect(() => {
+    if (game?.rule_type && game.rule_type !== RuleType.CHESS_STANDARD) {
+      engineRef.current = new GameEngine(getRuleConfig(game.rule_type));
+    }
+  }, [game?.rule_type]);
 
   const [playerColor, setPlayerColor] = useState<PlayerColor | null>(null);
   const [pendingMove, setPendingMove] = useState<Move | null>(null);
@@ -129,13 +142,28 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
   // Stable memoized handler — prevents inline arrow recreating on every render
   // and defeating React.memo on CheckersBoard / ChessBoard.
   const handleMoveSelected = useCallback((m: Move | null) => {
-    if (m) {
-      commitMove(m);
-      setPendingMove(m);
-    } else {
+    if (!m) {
       setPendingMove(null);
+      return;
     }
-  }, [commitMove]);
+
+    // Optimistic update: apply move client-side immediately so the piece moves
+    // to its destination without waiting for the server round-trip (~150–500ms).
+    // The server's authoritative board_state_after overwrites this on move_made.
+    // On invalid_move the hook rolls back to pre-move state automatically.
+    if (boardState && playerColor) {
+      if (isChessGame) {
+        const newBoard = applyChessMove(boardState as ChessBoardState, m as ChessMove, playerColor);
+        applyOptimisticMove(newBoard);
+      } else if (engineRef.current) {
+        const newBoard = engineRef.current.applyMove(boardState as BoardState, m, playerColor);
+        if (newBoard) applyOptimisticMove(newBoard);
+      }
+    }
+
+    commitMove(m);
+    setPendingMove(m);
+  }, [commitMove, boardState, playerColor, isChessGame, applyChessMove, applyOptimisticMove]);
 
   const handleReplay = useCallback(() => {
     if (game?.game_mode === GameMode.COMPETITIVE && gameStatus === GameStatus.COMPLETED) {
