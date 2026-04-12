@@ -61,6 +61,13 @@ export function useGameSocket(gameId: string) {
   const gameRef = useRef<GameWithPlayers | null>(null);
   const moveStartTimeRef = useRef<number>(0);
   const hasJoinedGameRef = useRef(false);
+  // Stores board state before an optimistic move so we can rollback on invalid_move
+  const preMoveStateRef = useRef<{
+    boardState: BoardState | ChessBoardState | null;
+    currentTurn: PlayerColor | null;
+    lastMove: Move | null;
+    moveSequence: number;
+  } | null>(null);
 
   const applyGameSnapshot = useCallback((snapshot: GameWithPlayers) => {
     setGame((prev) => {
@@ -102,6 +109,18 @@ export function useGameSocket(gameId: string) {
     }
   }, []);
 
+  // Apply a move client-side immediately for instant visual feedback.
+  // The server's move_made event will overwrite this with authoritative state.
+  // If the server rejects the move, invalid_move triggers a rollback.
+  const applyOptimisticMove = useCallback((
+    newBoardState: BoardState | ChessBoardState,
+  ) => {
+    setMoveState(prev => {
+      preMoveStateRef.current = prev;
+      return { ...prev, boardState: newBoardState };
+    });
+  }, []);
+
   useEffect(() => {
     if (!socket || !isConnected) {
       hasJoinedGameRef.current = false;
@@ -125,7 +144,8 @@ export function useGameSocket(gameId: string) {
           performanceMonitor.trackMoveLatency(moveStartTimeRef.current, Date.now());
           moveStartTimeRef.current = 0;
         }
-        // Single setState = single render cycle
+        preMoveStateRef.current = null; // optimistic move confirmed — no rollback needed
+        // Single setState = single render cycle; server state is authoritative
         setMoveState(prev => ({
           boardState: moveData.board_state_after ? (moveData.board_state_after as BoardState) : prev.boardState,
           currentTurn: moveData.player_color === PlayerColor.RED ? PlayerColor.BLACK : PlayerColor.RED,
@@ -133,7 +153,14 @@ export function useGameSocket(gameId: string) {
           moveSequence: prev.moveSequence + 1,
         }));
       },
-      invalid_move: (reason: string) => setError(`Invalid move: ${reason}`),
+      invalid_move: (reason: string) => {
+        setError(`Invalid move: ${reason}`);
+        // Rollback optimistic board state if the server rejected the move
+        if (preMoveStateRef.current) {
+          setMoveState(preMoveStateRef.current);
+          preMoveStateRef.current = null;
+        }
+      },
       game_ended: (incoming: Game) => {
         applyGameSnapshot(incoming as GameWithPlayers);
         setSnapshotState(prev => ({ ...prev, gameStatus: GameStatus.COMPLETED }));
@@ -210,6 +237,7 @@ export function useGameSocket(gameId: string) {
     setIsNewGameCreated,
     emit,
     applyGameSnapshot,
+    applyOptimisticMove,
     isConnected,
   };
 }
