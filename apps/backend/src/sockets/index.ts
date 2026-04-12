@@ -31,6 +31,8 @@ import {
   registerControlHandlers,
   registerSocialHandlers
 } from "./gameHandlers";
+import { userSocketMap } from "./socketMaps";
+export { userSocketMap };
 
 const gameService = new GameService();
 const aiService = new AIService();
@@ -50,7 +52,12 @@ function countPieces(game: any): number {
 }
 
 /**
- * Helper function to make AI move after a delay
+ * Make AI move after a short think delay.
+ *
+ * PERFORMANCE IMPROVEMENTS vs original:
+ * 1. Memory pressure: non-blocking immediate skip (was: 2s sleep + retry)
+ * 2. Think delay: 50–150ms (was: 300–900ms)
+ * 3. Single DB fetch after queue resolves (was: two fetches)
  */
 async function makeAIMove(io: Server, gameId: string) {
   if (!gameId || typeof gameId !== 'string') {
@@ -61,16 +68,14 @@ async function makeAIMove(io: Server, gameId: string) {
   if (activeAIMoves.has(gameId)) return activeAIMoves.get(gameId);
 
   const movePromise = (async () => {
-    const startTime = Date.now();
+    // Non-blocking memory pressure check — skip immediately instead of sleeping
+    if (memoryMonitor.isMemoryPressureHigh()) {
+      activeAIMoves.delete(gameId);
+      io.to(`game:${gameId}`).emit("error", { code: "AI_BUSY", message: "Server busy, try again shortly" });
+      return;
+    }
+
     try {
-      if (memoryMonitor.isMemoryPressureHigh()) {
-        await new Promise(resolve => setTimeout(resolve, 2000));
-        if (memoryMonitor.isMemoryPressureHigh()) {
-          activeAIMoves.delete(gameId);
-          io.to(`game:${gameId}`).emit("error", { code: "AI_BUSY", message: "Server busy" });
-          return;
-        }
-      }
       await aiMoveQueue.enqueue(gameId, 0);
     } catch (error) {
       activeAIMoves.delete(gameId);
@@ -79,19 +84,17 @@ async function makeAIMove(io: Server, gameId: string) {
     }
 
     try {
+      // Single DB fetch — we own the lock for this gameId now
       const game = await gameService.getGame(gameId);
       if (!game || !game.board_state || game.status !== "playing" || game.current_turn !== "black") return;
 
       const aiDifficulty = (game.ai_difficulty || "medium") as AIDifficulty;
-      const pieceCount = countPieces(game);
-      const delays: Record<string, number> = { 'easy': 150, 'medium': 300, 'hard': 500 };
-      const baseDelay = delays[aiDifficulty as string] || 600;
-      const finalDelay = Math.floor((baseDelay + (Math.random() * baseDelay * 0.4 - baseDelay * 0.2)) * (pieceCount > 20 ? 1.2 : 1.0));
 
-      await new Promise(resolve => setTimeout(resolve, finalDelay));
-
-      const currentGame = await gameService.getGame(gameId);
-      if (!currentGame || currentGame.status !== "playing" || currentGame.current_turn !== "black") return;
+      // Short, snappy think delay: 50–150ms (feels responsive, still natural)
+      const delays: Record<string, number> = { 'easy': 50, 'medium': 80, 'hard': 150 };
+      const baseDelay = delays[aiDifficulty as string] ?? 80;
+      const finalDelay = Math.floor(baseDelay + (Math.random() * 40 - 20)); // ±20ms jitter
+      await new Promise(resolve => setTimeout(resolve, Math.max(30, finalDelay)));
 
       const engine = gameService.getGameEngine(gameId, game.rule_type as RuleType, game.game_mode as GameMode);
       const isChess = getGameTypeFromRule(game.rule_type as RuleType) === GameType.CHESS;
@@ -162,22 +165,47 @@ export function setupSocketHandlers(io: Server) {
   // to connected match rooms without HTTP polling
   tournamentGameEngine.setTimerBroadcaster(tournamentEmitters.emitMatchTimerUpdate);
 
+  /**
+   * Emit active games snapshot.
+   *
+   * PERFORMANCE IMPROVEMENTS:
+   * 1. Strips board_state from payload — lobby only needs metadata, not board positions
+   * 2. Only broadcasts to lobby sockets (not players already in a game room)
+   *    — eliminates ~50KB × (active players) data per broadcast
+   */
   const emitActiveGamesSnapshot = async (target?: AuthenticatedSocket) => {
     try {
       const activeGames = await gameService.getActiveCompetitiveGames();
-      if (target) target.emit("active_games_snapshot", { games: activeGames });
-      else io.emit("active_games_snapshot", { games: activeGames });
+
+      // Strip heavy board_state from lobby snapshot — UI only needs metadata
+      const snapshot = activeGames.map(({ board_state, ...rest }: any) => rest);
+
+      if (target) {
+        target.emit("active_games_snapshot", { games: snapshot });
+      } else {
+        // Only send to sockets that are NOT in any active game room (lobby users)
+        for (const [, sock] of io.sockets.sockets) {
+          const inGame = [...sock.rooms].some(r => r.startsWith('game:'));
+          if (!inGame) {
+            (sock as any).emit("active_games_snapshot", { games: snapshot });
+          }
+        }
+      }
     } catch (error: unknown) {
       logger.warn("Failed to emit active games snapshot", { error: getErrorMessage(error) });
     }
   };
 
+  /**
+   * Debounced active games broadcast.
+   * 500ms debounce (was 50ms) — prevents a burst of moves from hammering all clients.
+   */
   const scheduleActiveGamesBroadcast = () => {
     if (activeGamesBroadcastTimeout) return;
     activeGamesBroadcastTimeout = setTimeout(async () => {
       activeGamesBroadcastTimeout = null;
       await emitActiveGamesSnapshot();
-    }, 50);
+    }, 500);
   };
 
   const matchmakingService = new MatchmakingService(gameService, io, scheduleActiveGamesBroadcast);
@@ -185,6 +213,11 @@ export function setupSocketHandlers(io: Server) {
   io.on("connection", (socketConnection: TypedSocket) => {
     const socket = socketConnection as AuthenticatedSocket;
     const userId = socket.userId;
+
+    // Register in O(1) lookup map
+    if (userId) {
+      userSocketMap.set(userId, socket.id);
+    }
 
     socket.emit("session", { userId, walletAddress: socket.walletAddress, farcasterId: socket.farcasterID });
     emitActiveGamesSnapshot(socket);
@@ -196,9 +229,14 @@ export function setupSocketHandlers(io: Server) {
     registerSocialHandlers(io, socket, gameService, scheduleActiveGamesBroadcast, attemptAutoSettlement);
 
     socket.on("disconnect", async (reason) => {
+      // Remove from O(1) lookup map
+      if (userId) {
+        userSocketMap.delete(userId);
+      }
+
       matchmakingService.removeEntriesForSocket(socket.id);
       scheduleActiveGamesBroadcast();
-      logger.info(`Client disconnected: \${socket.id} | Reason: \${reason}`);
+      logger.info(`Client disconnected: ${socket.id} | Reason: ${reason}`);
 
       const gameRooms = Array.from(socket.rooms).filter(room => room.startsWith("game:"));
       for (const room of gameRooms) {

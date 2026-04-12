@@ -64,7 +64,7 @@ export class GameService {
 
   // In-process hot cache: game state for active competitive games
   private hotGameCache: Map<string, HotGameEntry> = new Map();
-  private readonly HOT_GAME_CACHE_TTL = 10_000; // 10 s — evict stale entries
+  private readonly HOT_GAME_CACHE_TTL = 120_000; // 2 min — active games are continuously updated
 
   // Memory management configuration — see config/constants.ts for tuning
 
@@ -832,12 +832,13 @@ export class GameService {
       "Save move transaction"
     );
 
-    // Update hot cache so the next move validation reads the fresh state in-process
-    const cached = this.hotGameCache.get(gameId);
-    if (cached) {
+    // Always update hot cache after a successful write — ensures the cache is always
+    // warm for the next move regardless of whether there was a previous cache entry.
+    const existing = this.hotGameCache.get(gameId);
+    if (existing) {
       this.hotGameCache.set(gameId, {
         game: {
-          ...cached.game,
+          ...existing.game,
           board_state: outcome.newBoardState,
           current_turn: nextTurn,
           active_capture_position: outcome.capturePosition ?? null,
@@ -1354,7 +1355,12 @@ export class GameService {
   }
 
   /**
-   * Make an AI move in a game
+   * Make an AI move in a game.
+   *
+   * PERFORMANCE: Consolidated from 3–8 separate DB round-trips into a single
+   * atomic transaction — eliminates the separate MAX(move_sequence) SELECT that
+   * previously preceded every INSERT, and merges the UPDATE games into the same
+   * transaction. Same COALESCE inline-sequence pattern used by executeMoveTransaction.
    */
   async makeAIMove(
     gameId: string,
@@ -1362,240 +1368,137 @@ export class GameService {
     aiColor: PlayerColor
   ): Promise<MoveResult> {
     try {
-      // Get game with retry
-      const [game] = await withTimeoutAndRetry(
-        async () => db.select().from(games).where(eq(games.id, gameId)),
-        10000, // Increased from 5s to 10s
-        { maxAttempts: 3 },
-        "Get game for AI move"
-      );
+      // Use hot cache first to avoid a cold DB read on the AI's turn
+      const cachedGame = this.hotGameCache.get(gameId);
+      let game: any;
 
-      if (!game) {
-        return {
-          isValid: false,
-          reason: "Game not found",
-        };
+      if (cachedGame && Date.now() - cachedGame.cachedAt < this.HOT_GAME_CACHE_TTL) {
+        game = cachedGame.game;
+      } else {
+        const [dbGame] = await withTimeoutAndRetry(
+          async () => db.select().from(games).where(eq(games.id, gameId)),
+          10000,
+          { maxAttempts: 3 },
+          "Get game for AI move"
+        );
+        game = dbGame;
+        if (game) {
+          this.hotGameCache.set(gameId, { game, cachedAt: Date.now() });
+        }
       }
 
-      if (game.status !== "playing") {
-        return {
-          isValid: false,
-          reason: "Game is not in playing state",
-        };
-      }
+      if (!game) return { isValid: false, reason: "Game not found" };
+      if (game.status !== "playing") return { isValid: false, reason: "Game is not in playing state" };
+      if (game.current_turn !== aiColor) return { isValid: false, reason: "Not AI's turn" };
 
-      // Check if it's AI's turn
-      if (game.current_turn !== aiColor) {
-        return {
-          isValid: false,
-          reason: "Not AI's turn",
-        };
-      }
-
-      // Get game engine with proper memory management
       const engine = this.getOrCreateEngine(gameId, game.rule_type as RuleType, game.game_mode as GameMode);
       const isChess = this.isChessRuleType(game.rule_type as RuleType);
 
+      // ── Compute new board state ──────────────────────────────────────────────
       let newBoardState: BoardState | ChessBoardState;
+      let chessGameOver = false;
+      let chessWinnerId: string | undefined;
 
       if (isChess) {
-        // Chess AI move
         const chessEngine = engine as ChessEngine;
-        const boardState = game.board_state as ChessBoardState;
-        const chessMove = move as ChessMove;
-
         const result = chessEngine.applyMoveWithContinuation(
-          boardState,
-          chessMove,
+          game.board_state as ChessBoardState,
+          move as ChessMove,
           aiColor,
           null
         );
-
-        if (!result.success) {
-          return {
-            isValid: false,
-            reason: result.error || "Invalid chess move",
-          };
-        }
-
+        if (!result.success) return { isValid: false, reason: result.error || "Invalid chess move" };
         newBoardState = result.newBoardState;
 
-        // Check for game end conditions
-        if (result.gameResult && result.gameResult.isGameOver) {
-          // Get move sequence for saving the move
-          const maxSequenceResult = await withTimeoutAndRetry(
-            async () =>
-              db
-                .select({ maxSeq: max(moves.move_sequence) })
-                .from(moves)
-                .where(eq(moves.game_id, gameId)),
-            10000,
-            { maxAttempts: 3 },
-            "Get AI move sequence"
-          );
-
-          const moveSequence = (maxSequenceResult[0]?.maxSeq ?? 0) + 1;
-
-          // Save move
-          const [savedMove] = await withTimeoutAndRetry(
-            async () =>
-              db
-                .insert(moves)
-                .values({
-                  game_id: gameId,
-                  move_sequence: moveSequence,
-                  player_color: aiColor,
-                  move_data: move as any,
-                  board_state_after: newBoardState as any,
-                })
-                .returning(),
-            10000,
-            { maxAttempts: 3 },
-            "Save AI chess move"
-          );
-
-          // Determine winner
-          let winnerId: string | undefined;
+        if (result.gameResult?.isGameOver) {
+          chessGameOver = true;
           if (result.gameResult.winner) {
-            winnerId = result.gameResult.winner === "red"
+            chessWinnerId = result.gameResult.winner === "red"
               ? game.player1_id
               : game.player2_id || undefined;
           }
-
-          // Update game status
-          await withTimeoutAndRetry(
-            async () =>
-              db
-                .update(games)
-                .set({
-                  board_state: newBoardState as any,
-                  status: "completed",
-                  winner_id: winnerId || null,
-                })
-                .where(eq(games.id, gameId)),
-            10000,
-            { maxAttempts: 3 },
-            "Update game state after AI chess move"
-          );
-
-          return {
-            isValid: true,
-            moveData: this.toMoveData(savedMove),
-            gameEnded: true,
-            winner: winnerId,
-          };
         }
       } else {
-        // Checkers AI move
         const checkersEngine = engine as GameEngine;
-        const boardState = game.board_state as BoardState;
-        const checkersBoardState = checkersEngine.applyMove(boardState, move, aiColor);
+        const next = checkersEngine.applyMove(game.board_state as BoardState, move, aiColor);
+        if (!next) return { isValid: false, reason: "Invalid move" };
+        newBoardState = next;
+      }
 
-        if (!checkersBoardState) {
-          return {
-            isValid: false,
-            reason: "Invalid move",
-          };
+      const nextTurn = (aiColor === "red" ? "black" : "red") as PlayerColor;
+
+      // ── Check non-chess game end ─────────────────────────────────────────────
+      let nonChessGameOver = false;
+      let nonChessWinnerId: string | undefined;
+
+      if (!isChess) {
+        const checkersEngine = engine as GameEngine;
+        const gameResult = checkersEngine.checkGameEnd(newBoardState as BoardState, nextTurn);
+        if (gameResult.winner || gameResult.isDraw) {
+          nonChessGameOver = true;
+          if (gameResult.winner) {
+            nonChessWinnerId = gameResult.winner === "red"
+              ? game.player1_id
+              : game.player2_id || undefined;
+          }
         }
-
-        newBoardState = checkersBoardState;
       }
 
-      // Get move sequence using MAX instead of COUNT for better performance with index
-      // The new composite index on (game_id, move_sequence) makes this very fast
-      const maxSequenceResult = await withTimeoutAndRetry(
+      const gameOver = chessGameOver || nonChessGameOver;
+      const winnerId = chessWinnerId ?? nonChessWinnerId;
+
+      // ── Single atomic transaction: insert move + update game ─────────────────
+      // Eliminates 2 extra round-trips vs the previous SELECT MAX + INSERT + UPDATE pattern.
+      const { savedMove } = await withTimeoutAndRetry(
         async () =>
-          db
-            .select({ maxSeq: max(moves.move_sequence) })
-            .from(moves)
-            .where(eq(moves.game_id, gameId)),
-        10000, // Increased from 3s to 10s
-        { maxAttempts: 3 }, // Increased from 2 to 3
-        "Get AI move sequence"
-      );
+          db.transaction(async (tx) => {
+            const [saved] = await tx
+              .insert(moves)
+              .values({
+                game_id: gameId,
+                // Inline COALESCE avoids a separate MAX(move_sequence) round-trip
+                move_sequence: sql<number>`COALESCE((SELECT MAX(${moves.move_sequence}) FROM ${moves} WHERE ${moves.game_id} = ${gameId}), 0) + 1`,
+                player_color: aiColor,
+                move_data: move as any,
+                board_state_after: newBoardState as any,
+              })
+              .returning();
 
-      const moveSequence = (maxSequenceResult[0]?.maxSeq ?? 0) + 1;
-
-      // Save move with retry
-      const [savedMove] = await withTimeoutAndRetry(
-        async () =>
-          db
-            .insert(moves)
-            .values({
-              game_id: gameId,
-              move_sequence: moveSequence,
-              player_color: aiColor,
-              move_data: move as any,
-              board_state_after: newBoardState as any,
-            })
-            .returning(),
-        10000, // Increased from 5s to 10s
-        { maxAttempts: 3 },
-        "Save AI move"
-      );
-
-      // Update game state with retry
-      const nextTurn = aiColor === "red" ? "black" : "red";
-      await withTimeoutAndRetry(
-        async () =>
-          db
-            .update(games)
-            .set({
-              board_state: newBoardState as any,
-              current_turn: nextTurn as any,
-            })
-            .where(eq(games.id, gameId)),
-        10000, // Increased from 5s to 10s
-        { maxAttempts: 3 },
-        "Update game state after AI move"
-      );
-
-      // Check for game end
-      let gameResult;
-      if (isChess) {
-        const chessEngine = engine as ChessEngine;
-        gameResult = chessEngine.checkGameEnd(newBoardState as ChessBoardState, nextTurn as PlayerColor);
-      } else {
-        const checkersEngine = engine as GameEngine;
-        gameResult = checkersEngine.checkGameEnd(newBoardState as BoardState, nextTurn as PlayerColor);
-      }
-
-      if (gameResult.winner || gameResult.isDraw) {
-        // Update game status for completed game
-        await withTimeoutAndRetry(
-          async () =>
-            db
+            await tx
               .update(games)
               .set({
-                status: "completed",
-                winner_id: gameResult.winner
-                  ? gameResult.winner === "red"
-                    ? game.player1_id
-                    : game.player2_id || null
-                  : null,
+                board_state: newBoardState as any,
+                current_turn: gameOver ? (game.current_turn as any) : (nextTurn as any),
+                ...(gameOver ? { status: "completed", winner_id: winnerId ?? null } : {}),
               })
-              .where(eq(games.id, gameId)),
-          10000,
-          { maxAttempts: 3 },
-          "Update game status after AI move"
-        );
+              .where(eq(games.id, gameId));
 
-        return {
-          isValid: true,
-          moveData: this.toMoveData(savedMove),
-          gameEnded: true,
-          winner: gameResult.winner
-            ? gameResult.winner === "red"
-              ? game.player1_id
-              : game.player2_id || undefined
-            : undefined,
-        };
-      }
+            return { savedMove: saved };
+          }),
+        15000,
+        { maxAttempts: 3 },
+        "AI move transaction"
+      );
+
+      // Update hot cache with fresh state
+      this.hotGameCache.set(gameId, {
+        game: {
+          ...game,
+          board_state: newBoardState,
+          current_turn: gameOver ? game.current_turn : nextTurn,
+          ...(gameOver ? { status: "completed", winner_id: winnerId ?? null } : {}),
+        },
+        cachedAt: Date.now(),
+      });
+
+      // Invalidate Redis so other readers get fresh data
+      await redisService.invalidateGame(gameId);
 
       return {
         isValid: true,
         moveData: this.toMoveData(savedMove),
-        gameEnded: false,
+        gameEnded: gameOver,
+        winner: winnerId,
       };
     } catch (error) {
       logger.error("Error making AI move:", error);

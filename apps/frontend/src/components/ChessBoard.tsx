@@ -1,6 +1,6 @@
 "use client";
 
-import { memo, useEffect, useMemo, useState, useCallback } from "react";
+import { memo, useEffect, useMemo, useState, useCallback, useRef } from "react";
 import {
   ChessBoardState,
   ChessMove,
@@ -21,6 +21,8 @@ interface ChessBoardProps {
   onMoveSelected: (move: ChessMove | null) => void;
   disabled?: boolean;
   isCheck?: boolean;
+  /** Server move sequence number — used as O(1) cache invalidation key */
+  moveSequence?: number;
 }
 
 const PIECE_SYMBOLS: Record<ChessPieceType, string> = {
@@ -31,6 +33,51 @@ const PIECE_SYMBOLS: Record<ChessPieceType, string> = {
   [ChessPieceType.KNIGHT]: "♘",
   [ChessPieceType.PAWN]: "♙",
 };
+
+// ── Memoized individual square ─────────────────────────────────────────────────
+// Extracting ChessSquare as a memo component means only the squares whose props
+// actually changed re-render on each move, instead of all 64 squares.
+interface ChessSquareProps {
+  row: number;
+  col: number;
+  piece: { type: ChessPieceType; color: PlayerColor } | undefined;
+  isDark: boolean;
+  selected: boolean;
+  valid: boolean;
+  lastFrom: boolean;
+  lastTo: boolean;
+  inCheck: boolean;
+  isPending: boolean;
+  onClick: (pos: Position) => void;
+}
+
+const ChessSquare = memo(function ChessSquare({
+  row,
+  col,
+  piece,
+  isDark,
+  selected,
+  valid,
+  lastFrom,
+  lastTo,
+  inCheck,
+  isPending,
+  onClick,
+}: ChessSquareProps) {
+  const pos = useMemo(() => ({ row, col }), [row, col]);
+  return (
+    <div
+      className={`chess-square ${isDark ? "dark" : "light"} ${selected ? "selected" : ""} ${valid ? "valid-move" : ""} ${lastFrom ? "last-move-from" : ""} ${lastTo ? "last-move-to" : ""} ${inCheck ? "in-check" : ""}`}
+      onClick={() => onClick(pos)}
+    >
+      {piece && (
+        <div className={`chess-piece ${piece.color} ${isPending ? "pending" : ""}`}>
+          {PIECE_SYMBOLS[piece.type]}
+        </div>
+      )}
+    </div>
+  );
+});
 
 export const ChessBoard = memo(function ChessBoard({
   boardState,
@@ -47,9 +94,18 @@ export const ChessBoard = memo(function ChessBoard({
   const [showPromotion, setShowPromotion] = useState<Position | null>(null);
   const [promotionMove, setPromotionMove] = useState<ChessMove | null>(null);
 
-  const { playClickSound, playMoveSound, playCaptureSound, playKingSound } = useSoundEffects();
-  const { vibrateLight, vibrateMedium, vibrateHeavy, vibrateError } = useHapticFeedback();
+  const sounds = useSoundEffects();
+  const haptics = useHapticFeedback();
   const { isValidChessMove, getPossibleMoves } = useChessEngine();
+
+  // ── Stable refs for sound/haptic functions ─────────────────────────────────
+  // Removed 8 sound/haptic deps from handleSquareClick (was 18 deps → now 10)
+  const soundsRef = useRef(sounds);
+  const hapticsRef = useRef(haptics);
+  useEffect(() => {
+    soundsRef.current = sounds;
+    hapticsRef.current = haptics;
+  });
 
   // O(1) piece lookup: build position index once per boardState change
   const pieceIndex = useMemo(() => {
@@ -72,18 +128,19 @@ export const ChessBoard = memo(function ChessBoard({
   const handlePromotion = useCallback((pieceType: ChessPieceType) => {
     if (!promotionMove) return;
     const move: ChessMove = { ...promotionMove, promotion: pieceType };
-    playKingSound();
-    vibrateHeavy();
+    soundsRef.current.playKingSound();
+    hapticsRef.current.vibrateHeavy();
     onMoveSelected(move);
     setShowPromotion(null);
     setPromotionMove(null);
     setSelectedSquare(null);
     setValidMoves([]);
-  }, [promotionMove, onMoveSelected, playKingSound, vibrateHeavy]);
+  }, [promotionMove, onMoveSelected]);
 
+  // ── Reduced from 18 deps → 10 deps ────────────────────────────────────────
   const handleSquareClick = useCallback((position: Position) => {
     if (disabled || currentTurn !== playerColor) {
-      vibrateError();
+      hapticsRef.current.vibrateError();
       return;
     }
 
@@ -91,8 +148,8 @@ export const ChessBoard = memo(function ChessBoard({
     const isSameSquare = samePosition(selectedSquare, position);
 
     if (piece && piece.color === playerColor) {
-      playClickSound();
-      vibrateLight();
+      soundsRef.current.playClickSound();
+      hapticsRef.current.vibrateLight();
       if (isSameSquare) {
         setSelectedSquare(null);
         setValidMoves([]);
@@ -106,19 +163,19 @@ export const ChessBoard = memo(function ChessBoard({
     }
 
     if (piece && piece.color !== playerColor && !selectedSquare) {
-      vibrateError();
+      hapticsRef.current.vibrateError();
       return;
     }
 
     if (selectedSquare) {
       if (!validMoves.some(m => m.row === position.row && m.col === position.col)) {
-        vibrateError();
+        hapticsRef.current.vibrateError();
         return;
       }
 
       const move = isValidChessMove(boardState, selectedSquare, position, playerColor);
       if (!move) {
-        vibrateError();
+        hapticsRef.current.vibrateError();
         return;
       }
 
@@ -129,17 +186,24 @@ export const ChessBoard = memo(function ChessBoard({
         return;
       }
 
-      if (move.isCastling) { playKingSound(); vibrateHeavy(); }
-      else if (move.captures?.length) { playCaptureSound(); vibrateMedium(); }
-      else { playMoveSound(); vibrateMedium(); }
+      if (move.isCastling) {
+        soundsRef.current.playKingSound();
+        hapticsRef.current.vibrateHeavy();
+      } else if (move.captures?.length) {
+        soundsRef.current.playCaptureSound();
+        hapticsRef.current.vibrateMedium();
+      } else {
+        soundsRef.current.playMoveSound();
+        hapticsRef.current.vibrateMedium();
+      }
 
       setValidMoves([position]);
       onMoveSelected(move);
       setSelectedSquare(null);
       return;
     }
-    vibrateError();
-  }, [disabled, currentTurn, playerColor, boardState, pieceIndex, selectedSquare, validMoves, onMoveSelected, playClickSound, vibrateLight, vibrateError, playKingSound, vibrateHeavy, playCaptureSound, vibrateMedium, playMoveSound, isValidChessMove, getPossibleMoves]);
+    hapticsRef.current.vibrateError();
+  }, [disabled, currentTurn, playerColor, boardState, pieceIndex, selectedSquare, validMoves, onMoveSelected, isValidChessMove, getPossibleMoves]);
 
   const kingPosition = useMemo(() => {
     if (!isCheck) return null;
@@ -172,7 +236,6 @@ export const ChessBoard = memo(function ChessBoard({
             {Array.from({ length: 8 }).map((_, dRow) => Array.from({ length: 8 }).map((_, dCol) => {
               const row = playerColor === PlayerColor.BLACK ? dRow : 7 - dRow;
               const col = playerColor === PlayerColor.BLACK ? 7 - dCol : dCol;
-              const pos = { row, col };
               const piece = pieceIndex.get(`${row},${col}`);
               const isDark = (row + col) % 2 === 1;
               const selected = (pendingMove?.from.row === row && pendingMove?.from.col === col) || (selectedSquare?.row === row && selectedSquare?.col === col);
@@ -180,11 +243,23 @@ export const ChessBoard = memo(function ChessBoard({
               const lastFrom = lastMove?.from.row === row && lastMove?.from.col === col;
               const lastTo = lastMove?.to.row === row && lastMove?.to.col === col;
               const inCheck = kingPosition?.row === row && kingPosition?.col === col;
+              const isPending = pendingMove?.from.row === row && pendingMove?.from.col === col;
 
               return (
-                <div key={`${row}-${col}`} className={`chess-square ${isDark ? "dark" : "light"} ${selected ? "selected" : ""} ${valid ? "valid-move" : ""} ${lastFrom ? "last-move-from" : ""} ${lastTo ? "last-move-to" : ""} ${inCheck ? "in-check" : ""}`} onClick={() => handleSquareClick(pos)}>
-                  {piece && <div className={`chess-piece ${piece.color} ${pendingMove?.from.row === row && pendingMove?.from.col === col ? "pending" : ""}`}>{PIECE_SYMBOLS[piece.type]}</div>}
-                </div>
+                <ChessSquare
+                  key={`${row}-${col}`}
+                  row={row}
+                  col={col}
+                  piece={piece ? { type: piece.type, color: piece.color as PlayerColor } : undefined}
+                  isDark={isDark}
+                  selected={selected ?? false}
+                  valid={valid ?? false}
+                  lastFrom={lastFrom ?? false}
+                  lastTo={lastTo ?? false}
+                  inCheck={inCheck ?? false}
+                  isPending={isPending ?? false}
+                  onClick={handleSquareClick}
+                />
               );
             }))}
           </div>

@@ -4,6 +4,7 @@ import { GameService } from "../services/GameService";
 import { MatchmakingService } from "../services/MatchmakingService";
 import { logger } from "../utils/logger";
 import { getErrorMessage } from "../utils/errors";
+import { userSocketMap } from "./socketMaps";
 import {
   CreateGameRequest,
   JoinGameRequest,
@@ -280,9 +281,11 @@ export function registerSocialHandlers(
 
       const matchedGame = await gameService.joinGame(opponentId, { game_id: newGame.id });
 
-      const sockets = await io.fetchSockets();
-      const p1Socket = sockets.find(s => (s as any).userId === oldGame.player1_id);
-      const p2Socket = sockets.find(s => (s as any).userId === opponentId);
+      // O(1) lookup via userSocketMap instead of O(N) io.fetchSockets() scan
+      const p1SocketId = userSocketMap.get(oldGame.player1_id);
+      const p2SocketId = userSocketMap.get(opponentId);
+      const p1Socket = p1SocketId ? io.sockets.sockets.get(p1SocketId) : undefined;
+      const p2Socket = p2SocketId ? io.sockets.sockets.get(p2SocketId) : undefined;
 
       if (p1Socket) { await p1Socket.join(`game:${matchedGame.id}`); p1Socket.leave(`game:${data.game_id}`); }
       if (p2Socket) { await p2Socket.join(`game:${matchedGame.id}`); p2Socket.leave(`game:${data.game_id}`); }

@@ -36,6 +36,7 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
   const {
     game, boardState, currentTurn, gameStatus, winner, error, setError,
     drawOfferedBy, opponentConnected, lastMove, activeCapturePosition,
+    moveSequence,
     chatMessages, rematchRequestedBy, setRematchRequestedBy,
     isNewGameCreated, setIsNewGameCreated, emit, isConnected, applyGameSnapshot
   } = useGameSocket(gameId);
@@ -124,6 +125,17 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
     emit("make_move", { game_id: gameId, move });
     return true;
   }, [emit, gameId, pendingMove]);
+
+  // Stable memoized handler — prevents inline arrow recreating on every render
+  // and defeating React.memo on CheckersBoard / ChessBoard.
+  const handleMoveSelected = useCallback((m: Move | null) => {
+    if (m) {
+      commitMove(m);
+      setPendingMove(m);
+    } else {
+      setPendingMove(null);
+    }
+  }, [commitMove]);
 
   const handleReplay = useCallback(() => {
     if (game?.game_mode === GameMode.COMPETITIVE && gameStatus === GameStatus.COMPLETED) {
@@ -242,12 +254,13 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
           {isChessGame ? (
             <ChessBoard boardState={boardState as ChessBoardState} currentTurn={currentTurn!} playerColor={effectiveColor}
               disabled={gameStatus !== GameStatus.PLAYING || !isMyTurn || !!pendingMove || !colorConfirmed}
-              pendingMove={pendingMove} lastMove={lastMove} onMoveSelected={(m) => m ? commitMove(m) && setPendingMove(m) : setPendingMove(null)} />
+              pendingMove={pendingMove} lastMove={lastMove} moveSequence={moveSequence}
+              onMoveSelected={handleMoveSelected as (m: import("@playmate/shared-types").ChessMove | null) => void} />
           ) : (
             <CheckersBoard boardState={boardState as BoardState} ruleType={game?.rule_type!} currentTurn={currentTurn!} playerColor={effectiveColor}
               disabled={gameStatus !== GameStatus.PLAYING || !isMyTurn || !!pendingMove || !colorConfirmed}
               pendingMove={pendingMove} lastMove={lastMove} activeCapturePosition={activeCapturePosition}
-              onMoveSelected={(m) => m ? commitMove(m) && setPendingMove(m) : setPendingMove(null)} />
+              moveSequence={moveSequence} onMoveSelected={handleMoveSelected} />
           )}
         </div>
 
