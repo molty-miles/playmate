@@ -1,5 +1,5 @@
 import { GameEngine } from "@playmate/game-engine";
-import { AI_MAX_DEPTH, AI_TIME_LIMIT_MS, AI_MAX_TT_SIZE } from "../config/constants";
+import { AI_MAX_DEPTH, AI_TIME_LIMIT_MS, AI_TIME_LIMIT_FREE_PLAY_MS, AI_MAX_TT_SIZE } from "../config/constants";
 import { ChessEngine } from "@playmate/chess-engine";
 import type {
   BoardState,
@@ -27,10 +27,12 @@ export class AIService {
     engine: GameEngine,
     board: BoardState,
     aiColor: PlayerColor,
-    difficulty: AIDifficulty
+    difficulty: AIDifficulty,
+    isFreePlay = false
   ): Move | null {
     const startTime = Date.now();
     const startMemory = process.memoryUsage().heapUsed;
+    const timeLimitMs = isFreePlay ? AI_TIME_LIMIT_FREE_PLAY_MS : AI_TIME_LIMIT_MS;
 
     const allMoves = engine.getAllPlayerMoves(board, aiColor);
 
@@ -50,7 +52,7 @@ export class AIService {
           move = this.getMediumMove(engine, board, allMoves, aiColor);
           break;
         case "hard":
-          move = this.getHardMove(engine, board, allMoves, aiColor);
+          move = this.getHardMove(engine, board, allMoves, aiColor, timeLimitMs);
           break;
         default:
           move = this.getEasyMove(allMoves);
@@ -123,10 +125,11 @@ export class AIService {
     engine: GameEngine,
     board: BoardState,
     moves: Move[],
-    aiColor: PlayerColor
+    aiColor: PlayerColor,
+    timeLimitMs = AI_TIME_LIMIT_MS
   ): Move {
     const MAX_DEPTH = AI_MAX_DEPTH;
-    const TIME_LIMIT_MS = AI_TIME_LIMIT_MS;
+    const TIME_LIMIT_MS = timeLimitMs;
     const startTime = Date.now();
 
     let bestMove = moves[0];
@@ -530,10 +533,12 @@ export class ChessAIService {
     engine: ChessEngine,
     board: ChessBoardState,
     aiColor: PlayerColor,
-    difficulty: AIDifficulty
+    difficulty: AIDifficulty,
+    isFreePlay = false
   ): ChessMove | null {
     const startTime = Date.now();
     const startMemory = process.memoryUsage().heapUsed;
+    const timeLimitMs = isFreePlay ? AI_TIME_LIMIT_FREE_PLAY_MS : AI_TIME_LIMIT_MS;
 
     const allMoves = engine.getAllPlayerMoves(board, aiColor);
 
@@ -553,7 +558,7 @@ export class ChessAIService {
           move = this.getMediumMove(engine, board, allMoves, aiColor);
           break;
         case "hard":
-          move = this.getHardMove(engine, board, allMoves, aiColor);
+          move = this.getHardMove(engine, board, allMoves, aiColor, timeLimitMs);
           break;
         default:
           move = this.getEasyMove(allMoves);
@@ -653,9 +658,11 @@ export class ChessAIService {
     engine: ChessEngine,
     board: ChessBoardState,
     moves: ChessMove[],
-    aiColor: PlayerColor
+    aiColor: PlayerColor,
+    timeLimitMs = AI_TIME_LIMIT_MS
   ): ChessMove {
     const depth = 3; // Maintained depth 3 for AI strength
+    const startTime = Date.now();
     let bestMove = moves[0];
     let bestScore = -Infinity;
     let alpha = -Infinity;
@@ -669,6 +676,9 @@ export class ChessAIService {
     const orderedMoves = this.orderMoves(moves);
 
     for (const move of orderedMoves) {
+      // Bail out early if we've used our time budget (keeps free-play snappy)
+      if (Date.now() - startTime > timeLimitMs) break;
+
       const newBoard = engine.applyMoveToBoard(board, move);
       const score = this.minimax(
         engine,

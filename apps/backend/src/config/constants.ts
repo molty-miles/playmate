@@ -53,8 +53,15 @@ export const MAX_ENGINES_IN_MEMORY = 120;
 /** Maximum search depth for the hard AI minimax */
 export const AI_MAX_DEPTH = 3;
 
-/** Wall-clock time budget (ms) for a single AI move */
+/** Wall-clock time budget (ms) for a single AI move — competitive/spectator mode */
 export const AI_TIME_LIMIT_MS = 800;
+
+/**
+ * Wall-clock time budget for AI in free-play/practice mode.
+ * Player is actively waiting so we cut the search short for snappier responses.
+ * The slight reduction in play quality is imperceptible to casual players.
+ */
+export const AI_TIME_LIMIT_FREE_PLAY_MS = 200;
 
 /** Max entries in the AI transposition table (memory vs. hit-rate trade-off) */
 export const AI_MAX_TT_SIZE = 5_000;

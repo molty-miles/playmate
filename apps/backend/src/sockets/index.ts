@@ -75,8 +75,15 @@ async function makeAIMove(io: Server, gameId: string) {
       return;
     }
 
+    // Peek at the hot cache (O(1), no I/O) to determine priority before we queue.
+    // The cache is always warm here — it was just written by the player's move handler.
+    const gameHint = gameService.getGameFast(gameId);
+    const isFreePlay = gameHint?.game_mode === "free_play";
+
+    // Free-play games get higher queue priority (lower number) so they jump ahead of
+    // background competitive-game AI moves when the server is busy.
     try {
-      await aiMoveQueue.enqueue(gameId, 0);
+      await aiMoveQueue.enqueue(gameId, isFreePlay ? -1 : 0);
     } catch (error) {
       activeAIMoves.delete(gameId);
       io.to(`game:${gameId}`).emit("error", { code: "AI_QUEUE_ERROR", message: "Queue error" });
@@ -84,26 +91,33 @@ async function makeAIMove(io: Server, gameId: string) {
     }
 
     try {
-      // Single DB fetch — we own the lock for this gameId now
-      const game = await gameService.getGame(gameId);
+      // Use the hot cache when available (post-move it's always fresh) — falls back
+      // to getGame() only on a cold start or after a server restart.
+      const game = gameHint ?? await gameService.getGame(gameId);
       if (!game || !game.board_state || game.status !== "playing" || game.current_turn !== "black") return;
 
       const aiDifficulty = (game.ai_difficulty || "medium") as AIDifficulty;
 
-      // Short, snappy think delay: 50–150ms (feels responsive, still natural)
-      const delays: Record<string, number> = { 'easy': 50, 'medium': 80, 'hard': 150 };
-      const baseDelay = delays[aiDifficulty as string] ?? 80;
-      const finalDelay = Math.floor(baseDelay + (Math.random() * 40 - 20)); // ±20ms jitter
-      await new Promise(resolve => setTimeout(resolve, Math.max(30, finalDelay)));
+      // Free-play (practice) mode uses near-instant delays — player is waiting for the AI
+      // so every millisecond counts. Competitive spectators don't see AI moves directly.
+      // A tiny delay keeps the response from feeling robotic while staying snappy.
+      const delays: Record<string, number> = isFreePlay
+        ? { easy: 10, medium: 30, hard: 80 }    // ~40–90ms total in free-play
+        : { easy: 50, medium: 80, hard: 150 };   // ~80–200ms in competitive (spectator feel)
+      const baseDelay = delays[aiDifficulty as string] ?? (isFreePlay ? 30 : 80);
+      const finalDelay = Math.floor(baseDelay + (Math.random() * 20 - 10)); // ±10ms jitter
+      if (finalDelay > 0) await new Promise(resolve => setTimeout(resolve, finalDelay));
 
       const engine = gameService.getGameEngine(gameId, game.rule_type as RuleType, game.game_mode as GameMode);
       const isChess = getGameTypeFromRule(game.rule_type as RuleType) === GameType.CHESS;
       let aiMove: Move | ChessMove | null = null;
 
       if (isChess) {
-        aiMove = chessAIService.getAIMove(engine as ChessEngine, game.board_state as ChessBoardState, "black" as PlayerColor, aiDifficulty);
+        // Pass isFreePlay so chess AI uses the shorter time budget (200 ms vs 800 ms)
+        aiMove = chessAIService.getAIMove(engine as ChessEngine, game.board_state as ChessBoardState, "black" as PlayerColor, aiDifficulty, isFreePlay);
       } else {
-        aiMove = aiService.getAIMove(engine as GameEngine, game.board_state as BoardState, "black" as PlayerColor, aiDifficulty);
+        // Pass isFreePlay so minimax cuts search short for snappier practice-mode play
+        aiMove = aiService.getAIMove(engine as GameEngine, game.board_state as BoardState, "black" as PlayerColor, aiDifficulty, isFreePlay);
       }
 
       if (!aiMove) {
