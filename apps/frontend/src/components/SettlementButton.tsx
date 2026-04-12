@@ -18,13 +18,16 @@ import { useExistingSocket } from '@/lib/useSocket';
 import { Loader2, CheckCircle2, AlertCircle, ExternalLink, Zap } from 'lucide-react';
 
 interface SettlementButtonProps {
-    gameId: string;
+    /** Internal backend UUID — used for the sign-result API call */
+    backendGameId: string;
+    /** On-chain numeric game ID — used for the smart-contract call */
+    contractGameId: string;
     winner: 'host' | 'opponent' | 'draw';
     isWinner: boolean;
     onSuccess?: () => void;
 }
 
-export function SettlementButton({ gameId, winner, isWinner, onSuccess }: SettlementButtonProps) {
+export function SettlementButton({ backendGameId, contractGameId, winner, isWinner, onSuccess }: SettlementButtonProps) {
     const [hasSettled, setHasSettled] = useState(false);
     const [autoSettlementStatus, setAutoSettlementStatus] = useState<{
         pending: boolean;
@@ -88,11 +91,7 @@ export function SettlementButton({ gameId, winner, isWinner, onSuccess }: Settle
     }, [socket, isConnected, onSuccess, autoSettlementStatus.pending]);
 
     const handleManualSettle = async () => {
-        await settleGame({ gameId, winner });
-        if (manualSuccess && onSuccess) {
-            setHasSettled(true);
-            onSuccess();
-        }
+        await settleGame({ backendGameId, contractGameId, winner });
     };
 
     // Auto settlement pending
