@@ -22,6 +22,8 @@ interface CheckersBoardProps {
   onMoveSelected: (move: Move | null) => void;
   disabled?: boolean;
   activeCapturePosition?: Position | null;
+  /** Server move sequence number — used as O(1) cache invalidation key */
+  moveSequence?: number;
 }
 
 export const CheckersBoard = memo(function CheckersBoard({
@@ -34,15 +36,27 @@ export const CheckersBoard = memo(function CheckersBoard({
   onMoveSelected,
   disabled = false,
   activeCapturePosition = null,
+  moveSequence = 0,
 }: CheckersBoardProps) {
   const [selectedSquare, setSelectedSquare] = useState<Position | null>(null);
   const [validMoves, setValidMoves] = useState<Position[]>([]);
   const [legalMovesCache, setLegalMovesCache] = useState<Move[]>([]);
 
-  const { playClickSound, playMoveSound, playCaptureSound, playKingSound } = useSoundEffects();
-  const { vibrateLight, vibrateMedium, vibrateHeavy, vibrateError } = useHapticFeedback();
+  const sounds = useSoundEffects();
+  const haptics = useHapticFeedback();
 
-  // PERFORMANCE: Cache validator instance
+  // ── Stable refs for sound/haptic functions ─────────────────────────────────
+  // Storing these in refs means they never appear in useCallback dependency arrays,
+  // eliminating the 8 extra deps that previously caused the handler to recreate on
+  // every sound-function reference change.
+  const soundsRef = useRef(sounds);
+  const hapticsRef = useRef(haptics);
+  useEffect(() => {
+    soundsRef.current = sounds;
+    hapticsRef.current = haptics;
+  });
+
+  // PERFORMANCE: Cache validator instance — only recreates when rule type changes
   const validator = useMemo(() => {
     const ruleConfig = getRuleConfig(ruleType);
     return new MoveValidator(ruleConfig);
@@ -50,16 +64,15 @@ export const CheckersBoard = memo(function CheckersBoard({
 
   // PERFORMANCE: Cache legal moves per piece to avoid re-computation
   const legalMovesMap = useRef<Map<string, Move[]>>(new Map());
-  const boardStateHash = useRef<string>("");
+  const prevMoveSequence = useRef<number>(-1);
 
-  // Clear cache when board state changes
+  // O(1) cache invalidation: compare integer sequence instead of hashing piece array
   useEffect(() => {
-    const newHash = JSON.stringify(boardState.pieces.map(p => `${p.position.row},${p.position.col},${p.color},${p.type}`));
-    if (newHash !== boardStateHash.current) {
-      boardStateHash.current = newHash;
+    if (moveSequence !== prevMoveSequence.current) {
+      prevMoveSequence.current = moveSequence;
       legalMovesMap.current.clear();
     }
-  }, [boardState]);
+  }, [moveSequence]);
 
   useEffect(() => {
     if (pendingMove) {
@@ -75,9 +88,12 @@ export const CheckersBoard = memo(function CheckersBoard({
     return a.row === b.row && a.col === b.col;
   };
 
+  // ── Reduced from 19 deps → 9 deps ─────────────────────────────────────────
+  // Sound/haptic functions moved to stable refs (soundsRef, hapticsRef) so they
+  // never invalidate this callback.
   const handleSquareClick = useCallback((position: Position) => {
     if (disabled || currentTurn !== playerColor) {
-      vibrateError();
+      hapticsRef.current.vibrateError();
       return;
     }
 
@@ -87,13 +103,12 @@ export const CheckersBoard = memo(function CheckersBoard({
     if (piece && piece.color === playerColor) {
       // If there's an active capture position, only allow selecting that piece
       if (activeCapturePosition && !samePosition(position, activeCapturePosition)) {
-        console.log(`[CheckersBoard] Cannot select this piece - must continue capture from (${activeCapturePosition.row},${activeCapturePosition.col})`);
-        vibrateError();
+        hapticsRef.current.vibrateError();
         return;
       }
 
-      playClickSound();
-      vibrateLight();
+      soundsRef.current.playClickSound();
+      hapticsRef.current.vibrateLight();
 
       if (isSameSquare) {
         setSelectedSquare(null);
@@ -116,13 +131,13 @@ export const CheckersBoard = memo(function CheckersBoard({
 
       const legalDestinations = legalMoves.map(move => move.to);
       setValidMoves(legalDestinations);
-      setLegalMovesCache(legalMoves); // Cache the full moves with captures
+      setLegalMovesCache(legalMoves);
       onMoveSelected(null);
       return;
     }
 
     if (piece && piece.color !== playerColor) {
-      vibrateError();
+      hapticsRef.current.vibrateError();
       return;
     }
 
@@ -132,18 +147,16 @@ export const CheckersBoard = memo(function CheckersBoard({
       );
 
       if (!isValidDestination) {
-        vibrateError();
+        hapticsRef.current.vibrateError();
         return;
       }
 
-      // Find the full move with captures from cache
       const move = legalMovesCache.find(
         m => m.to.row === position.row && m.to.col === position.col
       );
 
       if (!move) {
-        // Fallback: create move without captures (shouldn't happen)
-        vibrateError();
+        hapticsRef.current.vibrateError();
         return;
       }
 
@@ -157,14 +170,14 @@ export const CheckersBoard = memo(function CheckersBoard({
           (selectedPiece.color === PlayerColor.BLACK && position.row === 0));
 
       if (willBecomeKing) {
-        playKingSound();
-        vibrateHeavy();
+        soundsRef.current.playKingSound();
+        hapticsRef.current.vibrateHeavy();
       } else if (isCapture) {
-        playCaptureSound();
-        vibrateMedium();
+        soundsRef.current.playCaptureSound();
+        hapticsRef.current.vibrateMedium();
       } else {
-        playMoveSound();
-        vibrateMedium();
+        soundsRef.current.playMoveSound();
+        hapticsRef.current.vibrateMedium();
       }
 
       setValidMoves([position]);
@@ -172,7 +185,7 @@ export const CheckersBoard = memo(function CheckersBoard({
       return;
     }
 
-    vibrateError();
+    hapticsRef.current.vibrateError();
   }, [
     disabled,
     currentTurn,
@@ -184,14 +197,6 @@ export const CheckersBoard = memo(function CheckersBoard({
     validator,
     onMoveSelected,
     activeCapturePosition,
-    playClickSound,
-    vibrateLight,
-    vibrateError,
-    playKingSound,
-    vibrateHeavy,
-    playCaptureSound,
-    vibrateMedium,
-    playMoveSound,
   ]);
 
   const isValidMoveSquare = (position: Position): boolean => {

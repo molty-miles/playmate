@@ -1,4 +1,5 @@
 import { createLogger } from "./logger";
+import { aiMoveQueue } from "./AIMoveQueue";
 
 const logger = createLogger("MemoryMonitor");
 
@@ -132,9 +133,9 @@ export class MemoryMonitor {
     if (targetConcurrency !== this.currentAIConcurrency) {
       this.currentAIConcurrency = targetConcurrency;
       logger.info(`🔧 ADAPTIVE SCALING: AI concurrency adjusted to ${targetConcurrency} (memory: ${heapPercentage}%)`);
-      
-      // Update environment variable if possible (for AIMoveQueue to read)
-      process.env.AI_MOVE_CONCURRENCY = targetConcurrency.toString();
+
+      // Live-update the queue — this actually takes effect immediately
+      aiMoveQueue.updateConcurrency(targetConcurrency);
     }
   }
 
