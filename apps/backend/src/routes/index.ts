@@ -604,7 +604,13 @@ apiRouter.post("/games/:gameId/sign-result", async (req, res, next) => {
       redisUrl: process.env.REDIS_URL,
     };
 
-    const gameResultSigner = new GameResultSigner(config);
+    let gameResultSigner: InstanceType<typeof GameResultSigner>;
+    try {
+      gameResultSigner = new GameResultSigner(config);
+    } catch (signerError) {
+      const msg = signerError instanceof Error ? signerError.message : 'Unknown error';
+      throw new AppError(503, `Settlement service configuration error: ${msg}. Ensure SIGNER_PRIVATE_KEY is a valid 32-byte hex private key.`);
+    }
     await gameResultSigner.connect();
 
     try {

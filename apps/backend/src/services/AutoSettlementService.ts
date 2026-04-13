@@ -23,6 +23,7 @@ export class AutoSettlementService {
     private gameSigner: GameResultSigner | null = null;
     private enabled: boolean;
     private relayerAddress: string | null = null;
+    private initializationPromise: Promise<void> | null = null;
 
     constructor() {
         // Check if automatic payout is enabled via environment variable
@@ -30,7 +31,7 @@ export class AutoSettlementService {
         this.enabled = (process.env.AUTOMATIC_PAYOUT ?? process.env.ENABLE_GASLESS_SETTLEMENT) === 'true';
 
         if (this.enabled) {
-            this.initializeServices();
+            this.initializationPromise = this.initializeServices();
         } else {
             logger.info('Automatic payout is DISABLED. Set AUTOMATIC_PAYOUT=true to enable.');
         }
@@ -103,14 +104,23 @@ export class AutoSettlementService {
             // Initialize game result signer
             const chainId = parseInt(process.env.CHAIN_ID || '84532'); // Base Sepolia default
             const signatureValidityMinutes = parseInt(process.env.SIGNATURE_VALIDITY_MINUTES || '30');
-            
-            this.gameSigner = new GameResultSigner({
-                chainId,
-                contractAddress,
-                signerPrivateKey,
-                signatureValidityMinutes,
-                redisUrl: process.env.REDIS_URL,
-            });
+
+            try {
+                this.gameSigner = new GameResultSigner({
+                    chainId,
+                    contractAddress,
+                    signerPrivateKey,
+                    signatureValidityMinutes,
+                    redisUrl: process.env.REDIS_URL,
+                });
+            } catch (signerError) {
+                const msg = signerError instanceof Error ? signerError.message : 'Unknown error';
+                logger.error('❌ GameResultSigner init failed — check SIGNER_PRIVATE_KEY format', { error: msg });
+                this.enabled = false;
+                return;
+            }
+
+            await this.gameSigner.connect();
 
             logger.info('✅ Auto settlement service initialized successfully', {
                 relayerAddress: relayerWallet.address,
@@ -136,6 +146,12 @@ export class AutoSettlementService {
         contractGameId: string,
         outcome: 'host' | 'opponent' | 'draw'
     ): Promise<{ success: boolean; txHash?: string; error?: string }> {
+        // Wait for async initialization to complete (constructor can't await)
+        if (this.initializationPromise) {
+            await this.initializationPromise;
+            this.initializationPromise = null;
+        }
+
         // Check if auto settlement is enabled
         if (!this.enabled) {
             logger.debug('Auto settlement disabled, skipping', { contractGameId });
