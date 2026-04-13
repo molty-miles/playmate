@@ -4,7 +4,7 @@ import {
   ENGINE_IDLE_TIMEOUT_MS,
   MAX_ENGINES_IN_MEMORY,
 } from "../config/constants";
-import { desc, eq, max, or, sql } from "drizzle-orm";
+import { desc, eq, inArray, max, or, sql } from "drizzle-orm";
 import { GameEngine, getRuleConfig } from "@playmate/game-engine";
 import { ChessEngine } from "@playmate/chess-engine";
 import { GameMode, GameType, getGameTypeFromRule } from "@playmate/shared-types";
@@ -288,6 +288,27 @@ export class GameService {
       created_at: dbGame.created_at,
       started_at: dbGame.started_at,
       ended_at: dbGame.ended_at,
+    };
+  }
+
+  /**
+   * Fetch wallet addresses for both players in a single query.
+   * Used to enrich socket event payloads so the frontend can resolve
+   * playerColor without a round-trip HTTP fallback.
+   */
+  async getPlayerWalletAddresses(
+    player1Id: string,
+    player2Id: string | null
+  ): Promise<{ player1_wallet_address: string | null; player2_wallet_address: string | null }> {
+    const ids = player2Id ? [player1Id, player2Id] : [player1Id];
+    const rows = await db
+      .select({ id: users.id, wallet_address: users.wallet_address })
+      .from(users)
+      .where(inArray(users.id, ids));
+    const walletMap = new Map(rows.map(r => [r.id, r.wallet_address]));
+    return {
+      player1_wallet_address: walletMap.get(player1Id) ?? null,
+      player2_wallet_address: player2Id ? (walletMap.get(player2Id) ?? null) : null,
     };
   }
 
