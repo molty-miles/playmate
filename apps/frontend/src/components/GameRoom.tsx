@@ -62,8 +62,18 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
   const [isChatOpen, setIsChatOpen] = useState<boolean>(false);
   const [unreadChatCount, setUnreadChatCount] = useState<number>(0);
   const prevMessageCountRef = useRef<number>(0);
+  // True once any source (socket or previous HTTP fetch) has provided board state.
+  // Prevents the HTTP fallback from overwriting a more recent socket-delivered state
+  // mid-flight and reverting the player's first optimistic move.
+  const boardStateReceivedRef = useRef(false);
 
   const isChessGame = useMemo(() => game?.rule_type === RuleType.CHESS_STANDARD, [game?.rule_type]);
+
+  // Keep boardStateReceivedRef in sync with the live boardState so the async
+  // fetchGame body can check it after its await without a stale closure.
+  useEffect(() => {
+    if (boardState) boardStateReceivedRef.current = true;
+  }, [boardState]);
 
   // Handle newly created game from rematch/replay
   useEffect(() => {
@@ -73,14 +83,17 @@ export function GameRoom({ gameId, onBack, onGameCreated, onCompetitiveGameState
     }
   }, [isNewGameCreated, onGameCreated, setIsNewGameCreated]);
 
-  // Fetch initial game state if needed
+  // Fetch initial game state if needed (HTTP fallback for slow sockets).
+  // Guard against applying a stale HTTP response after the socket has already
+  // delivered a more recent state — that race caused the first move to appear
+  // to revert when the HTTP response arrived after game_started had fired.
   const fetchGame = useCallback(async () => {
     if (!gameId || isFetching || game) return;
     setIsFetching(true);
     try {
       const baseUrl = process.env.NEXT_PUBLIC_API_URL ?? "";
       const response = await fetch(`${baseUrl}/api/games/${gameId}`);
-      if (response.ok) {
+      if (response.ok && !boardStateReceivedRef.current) {
         const result = await response.json();
         applyGameSnapshot(result?.data ?? result);
       }

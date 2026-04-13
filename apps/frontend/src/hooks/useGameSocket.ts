@@ -220,6 +220,13 @@ export function useGameSocket(gameId: string) {
       player_reconnected: () => setOpponentConnected(true),
       chat_message: (msg: ChatMessage) => setChatMessages(prev => [...prev, msg]),
       rematch_requested: (data: { requested_by: string }) => setRematchRequestedBy(data.requested_by),
+      // Fires when the server creates a new game (e.g. free-play replay via
+      // create_game). Set isNewGameCreated so GameRoom navigates to the new
+      // game — without this the old gameId is reused for moves against a
+      // reset board, producing "No piece at source position" errors.
+      game_created: (newGame: Game) => {
+        setIsNewGameCreated(newGame.id);
+      },
       rematch_accepted: (newGame: Game) => {
         setRematchRequestedBy(null);
         setIsNewGameCreated(newGame.id);
