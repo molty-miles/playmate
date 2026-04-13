@@ -86,15 +86,16 @@ export function registerGameManagementHandlers(
         const game = await gameService.joinGame(userId, { invite_code: data.invite_code.trim().toUpperCase() });
         matchmakingService.removeFromQueue(game.id);
 
-        // Parallelize: socket room join (local, fast) + startGame DB write are independent.
+        // Parallelize: socket room join (local, fast) + startGame DB write + wallet lookup are independent.
         // Both must complete before we emit so the joining socket is in the room first.
-        const [, startedGame] = await Promise.all([
+        const [, startedGame, wallets] = await Promise.all([
           socket.join(`game:${game.id}`),
           gameService.startGame(game.id),
+          gameService.getPlayerWalletAddresses(game.player1_id, game.player2_id),
         ]);
 
-        io.to(`game:${game.id}`).emit("game_matched", game);
-        io.to(`game:${game.id}`).emit("game_started", startedGame);
+        io.to(`game:${game.id}`).emit("game_matched", { ...game, ...wallets });
+        io.to(`game:${game.id}`).emit("game_started", { ...startedGame, ...wallets });
 
         // Fire-and-forget lobby refresh — doesn't affect the players' experience
         emitActiveGamesSnapshot().catch(() => {});
@@ -116,14 +117,15 @@ export function registerGameManagementHandlers(
         const game = await gameService.joinGame(userId, { game_id: data.game_id });
         matchmakingService.removeFromQueue(game.id);
 
-        // Same parallelization as invite code path: socket join + DB startGame are independent
-        const [, startedGame] = await Promise.all([
+        // Same parallelization as invite code path: socket join + DB startGame + wallet lookup are independent
+        const [, startedGame, wallets] = await Promise.all([
           socket.join(`game:${game.id}`),
           gameService.startGame(game.id),
+          gameService.getPlayerWalletAddresses(game.player1_id, game.player2_id),
         ]);
 
-        io.to(`game:${game.id}`).emit("game_matched", game);
-        io.to(`game:${game.id}`).emit("game_started", startedGame);
+        io.to(`game:${game.id}`).emit("game_matched", { ...game, ...wallets });
+        io.to(`game:${game.id}`).emit("game_started", { ...startedGame, ...wallets });
         emitActiveGamesSnapshot().catch(() => {});
       } else {
         await socket.join(`game:${existingGame.id}`);

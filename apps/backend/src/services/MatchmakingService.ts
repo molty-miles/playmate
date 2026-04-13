@@ -254,11 +254,14 @@ export class MatchmakingService {
 
       this.removeFromQueue(matchedGame.id);
 
-      player1Socket.emit("game_matched", matchedGame);
-      player2Socket.emit("game_matched", matchedGame);
+      const [startedGame, wallets] = await Promise.all([
+        this.gameService.startGame(matchedGame.id),
+        this.gameService.getPlayerWalletAddresses(matchedGame.player1_id, matchedGame.player2_id),
+      ]);
 
-      const startedGame = await this.gameService.startGame(matchedGame.id);
-      this.io.to(`game:${matchedGame.id}`).emit("game_started", startedGame);
+      player1Socket.emit("game_matched", { ...matchedGame, ...wallets });
+      player2Socket.emit("game_matched", { ...matchedGame, ...wallets });
+      this.io.to(`game:${matchedGame.id}`).emit("game_started", { ...startedGame, ...wallets });
 
       // Notify lobby immediately — game2 cleanup is non-critical and runs in background
       this.notifyActiveGamesChange();
