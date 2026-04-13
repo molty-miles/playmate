@@ -1,51 +1,34 @@
 "use client";
 
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
+import { useThemeStore, type Theme } from "@/stores/themeStore";
 
-import { applyThemeTokens, type ThemeName } from "./design-tokens";
+export type { Theme };
 
-export type Theme = ThemeName;
-
-interface ThemeContextType {
-  theme: Theme;
-  toggleTheme: () => void;
-  setTheme: (theme: Theme) => void;
-  availableThemes: ThemeName[];
-}
-
-const STORAGE_KEY = "checkers-theme";
-
-const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
-
-const normalizeTheme = (value: string | null): Theme | null => {
-  if (value === "light" || value === "dark") {
-    return value;
-  }
-  return null;
-};
-
+/**
+ * ThemeProvider initializes system-preference detection and syncs with the
+ * Zustand theme store. Components read/write theme via useTheme().
+ */
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>("light");
+  const { theme, setTheme } = useThemeStore();
 
+  // On first mount, respect system preference if no stored value exists
   useEffect(() => {
     if (typeof window === "undefined") return;
 
-    const stored = normalizeTheme(localStorage.getItem(STORAGE_KEY));
-    const prefersDark = window.matchMedia?.("(prefers-color-scheme: dark)")?.matches ?? false;
-    const initialTheme: Theme = stored ?? (prefersDark ? "dark" : "light");
+    const prefersDark =
+      window.matchMedia?.("(prefers-color-scheme: dark)")?.matches ?? false;
 
-    setThemeState(initialTheme);
-    applyThemeTokens(initialTheme);
-    localStorage.setItem(STORAGE_KEY, initialTheme);
-  }, []);
+    // zustand/persist already loaded from localStorage; only fall back to
+    // system preference when the persisted key is absent (i.e., the store
+    // is still at the default "light" value and localStorage has nothing).
+    const stored = localStorage.getItem("checkers-theme");
+    if (!stored && prefersDark) {
+      setTheme("dark");
+    }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-
-    applyThemeTokens(theme);
-    localStorage.setItem(STORAGE_KEY, theme);
-  }, [theme]);
-
+  // Keep following system preference changes when the user hasn't pinned a theme
   useEffect(() => {
     if (typeof window === "undefined") return;
 
@@ -53,36 +36,23 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     if (!media) return;
 
     const listener = (event: MediaQueryListEvent) => {
-      const stored = normalizeTheme(localStorage.getItem(STORAGE_KEY));
+      const stored = localStorage.getItem("checkers-theme");
       if (!stored) {
-        setThemeState(event.matches ? "dark" : "light");
+        setTheme(event.matches ? "dark" : "light");
       }
     };
 
     media.addEventListener("change", listener);
     return () => media.removeEventListener("change", listener);
-  }, []);
+  }, [setTheme]);
 
-  const toggleTheme = () => {
-    setThemeState((prev) => (prev === "light" ? "dark" : "light"));
-  };
+  // Suppress unused-variable warning — `theme` drives applyThemeTokens via the store
+  void theme;
 
-  const setTheme = (nextTheme: Theme) => {
-    setThemeState(nextTheme);
-  };
-
-  const value = useMemo<ThemeContextType>(
-    () => ({ theme, toggleTheme, setTheme, availableThemes: ["light", "dark"] }),
-    [theme]
-  );
-
-  return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;
+  return <>{children}</>;
 }
 
+/** Drop-in replacement for the old useTheme hook — now backed by Zustand. */
 export function useTheme() {
-  const context = useContext(ThemeContext);
-  if (!context) {
-    throw new Error("useTheme must be used within a ThemeProvider");
-  }
-  return context;
+  return useThemeStore();
 }
