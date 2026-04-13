@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState, useRef } from "react";
-import { Socket } from "socket.io-client";
+import { useEffect, useRef } from "react";
 import {
   initializeSocket,
   getSocket,
@@ -11,17 +10,11 @@ import {
   SocketAuthData,
   getSocketManagerInstance,
 } from "./socket";
-import type {
-  ServerToClientEvents,
-  ClientToServerEvents,
-} from "@playmate/shared-types";
-
-type TypedSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
+import { useSocketStore } from "@/stores/socketStore";
 
 export function useSocket(auth?: SocketAuthData) {
-  const [socket, setSocket] = useState<TypedSocket | null>(null);
-  const [isConnected, setIsConnected] = useState(false);
-  const [error, setError] = useState<Error | null>(null);
+  const { socket, isConnected, error, setSocket, setConnected, setError } =
+    useSocketStore();
   const unsubscribeRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -31,7 +24,6 @@ export function useSocket(auth?: SocketAuthData) {
     }
 
     let isMounted = true;
-    let socketInstance: TypedSocket | null = null;
 
     const setupSocket = async () => {
       try {
@@ -49,16 +41,16 @@ export function useSocket(auth?: SocketAuthData) {
         }
 
         // Initialize new socket
-        socketInstance = await initializeSocket(auth);
+        const socketInstance = await initializeSocket(auth);
         if (!isMounted) return;
 
         if (socketInstance) {
           setSocket(socketInstance);
-          setIsConnected(isSocketConnected());
+          setConnected(isSocketConnected());
           setError(null);
         } else {
           setSocket(null);
-          setIsConnected(false);
+          setConnected(false);
           setError(new Error("Failed to initialize socket connection"));
         }
 
@@ -69,7 +61,7 @@ export function useSocket(auth?: SocketAuthData) {
 
         unsubscribeRef.current = onSocketStateChange((state) => {
           if (isMounted) {
-            setIsConnected(state.connected);
+            setConnected(state.connected);
             if (state.lastError) {
               setError(state.lastError);
             }
@@ -77,9 +69,10 @@ export function useSocket(auth?: SocketAuthData) {
         });
       } catch (err) {
         if (isMounted) {
-          const error = err instanceof Error ? err : new Error(String(err));
-          setError(error);
-          console.error("Failed to initialize socket:", error);
+          const socketError =
+            err instanceof Error ? err : new Error(String(err));
+          setError(socketError);
+          console.error("Failed to initialize socket:", socketError);
         }
       }
     };
@@ -109,28 +102,26 @@ export function useSocket(auth?: SocketAuthData) {
  * Hook to get socket without initializing (for components that need access but not ownership)
  */
 export function useExistingSocket() {
-  const [socket, setSocket] = useState<TypedSocket | null>(getSocket());
-  const [isConnected, setIsConnected] = useState(isSocketConnected());
-  const [error, setError] = useState<Error | null>(null);
+  const { socket, isConnected, error, setSocket, setConnected, setError } =
+    useSocketStore();
   const unsubscribeRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     // Event-based socket updates (no polling!)
     unsubscribeRef.current = onSocketStateChange((state) => {
       setSocket(state.socket);
-      setIsConnected(state.connected);
+      setConnected(state.connected);
       if (state.lastError) {
         setError(state.lastError);
       }
     });
 
     // Initial sync
-    const currentSocket = getSocket();
-    setSocket(currentSocket);
-    setIsConnected(isSocketConnected());
+    setSocket(getSocket());
+    setConnected(isSocketConnected());
 
     const manager = getSocketManagerInstance();
-    if (manager && 'getState' in manager) {
+    if (manager && "getState" in manager) {
       const state = (manager as any).getState();
       if (state?.lastError) {
         setError(state.lastError);
@@ -142,7 +133,7 @@ export function useExistingSocket() {
         unsubscribeRef.current();
       }
     };
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   return {
     socket,
