@@ -183,6 +183,20 @@ export function useGameSocket(gameId: string) {
         }));
         preMoveCapturePositionRef.current = null;
       },
+      move_failed: (data: { game_id: string; reason: string }) => {
+        // The move was broadcast optimistically but DB persistence failed.
+        // Roll back to the pre-move state so both players are in sync.
+        setError(`Move failed: ${data.reason}`);
+        if (preMoveStateRef.current) {
+          setMoveState(preMoveStateRef.current);
+          preMoveStateRef.current = null;
+        }
+        setSnapshotState(prev => ({
+          ...prev,
+          activeCapturePosition: preMoveCapturePositionRef.current,
+        }));
+        preMoveCapturePositionRef.current = null;
+      },
       game_ended: (incoming: Game) => {
         applyGameSnapshot(incoming as GameWithPlayers);
         setSnapshotState(prev => ({ ...prev, gameStatus: GameStatus.COMPLETED }));
