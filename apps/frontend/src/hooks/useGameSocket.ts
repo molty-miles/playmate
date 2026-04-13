@@ -85,10 +85,18 @@ export function useGameSocket(gameId: string) {
       return merged;
     });
 
-    // Batch board/turn/sequence into one render
+    // Batch board/turn/sequence into one render.
+    // Guard: once server-confirmed moves exist (moveSequence > 0), the live board is
+    // authoritative. Don't overwrite with a potentially-stale snapshot — this prevents
+    // reversion caused by socket reconnect game_started, HTTP fetch races, or the brief
+    // window during free-play replay before the new GameRoom mounts.
     setMoveState(prev => ({
-      boardState: snapshot.board_state ? (snapshot.board_state as BoardState) : prev.boardState,
-      currentTurn: snapshot.current_turn ? (snapshot.current_turn as PlayerColor) : prev.currentTurn,
+      boardState: snapshot.board_state
+        ? (prev.moveSequence === 0 ? (snapshot.board_state as BoardState) : prev.boardState)
+        : prev.boardState,
+      currentTurn: snapshot.current_turn
+        ? (prev.moveSequence === 0 ? (snapshot.current_turn as PlayerColor) : prev.currentTurn)
+        : prev.currentTurn,
       lastMove: prev.lastMove,
       moveSequence: prev.moveSequence,
     }));
