@@ -668,8 +668,8 @@ export function CreateTournamentWizard() {
                                         <span className="text-gray-500 dark:text-gray-400 uppercase">Start</span>
                                         <span className="font-bold text-right">
                                             {(() => {
-                                                const startDateValue = formData.startDate.trim();
-                                                const startTimeValue = formData.startTime24h.trim();
+                                                const startDateValue = formData.startDate?.trim();
+                                                const startTimeValue = formData.startTime24h?.trim();
                                                 if (!startDateValue || !startTimeValue) return "IMMEDIATE";
                                                 const startDateTime = new Date(`${startDateValue}T${startTimeValue}:00`);
                                                 if (Number.isNaN(startDateTime.getTime())) return "IMMEDIATE";
