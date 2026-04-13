@@ -160,25 +160,42 @@ export function registerGameplayHandlers(
       const userId = socket.userId;
       if (!userId) return;
 
-      const game = await gameService.getGame(data.game_id);
-      if (!game) {
-        socket.emit("error", { code: "MOVE_ERROR", message: "Game not found" });
-        return;
-      }
-
-      const result = await gameService.makeMove(data.game_id, userId, data.move);
+      // Phase 1: validate + compute in memory — uses hot cache, typically <50ms.
+      // No DB write yet, so the result is available almost instantly.
+      const result = await gameService.validateAndComputeMove(data.game_id, userId, data.move);
       if (!result.isValid) {
         socket.emit("invalid_move", result.reason || "Invalid move");
         return;
       }
 
+      // Phase 2: broadcast to BOTH players immediately — opponent no longer waits
+      // for the database write to complete.
       io.to(`game:${data.game_id}`).emit("move_made", result.moveData!);
 
+      // Phase 3: game-ending moves — persist synchronously before calling endGame
+      // so that settlement logic reads the correct committed DB state.
       if (result.gameEnded) {
+        await gameService.persistMove(data.game_id, data.move, result);
         const endedGame = await gameService.endGame(data.game_id, result.winner!);
         io.to(`game:${data.game_id}`).emit("game_ended", endedGame);
         attemptAutoSettlement(endedGame, io);
-      } else if (game.game_mode === "free_play") {
+        return;
+      }
+
+      // Phase 4: persist asynchronously for normal moves — fully decoupled from
+      // the broadcast so DB latency never delays the opponent's board update.
+      // On failure both clients receive move_failed and roll back their state.
+      gameService.persistMove(data.game_id, data.move, result).catch((err) => {
+        logger.error("Move persist failed after broadcast — rolling back clients:", err);
+        io.to(`game:${data.game_id}`).emit("move_failed", {
+          game_id: data.game_id,
+          reason: "Server error: move could not be saved. Please retry.",
+        });
+      });
+
+      // Phase 5: queue AI response for free-play games (game_mode from result avoids
+      // a redundant getGame() call that the old handler required).
+      if (result.gameMode === "free_play") {
         makeAIMove(io, data.game_id);
       }
     } catch (error: unknown) {

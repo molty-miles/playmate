@@ -43,6 +43,15 @@ interface MoveResult {
   capturePosition?: Position | null;
 }
 
+// Extended result returned by validateAndComputeMove — carries internal context
+// needed by persistMove so the handler doesn't need a second lookup.
+interface OptimisticMoveResult extends MoveResult {
+  gameMode?: GameMode;
+  _playerColor?: PlayerColor;
+  _outcome?: any;
+  _previousCacheEntry?: { game: any; cachedAt: number } | null;
+}
+
 // Track game engine usage for memory management
 interface EngineEntry {
   engine: GameEngine | ChessEngine;
@@ -191,12 +200,10 @@ export class GameService {
    * Get or create a game engine with proper caching and memory management
    */
   private getOrCreateEngine(gameId: string, ruleType: RuleType, gameMode: GameMode = GameMode.COMPETITIVE): GameEngine | ChessEngine {
-    // OPTIMIZATION: For competitive games (stateless moves), do NOT cache the engine
-    // This prevents memory leaks and heap exhaustion during high load
-    if (gameMode === GameMode.COMPETITIVE) {
-      return this.createEngine(ruleType);
-    }
-
+    // Engine instances are stateless — they receive board state as a parameter on each
+    // call and do not store game state internally.  Caching them for competitive games
+    // avoids the allocation cost on every move while the existing LRU cap
+    // (MAX_ENGINES_IN_MEMORY) and idle-cleanup interval keep memory bounded.
     const entry = this.gameEngines.get(gameId);
 
     if (entry) {
@@ -299,6 +306,156 @@ export class GameService {
       current_turn: nextTurn,
       active_capture_position: capturePosition,
     };
+  }
+
+  /** Compute whose turn is next, accounting for checkers multi-capture continuation. */
+  private computeNextTurn(outcome: any, playerColor: PlayerColor): PlayerColor {
+    return (outcome.capturesAvailable
+      ? playerColor
+      : playerColor === "red" ? "black" : "red") as PlayerColor;
+  }
+
+  /**
+   * Build a MoveData object optimistically — before the DB write completes.
+   * The id and move_sequence fields use placeholder values because the frontend
+   * does not rely on them for gameplay (it maintains its own sequence counter).
+   */
+  private buildOptimisticMoveData(
+    gameId: string,
+    move: Move,
+    playerColor: PlayerColor,
+    outcome: any,
+    nextTurn: PlayerColor,
+    capturePosition: Position | null
+  ): MoveData {
+    return {
+      id: crypto.randomUUID(),
+      game_id: gameId,
+      move_sequence: 0, // frontend uses prev.moveSequence + 1
+      player_color: playerColor,
+      move,
+      board_state_after: outcome.newBoardState as BoardState,
+      timestamp: new Date(),
+      current_turn: nextTurn,
+      active_capture_position: capturePosition,
+    };
+  }
+
+  /**
+   * Phase 1 — validate and compute move outcome in memory.
+   *
+   * Reads game state from the hot cache (O(1), zero DB I/O for warm cache),
+   * runs the engine to validate legality and compute the new board state, then
+   * updates the hot cache optimistically so any immediately-following request
+   * already sees the post-move state.  Returns a fully-populated
+   * OptimisticMoveResult so the caller can broadcast move_made before
+   * hitting the database.
+   */
+  async validateAndComputeMove(
+    gameId: string,
+    userId: string,
+    move: Move
+  ): Promise<OptimisticMoveResult> {
+    try {
+      const game = await this.fetchGameForMove(gameId);
+      if (!game) return { isValid: false, reason: "Game not found" };
+
+      const validation = this.validateMoveContext(game, userId);
+      if (!validation.isValid) return validation;
+
+      const playerColor = validation.playerColor!;
+      const engine = this.getOrCreateEngine(gameId, game.rule_type as RuleType, game.game_mode as GameMode);
+      const isChess = this.isChessRuleType(game.rule_type as RuleType);
+
+      const outcome = this.calculateMoveOutcome(game, engine, move, playerColor, isChess);
+      if (!outcome.isValid) return { isValid: false, reason: outcome.reason };
+
+      const nextTurn = this.computeNextTurn(outcome, playerColor);
+      const capturePosition = (outcome.capturePosition as Position | null | undefined) ?? null;
+
+      // Detect game end for checkers (chess sets outcome.gameEnded inside the engine call)
+      let gameEnded = outcome.gameEnded ?? false;
+      let winnerId = outcome.winnerId as string | undefined;
+      if (!isChess && !outcome.capturesAvailable) {
+        const checkersEngine = engine as GameEngine;
+        const gameResult = checkersEngine.checkGameEnd(outcome.newBoardState as BoardState, nextTurn);
+        if (gameResult.winner || gameResult.isDraw) {
+          gameEnded = true;
+          winnerId = gameResult.winner
+            ? gameResult.winner === "red" ? game.player1_id : game.player2_id
+            : undefined;
+        }
+      }
+
+      // Snapshot the current hot-cache entry so persistMove can revert on failure
+      const previousCacheEntry = this.hotGameCache.get(gameId) ?? null;
+
+      // Update hot cache optimistically — next move validation sees the post-move state
+      // immediately, even before the DB write lands.
+      if (this.hotGameCache.size >= this.HOT_GAME_CACHE_MAX_SIZE && !this.hotGameCache.has(gameId)) {
+        const oldestKey = this.hotGameCache.keys().next().value;
+        if (oldestKey) this.hotGameCache.delete(oldestKey);
+      }
+      this.hotGameCache.set(gameId, {
+        game: {
+          ...(previousCacheEntry?.game ?? game),
+          board_state: outcome.newBoardState,
+          current_turn: nextTurn,
+          active_capture_position: capturePosition,
+          must_continue_capture: outcome.capturesAvailable ? 1 : 0,
+        },
+        cachedAt: Date.now(),
+      });
+
+      const moveData = this.buildOptimisticMoveData(gameId, move, playerColor, outcome, nextTurn, capturePosition);
+
+      return {
+        isValid: true,
+        moveData,
+        gameEnded,
+        winner: winnerId,
+        nextTurn,
+        capturePosition,
+        gameMode: game.game_mode as GameMode,
+        _playerColor: playerColor,
+        _outcome: outcome,
+        _previousCacheEntry: previousCacheEntry,
+      };
+    } catch (error) {
+      logger.error("Error validating move:", error);
+      return { isValid: false, reason: "An error occurred while validating the move" };
+    }
+  }
+
+  /**
+   * Phase 2 — persist the move to the database asynchronously.
+   *
+   * Should be called after broadcasting move_made to the room.  On failure the
+   * hot cache is reverted to its pre-move snapshot so subsequent validation
+   * sees the correct authoritative state, and the error is re-thrown so the
+   * caller can emit move_failed to both clients.
+   */
+  async persistMove(
+    gameId: string,
+    move: Move,
+    result: OptimisticMoveResult
+  ): Promise<void> {
+    try {
+      await this.executeMoveTransaction(gameId, move, result._playerColor!, result._outcome!);
+      // executeMoveTransaction already re-writes the hot cache with the committed
+      // state, so no additional cache work is needed here.
+      redisService.invalidateGame(gameId).catch((err) =>
+        logger.warn("Failed to invalidate game cache after move:", err)
+      );
+    } catch (error) {
+      // Revert the optimistic hot-cache update so the game can be replayed correctly
+      if (result._previousCacheEntry) {
+        this.hotGameCache.set(gameId, result._previousCacheEntry);
+      } else {
+        this.hotGameCache.delete(gameId);
+      }
+      throw error;
+    }
   }
 
   private async ensureFreePlaySchema(): Promise<void> {
@@ -703,7 +860,7 @@ export class GameService {
 
     const [game] = await withTimeoutAndRetry(
       async () => db.select().from(games).where(eq(games.id, gameId)),
-      3000, // Fail fast — a 10 s wait per move is unacceptable during live play
+      1500, // Fail fast on cache miss — hot cache should serve most requests
       { maxAttempts: 2 },
       "Get game for move"
     );
@@ -857,8 +1014,8 @@ export class GameService {
 
           return { savedMove, nextTurn };
         }),
-      15000,
-      { maxAttempts: 3 },
+      5000,
+      { maxAttempts: 2 },
       "Save move transaction"
     );
 

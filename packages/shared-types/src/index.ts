@@ -307,6 +307,7 @@ export interface ServerToClientEvents {
   game_updated: (game: Game) => void;
   move_made: (move: MoveData) => void;
   invalid_move: (reason: string) => void;
+  move_failed: (data: { game_id: string; reason: string }) => void;
   game_ended: (game: Game) => void;
   game_paused: (game: Game) => void;
   game_resumed: (game: Game) => void;
