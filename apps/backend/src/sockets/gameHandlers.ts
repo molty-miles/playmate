@@ -13,6 +13,17 @@ import {
   MatchmakingType,
   Game,
 } from "@playmate/shared-types";
+import { checkMoveRateLimit } from "../middleware/socketRateLimiter";
+import { db, users } from "../db";
+import { eq } from "drizzle-orm";
+
+// Minimum game duration (ms) before a competitive forfeit can be auto-settled.
+// Games that end faster than this are flagged as suspected collusion / match-fixing.
+const MIN_COMPETITIVE_GAME_DURATION_MS = 30_000; // 30 seconds
+
+// Maximum age difference (ms) between two user accounts before flagging as
+// potential Sybil pair (same operator created both accounts in the same script run).
+const MAX_ACCOUNT_CREATION_DELTA_MS = 60_000; // 60 seconds
 
 /**
  * Register handlers for game lifecycle management
@@ -31,6 +42,18 @@ export function registerGameManagementHandlers(
       const userId = socket.userId;
       if (!userId) {
         socket.emit("error", { code: "UNAUTHORIZED", message: "User not authenticated" });
+        return;
+      }
+
+      // Competitive games with a stake require a verified wallet.
+      // Anonymous sessions and unproven wallets cannot put real money at risk.
+      const isStakedCompetitive = data.game_mode === "competitive" && data.stake && data.stake !== "0";
+      if (isStakedCompetitive && !socket.walletVerified) {
+        socket.emit("error", {
+          code: "WALLET_VERIFICATION_REQUIRED",
+          message: "Please sign the wallet verification message before starting a staked game.",
+        });
+        if (callback) callback({ success: false, error: "WALLET_VERIFICATION_REQUIRED" });
         return;
       }
 
@@ -83,6 +106,27 @@ export function registerGameManagementHandlers(
       if (!userId) return;
 
       if (data.invite_code) {
+        // Collusion check before joining: compare account creation times.
+        // Two accounts created within 60s of each other joining the same staked game
+        // is a strong indicator of a Sybil / match-fixing pair.
+        const pendingGame = await gameService.getGameByInviteCode(data.invite_code.trim().toUpperCase());
+        if (pendingGame && pendingGame.game_mode === "competitive" && pendingGame.player1_id) {
+          const [host] = await db.select({ created_at: users.created_at })
+            .from(users).where(eq(users.id, pendingGame.player1_id));
+          const [joiner] = await db.select({ created_at: users.created_at })
+            .from(users).where(eq(users.id, userId));
+          if (host && joiner) {
+            const delta = Math.abs(host.created_at.getTime() - joiner.created_at.getTime());
+            if (delta < MAX_ACCOUNT_CREATION_DELTA_MS) {
+              logger.warn(`SUSPECTED_COLLUSION: accounts created within ${delta}ms of each other joining same competitive game`, {
+                gameId: pendingGame.id, hostId: pendingGame.player1_id, joinerId: userId, deltaMs: delta,
+              });
+              // Log only — do not block (delta alone isn't definitive; legitimate players
+              // can sign up at the same event). Escalate via monitoring alerts.
+            }
+          }
+        }
+
         const game = await gameService.joinGame(userId, { invite_code: data.invite_code.trim().toUpperCase() });
         matchmakingService.removeFromQueue(game.id);
 
@@ -161,6 +205,17 @@ export function registerGameplayHandlers(
     try {
       const userId = socket.userId;
       if (!userId) return;
+
+      // Bot protection: reject moves that arrive faster than any human can play.
+      // The game mode is resolved from the hot cache (O(1)) after validation,
+      // but we need it up front here. We default to competitive limits when
+      // the game mode is unknown — better to be strict than to let bots through.
+      const cachedGame = gameService.getGameFast(data.game_id);
+      const isCompetitive = !cachedGame || cachedGame.game_mode !== "free_play";
+      if (!checkMoveRateLimit(socket.id, isCompetitive)) {
+        socket.emit("error", { code: "MOVE_RATE_LIMIT", message: "Moves are being submitted too quickly. Slow down." });
+        return;
+      }
 
       // Phase 1: validate + compute in memory — uses hot cache, typically <50ms.
       // No DB write yet, so the result is available almost instantly.
@@ -335,6 +390,22 @@ export function registerSocialHandlers(
     try {
       const game = await gameService.getGame(data.game_id);
       if (!game || game.game_mode !== "competitive" || (game.status !== "playing" && game.status !== "paused")) return;
+
+      // Fast-forfeit collusion detection: if the game started less than 30 seconds ago,
+      // log a strong warning. Settlement is still permitted but the anomaly is flagged
+      // for admin review via structured log alerting.
+      if (game.started_at) {
+        const gameDurationMs = Date.now() - new Date(game.started_at).getTime();
+        if (gameDurationMs < MIN_COMPETITIVE_GAME_DURATION_MS) {
+          logger.warn(`SUSPECTED_MATCH_FIX: competitive game forfeited after only ${gameDurationMs}ms`, {
+            gameId: game.id,
+            player1Id: game.player1_id,
+            player2Id: game.player2_id,
+            forfeitedBy: userId,
+            durationMs: gameDurationMs,
+          });
+        }
+      }
 
       const winnerId = game.player1_id === userId ? game.player2_id! : game.player1_id;
       const updatedGame = await gameService.endGame(data.game_id, winnerId);

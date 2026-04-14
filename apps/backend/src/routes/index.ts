@@ -1,5 +1,5 @@
 import { Router, type Router as ExpressRouter } from "express";
-import { db, users, games, leaderboard, transactions } from "../db";
+import { db, users, games, leaderboard, transactions, settlementAudit } from "../db";
 import { and, desc, eq, inArray, or } from "drizzle-orm";
 import { SignatureService } from "../services/SignatureService";
 import { GameService } from "../services/GameService";
@@ -9,8 +9,13 @@ import { tournamentRouter } from "./tournaments";
 import { serializeBigInts } from "../utils/serialization";
 import { USDC_DECIMALS, DEFAULT_LEADERBOARD_LIMIT, DEFAULT_CHAIN_ID, DEFAULT_SIGNATURE_VALIDITY_MINUTES } from "../config/constants";
 import { getErrorMessage } from "../utils/errors";
+import { requireApiKey } from "../middleware/apiKeyAuth";
+import { rateLimitMiddleware, strictRateLimitMiddleware } from "../middleware/rateLimiter";
 
 export const apiRouter: ExpressRouter = Router();
+
+// Apply IP-based rate limiting to all API routes
+apiRouter.use(rateLimitMiddleware());
 
 const signatureService = new SignatureService();
 const gameService = new GameService();
@@ -493,12 +498,12 @@ apiRouter.get("/games/by-invite/:code", async (req, res, next) => {
 
 /**
  * Request EIP-712 signature for game result (CheckersEscrowV4)
- * 
+ *
  * POST /api/games/:gameId/sign-result
  * Body: { outcome: "host" | "opponent" | "draw" }
- * Headers: x-api-key (optional but recommended)
+ * Headers: x-api-key (required)
  */
-apiRouter.post("/games/:gameId/sign-result", async (req, res, next) => {
+apiRouter.post("/games/:gameId/sign-result", requireApiKey, strictRateLimitMiddleware, async (req, res, next) => {
   try {
     const { gameId } = req.params;
     const { outcome } = req.body;
@@ -635,6 +640,26 @@ apiRouter.post("/games/:gameId/sign-result", async (req, res, next) => {
         game.contract_game_id,
         outcomeEnum
       );
+
+      // Audit trail: persist every signature issued so anomalies can be investigated.
+      // Fire-and-forget — don't block the response on the audit write.
+      const requesterIp =
+        (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
+        (req.headers['x-real-ip'] as string) ||
+        req.socket.remoteAddress ||
+        'unknown';
+      // Derive a short hash of the signature for the audit log (store first 66 chars = keccak256 hex)
+      const { ethers: ethersLib } = await import('ethers');
+      const signatureHash = ethersLib.keccak256(ethersLib.toUtf8Bytes(signedResult.signature)).substring(0, 66);
+      db.insert(settlementAudit).values({
+        game_id: game.id,
+        contract_game_id: game.contract_game_id,
+        outcome,
+        requester_ip: requesterIp,
+        signature_hash: signatureHash,
+      }).execute().catch((auditErr) => {
+        logger.error('Failed to write settlement audit record', { gameId: game.id, error: auditErr });
+      });
 
       res.json({
         success: true,

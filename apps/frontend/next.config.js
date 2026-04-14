@@ -39,12 +39,17 @@ const nextConfig = {
         source: '/:path*',
         headers: [
           {
+            // Restrict iframe embedding to Farcaster/Warpcast origins only.
+            // 'ALLOWALL' was allowing any site to embed the wallet-confirmation UI
+            // (clickjacking vector). SAMEORIGIN is the fallback for older browsers.
             key: 'X-Frame-Options',
-            value: 'ALLOWALL',
+            value: 'SAMEORIGIN',
           },
           {
+            // frame-ancestors takes precedence over X-Frame-Options in modern browsers.
+            // Allow Warpcast + self; deny all other third-party embedding.
             key: 'Content-Security-Policy',
-            value: "frame-ancestors *",
+            value: "frame-ancestors 'self' https://warpcast.com https://*.warpcast.com",
           },
         ],
       },

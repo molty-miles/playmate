@@ -65,6 +65,8 @@ interface EngineEntry {
 interface HotGameEntry {
   game: any; // raw DB row
   cachedAt: number;
+  lastMoveAt?: number;       // timestamp of the most recent move — used for bot latency detection
+  fastMoveStreak?: number;   // consecutive sub-threshold moves — triggers bot flag at threshold
 }
 
 export class GameService {
@@ -77,6 +79,12 @@ export class GameService {
   private hotGameCache: Map<string, HotGameEntry> = new Map();
   private readonly HOT_GAME_CACHE_TTL = 120_000; // 2 min — active games are continuously updated
   private readonly HOT_GAME_CACHE_MAX_SIZE = 500; // cap to prevent unbounded memory growth
+
+  // Bot detection: minimum time (ms) between consecutive competitive moves.
+  // Even the fastest human players need ~300ms to perceive the board and respond.
+  // Consecutive violations accumulate; at threshold the game is flagged for review.
+  private readonly MIN_HUMAN_LATENCY_MS = 300;
+  private readonly BOT_FAST_MOVE_THRESHOLD = 3; // flag after this many consecutive sub-threshold moves
 
   // Memory management configuration — see config/constants.ts for tuning
 
@@ -384,12 +392,60 @@ export class GameService {
       const validation = this.validateMoveContext(game, userId);
       if (!validation.isValid) return validation;
 
+      // Bot-speed detection: check elapsed time since the previous move for competitive games.
+      // Free-play is exempt because AI responses can be near-instant.
+      if (game.game_mode === "competitive") {
+        const cacheEntry = this.hotGameCache.get(gameId);
+        const now = Date.now();
+        if (cacheEntry?.lastMoveAt !== undefined) {
+          const elapsed = now - cacheEntry.lastMoveAt;
+          if (elapsed < this.MIN_HUMAN_LATENCY_MS) {
+            const streak = (cacheEntry.fastMoveStreak ?? 0) + 1;
+            cacheEntry.fastMoveStreak = streak;
+            logger.warn(`Bot-speed move detected`, { gameId, userId, elapsedMs: elapsed, streak });
+            if (streak >= this.BOT_FAST_MOVE_THRESHOLD) {
+              // Emit a structured warning that monitoring systems can alert on.
+              // We do NOT auto-forfeit here — that decision belongs to a human admin.
+              logger.error(`SUSPECTED_BOT: game ${gameId} user ${userId} made ${streak} consecutive sub-${this.MIN_HUMAN_LATENCY_MS}ms moves`);
+            }
+          } else {
+            cacheEntry.fastMoveStreak = 0;
+          }
+        }
+      }
+
       const playerColor = validation.playerColor!;
       const engine = this.getOrCreateEngine(gameId, game.rule_type as RuleType, game.game_mode as GameMode);
       const isChess = this.isChessRuleType(game.rule_type as RuleType);
 
       const outcome = this.calculateMoveOutcome(game, engine, move, playerColor, isChess);
       if (!outcome.isValid) return { isValid: false, reason: outcome.reason };
+
+      // Bot-cheat mitigation: for checkers moves with captures, independently derive
+      // the available capture sequences from the engine and verify the client's
+      // capture count satisfies mandatory-maximum-capture rules.  The engine's
+      // getAvailableCaptures already filters to longest sequences when that rule
+      // applies, so simply comparing counts is sufficient.
+      if (!isChess && move.captures && move.captures.length > 0) {
+        const boardState = game.board_state as BoardState;
+        const checkersEngine = engine as GameEngine;
+        const ruleConfig = checkersEngine.getRuleConfig();
+        if (ruleConfig.mandatoryMaximumCapture) {
+          const validSequences = checkersEngine.getAvailableCapturesFromPosition(boardState, move.from);
+          if (validSequences.length > 0) {
+            const maxCaptures = Math.max(...validSequences.map(s => s.captures?.length ?? 0));
+            if ((move.captures.length) < maxCaptures) {
+              logger.warn(`Mandatory-maximum-capture violation`, {
+                gameId,
+                userId,
+                provided: move.captures.length,
+                required: maxCaptures,
+              });
+              return { isValid: false, reason: "Must take the maximum available captures" };
+            }
+          }
+        }
+      }
 
       const nextTurn = this.computeNextTurn(outcome, playerColor);
       const capturePosition = (outcome.capturePosition as Position | null | undefined) ?? null;
@@ -426,6 +482,8 @@ export class GameService {
           must_continue_capture: outcome.capturesAvailable ? 1 : 0,
         },
         cachedAt: Date.now(),
+        lastMoveAt: Date.now(),
+        fastMoveStreak: previousCacheEntry?.fastMoveStreak ?? 0,
       });
 
       const moveData = this.buildOptimisticMoveData(gameId, move, playerColor, outcome, nextTurn, capturePosition);
@@ -1263,6 +1321,18 @@ export class GameService {
     }
 
     return result;
+  }
+
+  /**
+   * Look up a waiting game by invite code without joining it.
+   * Used for collusion pre-checks before the join is committed.
+   */
+  async getGameByInviteCode(inviteCode: string): Promise<Game | null> {
+    const [game] = await db
+      .select()
+      .from(games)
+      .where(eq(games.invite_code, inviteCode));
+    return game ? this.toGame(game) : null;
   }
 
   /**

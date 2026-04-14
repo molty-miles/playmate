@@ -34,7 +34,7 @@ class RateLimiter {
       }
     }
 
-    if (removed > 0 && process.env.NODE_ENV === 'development') {
+    if (removed > 0) {
       logger.debug(`Cleaned up ${removed} expired rate limit entries`);
     }
   }
@@ -84,6 +84,17 @@ class RateLimiter {
 const rateLimiter = new RateLimiter();
 
 /**
+ * Check an arbitrary rate-limit bucket (key, limit, window).
+ * Used outside of Express middleware — e.g. in Socket.IO auth to throttle
+ * anonymous account creation per IP address.
+ *
+ * Returns true if the action is allowed, false if it exceeds the limit.
+ */
+export function checkRateLimit(key: string, limit: number, windowMs: number): boolean {
+  return rateLimiter.check(key, limit, windowMs).allowed;
+}
+
+/**
  * Rate limiting middleware - Prevents API abuse
  *
  * Limits:
@@ -106,8 +117,9 @@ export function rateLimitMiddleware(options?: {
 
   return (req: Request, res: Response, next: NextFunction) => {
     try {
-      // Skip rate limiting for health checks and development
-      if (process.env.NODE_ENV === 'development') {
+      // Skip rate limiting only when explicitly disabled via env var
+      // Never bypass based on NODE_ENV — bots don't care about environment names
+      if (process.env.DISABLE_RATE_LIMIT === 'true') {
         return next();
       }
 

@@ -31,6 +31,7 @@ import {
   registerControlHandlers,
   registerSocialHandlers
 } from "./gameHandlers";
+import { clearSocketRateLimit } from "../middleware/socketRateLimiter";
 import { userSocketMap } from "./socketMaps";
 export { userSocketMap };
 
@@ -150,8 +151,34 @@ async function makeAIMove(io: Server, gameId: string) {
 /**
  * Helper function to attempt automatic settlement after game ends
  */
+// Minimum game duration (ms) before auto-settlement is permitted.
+// Games that finish in under 60s are flagged as suspected collusion and held
+// for admin review rather than being settled immediately.
+const MIN_AUTO_SETTLE_DURATION_MS = 60_000;
+
 async function attemptAutoSettlement(game: Game, io: Server) {
   if (game.game_mode !== 'competitive' || !game.contract_game_id || !autoSettlementService.isEnabled()) return;
+
+  // Collusion guard: very fast competitive games are suspicious.
+  // Hold settlement and alert; admin can manually trigger settlement later.
+  if (game.started_at) {
+    const durationMs = (game.ended_at ? new Date(game.ended_at).getTime() : Date.now()) - new Date(game.started_at).getTime();
+    if (durationMs < MIN_AUTO_SETTLE_DURATION_MS) {
+      logger.warn(`AUTO_SETTLEMENT_HELD: game ${game.id} ended after only ${durationMs}ms — below minimum ${MIN_AUTO_SETTLE_DURATION_MS}ms threshold`, {
+        gameId: game.id,
+        contractGameId: game.contract_game_id,
+        durationMs,
+        player1Id: game.player1_id,
+        player2Id: game.player2_id,
+        winnerId: game.winner_id,
+      });
+      io.to(`game:${game.id}`).emit('game_settled_automatically', {
+        success: false,
+        error: 'Settlement held for review — game ended unusually quickly. Contact support.',
+      });
+      return;
+    }
+  }
 
   try {
     let outcome: 'host' | 'opponent' | 'draw';
@@ -248,6 +275,9 @@ export function setupSocketHandlers(io: Server) {
       if (userId) {
         userSocketMap.delete(userId);
       }
+
+      // Clean up per-socket move rate-limit state
+      clearSocketRateLimit(socket.id);
 
       matchmakingService.removeEntriesForSocket(socket.id);
       scheduleActiveGamesBroadcast();
