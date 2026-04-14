@@ -35,6 +35,7 @@
     "socket.io": "^4.6.0",
     "viem": "^2.7.6",
     "winston": "^3.11.0",
+    "winston-transport": "^4.9.0",
     "zod": "^3.22.4"
   },
   "devDependencies": {

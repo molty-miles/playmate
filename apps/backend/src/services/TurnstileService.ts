@@ -82,7 +82,7 @@ export async function verifyTurnstileToken(token: string, remoteIp?: string): Pr
       return true; // fail open on Cloudflare outages
     }
 
-    const data: TurnstileAPIResponse = await resp.json();
+    const data = (await resp.json()) as TurnstileAPIResponse;
 
     if (data.success) {
       // Cache the successful verification so reconnects don't pay the round-trip
