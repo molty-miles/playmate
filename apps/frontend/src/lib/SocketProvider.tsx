@@ -27,10 +27,15 @@ export function SocketProvider({
   // `ready` is true immediately when NEXT_PUBLIC_TURNSTILE_SITE_KEY is absent.
   const { token: turnstile_token, ready: turnstileReady } = useTurnstile();
 
-  // Pass auth only after Turnstile is ready — prevents connecting without a token.
-  const auth = turnstileReady
+  // Pass auth only after Turnstile is ready AND we have a valid token.
+  // This prevents connecting without a token which would fail on the backend.
+  const auth = turnstileReady && turnstile_token
     ? { farcaster_id, wallet_address, turnstile_token }
     : undefined;
+
+  if (!auth) {
+    console.log("[SocketProvider] Waiting for Turnstile:", { turnstileReady, hasToken: !!turnstile_token });
+  }
 
   const { isConnected, error } = useSocket(auth);
 

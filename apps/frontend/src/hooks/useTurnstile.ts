@@ -53,7 +53,12 @@ export function useTurnstile() {
   const refreshTimerRef = useRef<NodeJS.Timeout | null>(null);
 
   const renderWidget = useCallback(() => {
-    if (!window.turnstile || !containerRef.current || !SITE_KEY) return;
+    if (!window.turnstile || !containerRef.current || !SITE_KEY) {
+      console.log("[Turnstile] Skipping render:", { hasTurnstile: !!window.turnstile, hasContainer: !!containerRef.current, siteKey: !!SITE_KEY });
+      return;
+    }
+
+    console.log("[Turnstile] Rendering widget with site key:", SITE_KEY);
 
     // Clean up any existing widget
     if (widgetIdRef.current) {
@@ -66,6 +71,7 @@ export function useTurnstile() {
       size: "invisible",
       theme: "auto",
       callback: (newToken) => {
+        console.log("[Turnstile] Token obtained:", newToken?.substring(0, 20) + "...");
         setToken(newToken);
         setReady(true);
 
@@ -78,15 +84,15 @@ export function useTurnstile() {
         }, TOKEN_REFRESH_MS);
       },
       "expired-callback": () => {
+        console.log("[Turnstile] Token expired");
         setToken(undefined);
         setReady(false);
         if (widgetIdRef.current) {
           window.turnstile?.reset(widgetIdRef.current);
         }
       },
-      "error-callback": () => {
-        // On error, set ready=true so we don't permanently block connection.
-        // Backend also fails-open on Turnstile errors.
+      "error-callback": (errorCode) => {
+        console.warn("[Turnstile] Error callback:", errorCode);
         setReady(true);
       },
     });
