@@ -31,7 +31,7 @@ declare global {
           size?: "normal" | "compact" | "invisible";
           callback?: (token: string) => void;
           "expired-callback"?: () => void;
-          "error-callback"?: () => void;
+          "error-callback"?: (errorCode?: string) => void;
         }
       ) => string; // returns widgetId
       reset: (widgetId: string) => void;
@@ -91,7 +91,7 @@ export function useTurnstile() {
           window.turnstile?.reset(widgetIdRef.current);
         }
       },
-      "error-callback": (errorCode) => {
+      "error-callback": (errorCode?: string) => {
         console.warn("[Turnstile] Error callback:", errorCode);
         setReady(true);
       },
