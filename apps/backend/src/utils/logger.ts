@@ -1,4 +1,5 @@
 import winston from "winston";
+import Transport from "winston-transport";
 import { maybeAlert } from "./slackAlert";
 
 const logFormat = winston.format.combine(
@@ -26,13 +27,13 @@ const consoleFormat = winston.format.combine(
  * and debouncing — so attaching this transport adds zero overhead for
  * routine log lines.
  */
-class SlackAlertTransport extends winston.Transport {
+class SlackAlertTransport extends Transport {
   constructor() {
     super({ level: "warn" }); // only warn and above
   }
 
   log(info: any, callback: () => void): void {
-    setImmediate(() => this.emit("logged", info));
+    setImmediate(() => (this as any).emit("logged", info));
 
     const { level, message, service, ...meta } = info;
     // Strip internal Winston fields before sending to Slack
@@ -55,7 +56,7 @@ export const logger = winston.createLogger({
     new winston.transports.Console({
       format: consoleFormat,
     }),
-    new SlackAlertTransport(),
+    new SlackAlertTransport() as any,
   ],
 });
 

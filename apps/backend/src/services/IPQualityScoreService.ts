@@ -139,7 +139,7 @@ export async function checkIP(ip: string): Promise<IPCheckResult> {
       return { allowed: true, fraudScore: 0, flags: ["api_error"], cached: false };
     }
 
-    const data: IPQSResponse = await resp.json();
+    const data = (await resp.json()) as IPQSResponse;
 
     if (!data.success) {
       logger.warn(`IPQS API error: ${data.message} for ${ip} — allowing`);
