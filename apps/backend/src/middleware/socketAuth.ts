@@ -3,7 +3,9 @@ import { db, users } from "../db";
 import { eq } from "drizzle-orm";
 import { logger } from "../utils/logger";
 import { authCache } from "../utils/auth-cache";
-import { checkRateLimit } from "./rateLimiter";
+import { checkRateLimitAsync } from "./rateLimiter";
+import { checkIP } from "../services/IPQualityScoreService";
+import { verifyTurnstileToken } from "../services/TurnstileService";
 import type {
   ServerToClientEvents,
   ClientToServerEvents,
@@ -20,6 +22,9 @@ interface SocketAuthData {
   // Signature must be produced by the wallet in wallet_address.
   wallet_signature?: string;
   wallet_signature_message?: string;
+  // Cloudflare Turnstile human-verification token.
+  // Required when TURNSTILE_SECRET_KEY is configured in production.
+  turnstile_token?: string;
 }
 
 /**
@@ -79,6 +84,32 @@ export async function socketAuthMiddleware(
 
     const walletAddress = isValidWallet ? auth.wallet_address!.toLowerCase() : null;
 
+    // ── Security checks (IP reputation + human verification) ─────────────────
+    // Run concurrently so combined latency ≈ max(ipqs, turnstile) rather than sum.
+    const clientIp =
+      (socket.handshake.headers["x-forwarded-for"] as string)?.split(",")[0]?.trim() ||
+      socket.handshake.address ||
+      "unknown";
+
+    const [ipResult, turnstileOk] = await Promise.all([
+      checkIP(clientIp),
+      verifyTurnstileToken(auth.turnstile_token ?? "", clientIp),
+    ]);
+
+    if (!ipResult.allowed) {
+      logger.warn(`IP_BLOCKED: socket connection rejected for ${clientIp}`, {
+        fraudScore: ipResult.fraudScore,
+        flags: ipResult.flags,
+      });
+      return next(new Error("Connection rejected: suspicious IP address."));
+    }
+
+    if (!turnstileOk) {
+      logger.warn(`TURNSTILE_FAILED: socket connection rejected for ${clientIp}`);
+      return next(new Error("Human verification failed. Please refresh and try again."));
+    }
+    // ─────────────────────────────────────────────────────────────────────────
+
     // Check cache first to avoid database queries
     const cacheKey = isValidFarcaster
       ? `fid:${auth.farcaster_id}`
@@ -132,7 +163,7 @@ export async function socketAuthMiddleware(
           (socket.handshake.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
           socket.handshake.address ||
           'unknown';
-        const allowed = checkRateLimit(
+        const { allowed } = await checkRateLimitAsync(
           `anon_create:${clientIp}`,
           5,              // max 5 new anonymous accounts
           24 * 60 * 60 * 1000  // per 24-hour window

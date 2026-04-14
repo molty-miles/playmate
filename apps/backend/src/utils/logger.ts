@@ -1,4 +1,5 @@
 import winston from "winston";
+import { maybeAlert } from "./slackAlert";
 
 const logFormat = winston.format.combine(
   winston.format.timestamp({ format: "YYYY-MM-DD HH:mm:ss" }),
@@ -18,6 +19,35 @@ const consoleFormat = winston.format.combine(
   )
 );
 
+/**
+ * Custom Winston transport that forwards security-relevant log lines to Slack.
+ * Only fires for warn/error level entries; debug/info are ignored.
+ * Actual posting is handled by maybeAlert() which applies keyword filtering
+ * and debouncing — so attaching this transport adds zero overhead for
+ * routine log lines.
+ */
+class SlackAlertTransport extends winston.Transport {
+  constructor() {
+    super({ level: "warn" }); // only warn and above
+  }
+
+  log(info: any, callback: () => void): void {
+    setImmediate(() => this.emit("logged", info));
+
+    const { level, message, service, ...meta } = info;
+    // Strip internal Winston fields before sending to Slack
+    const cleanMeta = { ...meta };
+    delete cleanMeta[Symbol.for("level") as any];
+    delete cleanMeta[Symbol.for("splat") as any];
+    delete cleanMeta.stack; // omit stack traces from Slack (too noisy)
+
+    if (service) cleanMeta.service = service;
+
+    maybeAlert(level, String(message), cleanMeta);
+    callback();
+  }
+}
+
 export const logger = winston.createLogger({
   level: process.env.LOG_LEVEL || "info",
   format: logFormat,
@@ -25,6 +55,7 @@ export const logger = winston.createLogger({
     new winston.transports.Console({
       format: consoleFormat,
     }),
+    new SlackAlertTransport(),
   ],
 });
 
