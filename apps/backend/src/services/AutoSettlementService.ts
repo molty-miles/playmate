@@ -243,7 +243,7 @@ export class AutoSettlementService {
                 stack: error instanceof Error ? error.stack : undefined,
             });
 
-            // Check for specific error types
+            // Check for specific error types with detailed logging
             let userFriendlyError = errorMessage;
             
             if (errorMessage.includes('insufficient funds')) {
@@ -254,6 +254,12 @@ export class AutoSettlementService {
                 userFriendlyError = 'Invalid signature - please try manual settlement';
             } else if (errorMessage.includes('timeout') || errorMessage.includes('network')) {
                 userFriendlyError = 'Network timeout - please try manual settlement';
+            } else if (errorMessage.includes('execution reverted')) {
+                // Extract revert reason for better debugging
+                const revertMatch = errorMessage.match(/reason: "([^"]+)"/);
+                const revertReason = revertMatch ? revertMatch[1] : 'Unknown revert';
+                logger.error('Contract revert reason', { contractGameId, outcome, revertReason });
+                userFriendlyError = `Contract error: ${revertReason}. Please try manual settlement.`;
             }
 
             return {

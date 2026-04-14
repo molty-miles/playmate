@@ -157,7 +157,30 @@ async function makeAIMove(io: Server, gameId: string) {
 const MIN_AUTO_SETTLE_DURATION_MS = 60_000;
 
 async function attemptAutoSettlement(game: Game, io: Server) {
-  if (game.game_mode !== 'competitive' || !game.contract_game_id || !autoSettlementService.isEnabled()) return;
+  // Check prerequisites with detailed logging
+  if (!game.contract_game_id) {
+    logger.warn('Auto-settlement skipped: no contract_game_id', { gameId: game.id });
+    return;
+  }
+
+  const isEnabled = autoSettlementService.isEnabled();
+  logger.info('Attempting auto-settlement', {
+    gameId: game.id,
+    contractGameId: game.contract_game_id,
+    gameMode: game.game_mode,
+    isEnabled,
+    relayerAddress: autoSettlementService.getRelayerAddress(),
+  });
+
+  if (game.game_mode !== 'competitive' || !isEnabled) {
+    logger.warn('Auto-settlement skipped: prerequisites not met', {
+      gameId: game.id,
+      contractGameId: game.contract_game_id,
+      gameMode: game.game_mode,
+      isEnabled,
+    });
+    return;
+  }
 
   // Collusion guard: very fast competitive games are suspicious.
   // Hold settlement and alert; admin can manually trigger settlement later.
@@ -182,19 +205,55 @@ async function attemptAutoSettlement(game: Game, io: Server) {
 
   try {
     let outcome: 'host' | 'opponent' | 'draw';
-    if (game.winner_id === null) outcome = 'draw';
+    if (game.winner_id === null) {
+      outcome = 'draw';
+      logger.info('Auto-settlement for DRAW detected', {
+        gameId: game.id,
+        contractGameId: game.contract_game_id,
+        winnerId: game.winner_id,
+        endedAt: game.ended_at,
+      });
+    }
     else if (game.winner_id === game.player1_id) outcome = 'host';
     else if (game.winner_id === game.player2_id) outcome = 'opponent';
-    else return;
+    else {
+      logger.error('Auto-settlement: unknown winner', {
+        gameId: game.id,
+        contractGameId: game.contract_game_id,
+        winnerId: game.winner_id,
+        player1Id: game.player1_id,
+        player2Id: game.player2_id,
+      });
+      return;
+    }
+
+    logger.info('Submitting auto-settlement to blockchain', {
+      gameId: game.id,
+      contractGameId: game.contract_game_id,
+      outcome,
+    });
 
     const result = await autoSettlementService.settleGameAutomatically(game.contract_game_id, outcome);
+
+    logger.info('Auto-settlement result received', {
+      gameId: game.id,
+      contractGameId: game.contract_game_id,
+      outcome,
+      success: result.success,
+      txHash: result.txHash,
+      error: result.error,
+    });
+
     io.to(`game:${game.id}`).emit('game_settled_automatically', {
       success: result.success,
       txHash: result.txHash,
       error: result.error
     });
   } catch (error) {
-    logger.error('❌ Auto settlement error:', error);
+    logger.error('❌ Auto settlement error:', error, {
+      gameId: game.id,
+      contractGameId: game.contract_game_id,
+    });
     io.to(`game:${game.id}`).emit('game_settled_automatically', { success: false, error: 'Settlement failed' });
   }
 }

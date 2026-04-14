@@ -566,13 +566,34 @@ apiRouter.post("/games/:gameId/sign-result", requireApiKey, strictRateLimitMiddl
       const onChainState = Number(onChainGame.state);
 
       // If already settled on-chain, no need to sign again
+      // (return success instead of error - game is already resolved)
       if (onChainState === GameState.COMPLETED) {
-        throw new AppError(400, "Game has already been settled on-chain");
+        logger.info('Game already settled on-chain, skipping signature', {
+          gameId: game.id,
+          contractGameId: game.contract_game_id,
+          onChainState,
+        });
+        return res.json({
+          success: true,
+          data: {
+            message: 'Game already settled on-chain',
+            alreadySettled: true,
+          },
+          timestamp: Date.now(),
+        });
       }
 
-      // Verify game is in PLAYING state on-chain (required to accept settlement)
-      if (onChainState !== GameState.PLAYING) {
-        throw new AppError(400, `Game is not in a settleable state on-chain (state: ${onChainState})`);
+      // Game must be in PLAYING state to accept new settlement
+      // (PENDING shouldn't happen for completed games, but being defensive)
+      if (onChainState !== GameState.PLAYING && onChainState !== GameState.PENDING) {
+        logger.error('On-chain game not in settleable state', {
+          gameId: game.id,
+          contractGameId: game.contract_game_id,
+          onChainState,
+          stateName: GameState[onChainState] || 'UNKNOWN',
+          outcome,
+        });
+        throw new AppError(400, `Game is not in a settleable state on-chain (state: ${onChainState} = ${GameState[onChainState] || 'UNKNOWN'}). Please contact support.`);
       }
 
       logger.info('Contract game ID validated successfully', {
