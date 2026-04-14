@@ -1,42 +1,38 @@
 import { Request, Response, NextFunction } from "express";
 import { createLogger } from "../utils/logger";
+import { redisService } from "../services/RedisService";
 
 const logger = createLogger("RateLimiter");
 
-interface RateLimitStore {
+// ─────────────────────────────────────────────────────────────────────────────
+// In-memory fallback store
+// Used when Redis is not configured or temporarily unavailable.
+// Resets on process restart — acceptable for single-instance deployments.
+// ─────────────────────────────────────────────────────────────────────────────
+
+interface RateLimitEntry {
   count: number;
   resetTime: number;
 }
 
-/**
- * In-memory rate limiting for production
- * For distributed systems, consider Redis-based rate limiting
- */
-class RateLimiter {
-  private store: Map<string, RateLimitStore> = new Map();
+class InMemoryStore {
+  private store: Map<string, RateLimitEntry> = new Map();
   private cleanupInterval: NodeJS.Timeout;
 
   constructor() {
-    // Clean up expired entries every minute
-    this.cleanupInterval = setInterval(() => {
-      this.cleanup();
-    }, 60 * 1000);
+    this.cleanupInterval = setInterval(() => this.cleanup(), 60_000);
   }
 
   private cleanup(): void {
     const now = Date.now();
     let removed = 0;
-
-    for (const [key, value] of this.store.entries()) {
-      if (now > value.resetTime) {
+    for (const [key, entry] of this.store.entries()) {
+      if (now > entry.resetTime) {
         this.store.delete(key);
         removed++;
       }
     }
-
-    if (removed > 0 && process.env.NODE_ENV === 'development') {
-      logger.debug(`Cleaned up ${removed} expired rate limit entries`);
-    }
+    if (removed > 0) logger.debug(`Cleaned up ${removed} expired in-memory rate-limit entries`);
   }
 
   check(key: string, limit: number, windowMs: number): { allowed: boolean; remaining: number; resetTime: number } {
@@ -44,150 +40,172 @@ class RateLimiter {
     const entry = this.store.get(key);
 
     if (!entry || now > entry.resetTime) {
-      // New window
-      this.store.set(key, {
-        count: 1,
-        resetTime: now + windowMs,
-      });
-
-      return {
-        allowed: true,
-        remaining: limit - 1,
-        resetTime: now + windowMs,
-      };
+      this.store.set(key, { count: 1, resetTime: now + windowMs });
+      return { allowed: true, remaining: limit - 1, resetTime: now + windowMs };
     }
 
     if (entry.count >= limit) {
-      return {
-        allowed: false,
-        remaining: 0,
-        resetTime: entry.resetTime,
-      };
+      return { allowed: false, remaining: 0, resetTime: entry.resetTime };
     }
 
     entry.count++;
-    return {
-      allowed: true,
-      remaining: limit - entry.count,
-      resetTime: entry.resetTime,
-    };
+    return { allowed: true, remaining: limit - entry.count, resetTime: entry.resetTime };
   }
 
   destroy(): void {
-    if (this.cleanupInterval) {
-      clearInterval(this.cleanupInterval);
-    }
+    clearInterval(this.cleanupInterval);
     this.store.clear();
   }
 }
 
-const rateLimiter = new RateLimiter();
+const inMemoryStore = new InMemoryStore();
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Core helpers — Redis-primary, in-memory fallback
+// ─────────────────────────────────────────────────────────────────────────────
 
 /**
- * Rate limiting middleware - Prevents API abuse
+ * Check a rate-limit bucket.  Tries Redis first (distributed, survives restarts);
+ * falls back to the in-memory store when Redis is unavailable.
  *
- * Limits:
- * - 100 requests per minute per IP for API routes
- * - 500 requests per minute per IP for health/metrics (monitoring)
+ * Returns true if the request is allowed, false if it exceeds the limit.
+ * Non-async callers (socketAuth) may use the exported sync wrapper below.
+ */
+export async function checkRateLimitAsync(
+  key: string,
+  limit: number,
+  windowMs: number
+): Promise<{ allowed: boolean; remaining: number; resetTime: number }> {
+  const windowSeconds = Math.ceil(windowMs / 1000);
+
+  if (redisService.isReady()) {
+    const count = await redisService.incrementWithTTL(key, windowSeconds);
+    if (count > 0) {
+      // Redis responded — use its count
+      const ttlSeconds = await redisService.ttl(key);
+      const resetTime = Date.now() + (ttlSeconds > 0 ? ttlSeconds * 1000 : windowMs);
+      return {
+        allowed: count <= limit,
+        remaining: Math.max(0, limit - count),
+        resetTime,
+      };
+    }
+    // count === 0 means Redis threw an error → fall through to in-memory
+    logger.warn("Redis rate-limit failed, falling back to in-memory store");
+  }
+
+  return inMemoryStore.check(key, limit, windowMs);
+}
+
+/**
+ * Synchronous wrapper for callers that cannot await (legacy sync paths).
+ * Starts a Redis check in the background but returns the in-memory result
+ * immediately so there is zero blocking.  Accurate on in-memory; best-effort
+ * on Redis until the async path is fully adopted.
+ */
+export function checkRateLimit(key: string, limit: number, windowMs: number): boolean {
+  // Always do the in-memory check synchronously for an immediate answer
+  const memResult = inMemoryStore.check(key, limit, windowMs);
+
+  // Fire-and-forget Redis sync (keeps distributed counter accurate without blocking)
+  if (redisService.isReady()) {
+    redisService.incrementWithTTL(key, Math.ceil(windowMs / 1000)).catch(() => {});
+  }
+
+  return memResult.allowed;
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// Express middleware factory
+// ─────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Rate-limiting middleware.
  *
- * For 1000 concurrent users:
- * - Avg 1 request/5s = 12 req/min per user
- * - 1000 users = 12,000 req/min total
- * - 100 req/min per IP allows ~8 users per IP (reasonable for shared networks)
+ * Uses Redis when available (distributed across pods) with automatic fallback
+ * to the in-memory store.  Set DISABLE_RATE_LIMIT=true to skip entirely
+ * (never bypass based on NODE_ENV — bots don't check that).
+ *
+ * Default limits:
+ *   - 100 requests / minute per IP for general API routes
+ *   - 500 requests / minute for health / metrics
  */
 export function rateLimitMiddleware(options?: {
   windowMs?: number;
   max?: number;
   skipSuccessfulRequests?: boolean;
 }) {
-  const windowMs = options?.windowMs || 60 * 1000; // 1 minute
-  const max = options?.max || 100; // 100 requests per window
-  const skipSuccessfulRequests = options?.skipSuccessfulRequests || false;
+  const windowMs = options?.windowMs ?? 60_000;
+  const max = options?.max ?? 100;
+  const skipSuccessful = options?.skipSuccessfulRequests ?? false;
 
-  return (req: Request, res: Response, next: NextFunction) => {
+  return async (req: Request, res: Response, next: NextFunction) => {
+    if (process.env.DISABLE_RATE_LIMIT === "true") return next();
+
     try {
-      // Skip rate limiting for health checks and development
-      if (process.env.NODE_ENV === 'development') {
-        return next();
-      }
+      const clientIp =
+        (req.headers["x-forwarded-for"] as string)?.split(",")[0]?.trim() ||
+        (req.headers["x-real-ip"] as string) ||
+        req.socket.remoteAddress ||
+        "unknown";
 
-      // Get client identifier (IP address)
-      const clientIp = (req.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
-                       (req.headers['x-real-ip'] as string) ||
-                       req.socket.remoteAddress ||
-                       'unknown';
-
-      // Simple key based on IP only (removed user-agent to prevent issues)
       const key = `ratelimit:${clientIp}`;
+      const { allowed, remaining, resetTime } = await checkRateLimitAsync(key, max, windowMs);
 
-      const { allowed, remaining, resetTime } = rateLimiter.check(key, max, windowMs);
-
-      // Set rate limit headers
-      res.setHeader('X-RateLimit-Limit', max.toString());
-      res.setHeader('X-RateLimit-Remaining', remaining.toString());
-      res.setHeader('X-RateLimit-Reset', new Date(resetTime).toISOString());
+      res.setHeader("X-RateLimit-Limit", max.toString());
+      res.setHeader("X-RateLimit-Remaining", remaining.toString());
+      res.setHeader("X-RateLimit-Reset", new Date(resetTime).toISOString());
 
       if (!allowed) {
-        logger.warn(`Rate limit exceeded for ${clientIp} on ${req.method} ${req.path}`);
-
+        logger.warn(`Rate limit exceeded`, { ip: clientIp, path: req.path });
         return res.status(429).json({
           success: false,
           error: {
-            code: 'RATE_LIMIT_EXCEEDED',
-            message: 'Too many requests. Please try again later.',
+            code: "RATE_LIMIT_EXCEEDED",
+            message: "Too many requests. Please try again later.",
             retryAfter: Math.ceil((resetTime - Date.now()) / 1000),
           },
         });
       }
 
-      // If configured to skip successful requests, remove from count on success
-      if (skipSuccessfulRequests) {
+      if (skipSuccessful) {
+        // Decrement the counter on success (only in-memory path for now)
         const originalJson = res.json.bind(res);
-        res.json = function(data: any) {
+        res.json = function (data: any) {
           if (res.statusCode < 400) {
-            const entry = rateLimiter['store'].get(key);
-            if (entry && entry.count > 0) {
-              entry.count--;
-            }
+            // Best-effort decrement — not applied to Redis counter
+            const entry = (inMemoryStore as any).store?.get(key);
+            if (entry && entry.count > 0) entry.count--;
           }
           return originalJson(data);
         };
       }
 
       next();
-    } catch (error: unknown) {
-      // If rate limiter fails, log error and allow request through
-      logger.error('Rate limiter error:', error);
-      next();
+    } catch (error) {
+      logger.error("Rate limiter error:", error);
+      next(); // fail-open so a rate-limiter bug never takes the app down
     }
   };
 }
 
-/**
- * Aggressive rate limiting for expensive endpoints (AI games, matchmaking)
- * 20 requests per minute per IP
- */
+/** 20 req/min — for expensive endpoints (AI games, matchmaking, settlement signing) */
 export const strictRateLimitMiddleware = rateLimitMiddleware({
-  windowMs: 60 * 1000,
+  windowMs: 60_000,
   max: 20,
   skipSuccessfulRequests: true,
 });
 
-/**
- * Lenient rate limiting for health/metrics endpoints
- * 500 requests per minute per IP
- */
+/** 500 req/min — for health/metrics endpoints used by monitoring systems */
 export const healthRateLimitMiddleware = rateLimitMiddleware({
-  windowMs: 60 * 1000,
+  windowMs: 60_000,
   max: 500,
-  skipSuccessfulRequests: false,
 });
 
+// ─────────────────────────────────────────────────────────────────────────────
 // Graceful shutdown
-process.on('SIGTERM', () => {
-  rateLimiter.destroy();
-});
+// ─────────────────────────────────────────────────────────────────────────────
 
-process.on('SIGINT', () => {
-  rateLimiter.destroy();
-});
+const shutdown = () => inMemoryStore.destroy();
+process.on("SIGTERM", shutdown);
+process.on("SIGINT", shutdown);

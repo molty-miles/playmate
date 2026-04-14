@@ -163,6 +163,26 @@ export const transactions = pgTable("transactions", {
   userIdIdx: index("transactions_user_id_idx").on(table.user_id),
 }));
 
+/**
+ * Immutable audit trail for every EIP-712 settlement signature issued by the backend.
+ * Each row records who requested it, from where, what outcome was claimed, and the
+ * signature hash — enabling post-hoc fraud detection and dispute resolution.
+ */
+export const settlementAudit = pgTable("settlement_audit", {
+  id: uuid("id").primaryKey().defaultRandom(),
+  game_id: uuid("game_id")
+    .notNull()
+    .references(() => games.id, { onDelete: "cascade" }),
+  contract_game_id: varchar("contract_game_id", { length: 78 }),  // on-chain nonce as string
+  outcome: varchar("outcome", { length: 10 }).notNull(),           // 'host' | 'opponent' | 'draw'
+  requester_ip: varchar("requester_ip", { length: 45 }),           // IPv4 or IPv6
+  signature_hash: varchar("signature_hash", { length: 66 }),       // keccak256 of the EIP-712 sig
+  signed_at: timestamp("signed_at").defaultNow().notNull(),
+}, (table) => ({
+  gameIdIdx: index("settlement_audit_game_id_idx").on(table.game_id),
+  signedAtIdx: index("settlement_audit_signed_at_idx").on(table.signed_at),
+}));
+
 export const leaderboard = pgTable("leaderboard", {
   user_id: uuid("user_id")
     .primaryKey()

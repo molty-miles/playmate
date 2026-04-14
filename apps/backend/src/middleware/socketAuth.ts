@@ -3,6 +3,9 @@ import { db, users } from "../db";
 import { eq } from "drizzle-orm";
 import { logger } from "../utils/logger";
 import { authCache } from "../utils/auth-cache";
+import { checkRateLimitAsync } from "./rateLimiter";
+import { checkIP } from "../services/IPQualityScoreService";
+import { verifyTurnstileToken } from "../services/TurnstileService";
 import type {
   ServerToClientEvents,
   ClientToServerEvents,
@@ -14,6 +17,14 @@ interface SocketAuthData {
   username?: string;
   display_name?: string;
   pfp_url?: string;
+  // Optional EIP-191 wallet ownership proof for competitive game access.
+  // Message format: "playmate:auth:{userId}:{isoTimestamp}"
+  // Signature must be produced by the wallet in wallet_address.
+  wallet_signature?: string;
+  wallet_signature_message?: string;
+  // Cloudflare Turnstile human-verification token.
+  // Required when TURNSTILE_SECRET_KEY is configured in production.
+  turnstile_token?: string;
 }
 
 /**
@@ -23,6 +34,8 @@ export interface AuthenticatedSocket extends Socket<ClientToServerEvents, Server
   userId: string;
   farcasterID: string | null;
   walletAddress: string;
+  /** True when the user provided a valid EIP-191 signature proving wallet ownership. */
+  walletVerified: boolean;
 }
 
 /**
@@ -71,6 +84,32 @@ export async function socketAuthMiddleware(
 
     const walletAddress = isValidWallet ? auth.wallet_address!.toLowerCase() : null;
 
+    // ── Security checks (IP reputation + human verification) ─────────────────
+    // Run concurrently so combined latency ≈ max(ipqs, turnstile) rather than sum.
+    const clientIp =
+      (socket.handshake.headers["x-forwarded-for"] as string)?.split(",")[0]?.trim() ||
+      socket.handshake.address ||
+      "unknown";
+
+    const [ipResult, turnstileOk] = await Promise.all([
+      checkIP(clientIp),
+      verifyTurnstileToken(auth.turnstile_token ?? "", clientIp),
+    ]);
+
+    if (!ipResult.allowed) {
+      logger.warn(`IP_BLOCKED: socket connection rejected for ${clientIp}`, {
+        fraudScore: ipResult.fraudScore,
+        flags: ipResult.flags,
+      });
+      return next(new Error("Connection rejected: suspicious IP address."));
+    }
+
+    if (!turnstileOk) {
+      logger.warn(`TURNSTILE_FAILED: socket connection rejected for ${clientIp}`);
+      return next(new Error("Human verification failed. Please refresh and try again."));
+    }
+    // ─────────────────────────────────────────────────────────────────────────
+
     // Check cache first to avoid database queries
     const cacheKey = isValidFarcaster
       ? `fid:${auth.farcaster_id}`
@@ -116,6 +155,25 @@ export async function socketAuthMiddleware(
     }
 
     if (!user) {
+      // Rate-limit new account creation for anonymous sessions by IP address.
+      // Bots create throwaway anonymous accounts en masse; 5 new accounts per IP
+      // per 24h is generous for legitimate users (e.g. different household members).
+      if (isAnonymousSession) {
+        const clientIp =
+          (socket.handshake.headers['x-forwarded-for'] as string)?.split(',')[0]?.trim() ||
+          socket.handshake.address ||
+          'unknown';
+        const { allowed } = await checkRateLimitAsync(
+          `anon_create:${clientIp}`,
+          5,              // max 5 new anonymous accounts
+          24 * 60 * 60 * 1000  // per 24-hour window
+        );
+        if (!allowed) {
+          logger.warn(`Anonymous account creation rate limit exceeded`, { ip: clientIp });
+          return next(new Error("Too many anonymous sessions from this IP. Please sign in."));
+        }
+      }
+
       // For anonymous users, use the session ID as wallet_address placeholder
       const effectiveWalletAddress = walletAddress || auth.farcaster_id || 'anonymous';
 
@@ -179,11 +237,37 @@ export async function socketAuthMiddleware(
       pfp_url: user.pfp_url
     });
 
+    // Wallet ownership verification (optional but required for competitive games).
+    // If the client provides an EIP-191 signature in the handshake, verify it now
+    // and mark the socket. The create_game handler rejects competitive games from
+    // unverified (anonymous or unproven) sockets.
+    let walletVerified = false;
+    if (auth.wallet_signature && auth.wallet_signature_message && walletAddress) {
+      try {
+        const { ethers } = await import("ethers");
+        const recovered = ethers.verifyMessage(auth.wallet_signature_message, auth.wallet_signature);
+        if (recovered.toLowerCase() === walletAddress.toLowerCase()) {
+          // Also check message freshness: must be within last 5 minutes
+          const msgMatch = auth.wallet_signature_message.match(/playmate:auth:[^:]+:(.+)$/);
+          if (msgMatch) {
+            const msgAge = Date.now() - new Date(msgMatch[1]).getTime();
+            walletVerified = msgAge < 5 * 60 * 1000;
+          }
+        }
+        if (!walletVerified) {
+          logger.warn(`Wallet signature verification failed or expired`, { userId: user.id, walletAddress });
+        }
+      } catch {
+        logger.warn(`Wallet signature verification threw`, { userId: user.id });
+      }
+    }
+
     // Attach user data to socket (type-safe via AuthenticatedSocket interface)
     const authenticatedSocket = socket as AuthenticatedSocket;
     authenticatedSocket.userId = user.id;
     authenticatedSocket.farcasterID = user.farcaster_id;
     authenticatedSocket.walletAddress = user.wallet_address;
+    authenticatedSocket.walletVerified = walletVerified;
 
     // Reduced logging: Only log database authentication to reduce log volume
     next();

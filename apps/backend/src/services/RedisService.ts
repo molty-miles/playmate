@@ -318,6 +318,43 @@ export class RedisService {
   }
 
   /**
+   * Atomic increment counter with TTL — used for distributed rate limiting.
+   *
+   * On the first call within a window (count == 1) we set the expiry so the
+   * key auto-clears when the window closes.  Subsequent calls within the same
+   * window just increment.  Returns the NEW count after increment, or 0 on
+   * error so the caller falls back to the in-memory limiter.
+   */
+  async incrementWithTTL(key: string, windowSeconds: number): Promise<number> {
+    if (!this.isEnabled || !this.client) return 0;
+    try {
+      const count = await this.client.incr(key);
+      // Only set TTL on first increment — avoids sliding-window drift
+      if (count === 1) {
+        await this.client.expire(key, windowSeconds);
+      }
+      return count;
+    } catch (error) {
+      logger.error(`Redis incrementWithTTL error for key ${key}:`, error);
+      return 0; // 0 signals "Redis failed → fall back to in-memory"
+    }
+  }
+
+  /**
+   * Get remaining TTL (seconds) for a key.  Returns -1 if no TTL, -2 if key
+   * doesn't exist, or the positive TTL value.  Used by rate-limit middleware
+   * to return accurate Retry-After headers when Redis is the source of truth.
+   */
+  async ttl(key: string): Promise<number> {
+    if (!this.isEnabled || !this.client) return -2;
+    try {
+      return await this.client.ttl(key);
+    } catch {
+      return -2;
+    }
+  }
+
+  /**
    * Close Redis connection
    */
   async close(): Promise<void> {

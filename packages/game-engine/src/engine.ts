@@ -264,6 +264,16 @@ export class GameEngine {
   }
 
   /**
+   * Return all available capture sequences for a piece at the given position.
+   * When mandatoryMaximumCapture is active, only the longest sequences are returned.
+   * Used by the backend to independently verify that the client-supplied capture
+   * path obeys mandatory-maximum-capture rules (bot-cheat mitigation).
+   */
+  getAvailableCapturesFromPosition(board: BoardState, from: Position): Move[] {
+    return this.validator.getAvailableCaptures(board, from);
+  }
+
+  /**
    * Count pieces for each player
    */
   getPieceCounts(board: BoardState): {

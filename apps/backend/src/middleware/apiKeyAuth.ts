@@ -30,8 +30,8 @@ export function requireApiKey(req: Request, res: Response, next: NextFunction): 
         return;
     }
 
-    // Get API key from header or query parameter
-    const providedKey = req.headers['x-api-key'] as string || req.query.api_key as string;
+    // Get API key from header only (never query params — they appear in logs)
+    const providedKey = req.headers['x-api-key'] as string;
 
     if (!providedKey) {
         logger.warn('API key missing', {
@@ -88,7 +88,7 @@ export function optionalApiKey(req: Request, res: Response, next: NextFunction):
         return;
     }
 
-    const providedKey = req.headers['x-api-key'] as string || req.query.api_key as string;
+    const providedKey = req.headers['x-api-key'] as string;
 
     // If no key provided, continue without authentication
     if (!providedKey) {

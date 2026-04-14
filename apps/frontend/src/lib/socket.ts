@@ -13,6 +13,8 @@ export interface SocketAuthData {
   username?: string;
   display_name?: string;
   pfp_url?: string;
+  /** Cloudflare Turnstile challenge token — obtained from useTurnstile() hook. */
+  turnstile_token?: string;
 }
 
 let socketManager: SocketManager | null = null;
