@@ -2,7 +2,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { WagmiProvider as PrivyWagmiProvider } from "@privy-io/wagmi";
-import { WagmiProvider as WagmiProviderCore, createConfig as createWagmiConfig, http, useAccount, useConnect } from "wagmi";
+import { WagmiProvider as WagmiProviderCore, createConfig as createWagmiConfig, http, useAccount, useConnect, useSignMessage } from "wagmi";
 import { config as privyWagmiConfig } from "@/lib/wagmi";
 import { farcasterWagmiConfig } from "@/lib/farcasterWagmi";
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
@@ -14,6 +14,7 @@ import { PrivyProvider } from "@privy-io/react-auth";
 import { base, baseSepolia } from "wagmi/chains";
 import { Toaster } from "sonner";
 import { sdk } from "@farcaster/miniapp-sdk";
+import { useTurnstile } from "@/hooks/useTurnstile";
 
 // Determine the chain based on environment
 const chainId = Number(process.env.NEXT_PUBLIC_CHAIN_ID) || 84532;
@@ -143,7 +144,15 @@ function MiniAppInitializer({ children }: { children: React.ReactNode }) {
 function SocketInitializer({ children }: { children: React.ReactNode }) {
   const { address, isConnected } = useAccount();
   const { user, isAuthenticated, isFarcasterUser } = usePrivyAuth();
+  const { signMessageAsync } = useSignMessage();
   const [isMounted, setIsMounted] = useState(false);
+  const [walletSignature, setWalletSignature] = useState<string | undefined>(undefined);
+  const [walletSignatureMessage, setWalletSignatureMessage] = useState<string | undefined>(undefined);
+  const [isSigning, setIsSigning] = useState(false);
+
+  // Obtain a Turnstile human-verification token before connecting.
+  // `ready` is true immediately when NEXT_PUBLIC_TURNSTILE_SITE_KEY is absent.
+  const { token: turnstile_token, ready: turnstileReady } = useTurnstile();
 
   // Ensure client-side only rendering to avoid hydration errors
   useEffect(() => {
@@ -173,13 +182,42 @@ function SocketInitializer({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
+  // Handle wallet verification signature for competitive games
+  useEffect(() => {
+    const signAuthMessage = async () => {
+      if (!isMounted || !isConnected || !address || walletSignature || isSigning) return;
+
+      try {
+        setIsSigning(true);
+        const timestamp = new Date().toISOString();
+        const farcaster_id = isFarcasterUser && user?.farcasterFid ? user.farcasterFid.toString() : address;
+        const message = `playmate:auth:${farcaster_id}:${timestamp}`;
+        
+        console.log("[SocketInitializer] Requesting wallet verification signature...");
+        const signature = await signMessageAsync({ message });
+        
+        setWalletSignature(signature);
+        setWalletSignatureMessage(message);
+        console.log("[SocketInitializer] Wallet verification signature obtained");
+      } catch (err) {
+        console.error("[SocketInitializer] Failed to sign auth message:", err);
+      } finally {
+        setIsSigning(false);
+      }
+    };
+
+    signAuthMessage();
+  }, [isMounted, isConnected, address, isFarcasterUser, user, walletSignature, isSigning, signMessageAsync]);
+
   // Memoize auth data - allow anonymous connections for explore mode
   const auth = useMemo(() => {
-    if (!isMounted) return undefined;
+    if (!isMounted || !turnstileReady) return undefined;
+
+    let baseAuth: any;
 
     // For connected users (via Privy/Wallet)
     if (isConnected && address && user) {
-      return {
+      baseAuth = {
         // Use Farcaster FID if available, otherwise wallet address
         farcaster_id: isFarcasterUser && user.farcasterFid ? user.farcasterFid.toString() : address,
         wallet_address: address,
@@ -189,24 +227,21 @@ function SocketInitializer({ children }: { children: React.ReactNode }) {
       };
     } else if (isConnected && address) {
       // Fallback if Privy user object isn't fully ready but Wagmi is connected
-      return {
+      baseAuth = {
         farcaster_id: address,
         wallet_address: address,
         username: undefined,
         display_name: undefined,
         pfp_url: undefined,
       };
-    }
-
-    // For anonymous users (explore mode), generate a session-based ID
-    // This allows them to connect to backend for practice games, music, etc.
-    if (typeof window !== 'undefined') {
+    } else if (typeof window !== 'undefined') {
+      // For anonymous users (explore mode), generate a session-based ID
       let sessionId = sessionStorage.getItem('anonymous_session_id');
       if (!sessionId) {
         sessionId = `anon_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
         sessionStorage.setItem('anonymous_session_id', sessionId);
       }
-      return {
+      baseAuth = {
         farcaster_id: sessionId,
         wallet_address: sessionId, // Use session ID as placeholder
         username: 'Guest',
@@ -215,8 +250,17 @@ function SocketInitializer({ children }: { children: React.ReactNode }) {
       };
     }
 
+    if (baseAuth) {
+      return {
+        ...baseAuth,
+        turnstile_token,
+        wallet_signature: walletSignature,
+        wallet_signature_message: walletSignatureMessage,
+      };
+    }
+
     return undefined;
-  }, [isMounted, isConnected, address, user, isFarcasterUser]);
+  }, [isMounted, turnstileReady, isConnected, address, user, isFarcasterUser, turnstile_token, walletSignature, walletSignatureMessage]);
 
   // Initialize socket for all users (connected or anonymous)
   useSocket(auth);
@@ -253,7 +297,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
         refetchOnReconnect: 'always', // Always refetch on reconnect for data freshness
         networkMode: 'offlineFirst', // Better offline resilience
         structuralSharing: true, // Enable memo optimization
-      },
+        },
       mutations: {
         retry: 1,
         networkMode: 'offlineFirst',
