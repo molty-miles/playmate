@@ -8,11 +8,14 @@ import { Socket } from "socket.io-client";
 type TypedSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 
 export interface SocketAuthData {
-  farcaster_id: string | null;
-  wallet_address: string | null;
+  farcaster_id?: string | null;
+  wallet_address?: string | null;
   username?: string;
   display_name?: string;
   pfp_url?: string;
+  /** Optional EIP-191 wallet ownership proof for competitive game access. */
+  wallet_signature?: string;
+  wallet_signature_message?: string;
   /** Cloudflare Turnstile challenge token — obtained from useTurnstile() hook. */
   turnstile_token?: string;
 }

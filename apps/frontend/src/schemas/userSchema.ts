@@ -5,8 +5,8 @@ export const walletAddressSchema = z
   .regex(/^0x[a-fA-F0-9]{40}$/, "Invalid Ethereum wallet address");
 
 export const socketAuthSchema = z.object({
-  farcaster_id: z.string().min(1, "Farcaster ID is required"),
-  wallet_address: z.string().min(1, "Wallet address is required"),
+  farcaster_id: z.string().min(1, "Farcaster ID is required").nullable().optional(),
+  wallet_address: z.string().min(1, "Wallet address is required").nullable().optional(),
   username: z.string().optional(),
   display_name: z.string().optional(),
   pfp_url: z
@@ -14,6 +14,9 @@ export const socketAuthSchema = z.object({
     .url("Profile picture must be a valid URL")
     .optional()
     .or(z.literal("")),
+  wallet_signature: z.string().optional(),
+  wallet_signature_message: z.string().optional(),
+  turnstile_token: z.string().optional(),
 });
 
 export const privyUserSchema = z.object({
