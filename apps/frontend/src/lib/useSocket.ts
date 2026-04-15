@@ -88,7 +88,7 @@ export function useSocket(auth?: SocketAuthData) {
       // Don't disconnect here - let the socket persist across component remounts
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [auth?.farcaster_id, auth?.wallet_address]);
+  }, [auth?.farcaster_id, auth?.wallet_address, auth?.wallet_signature, auth?.turnstile_token]);
 
   return {
     socket,

@@ -15,6 +15,7 @@ import { base, baseSepolia } from "wagmi/chains";
 import { Toaster } from "sonner";
 import { sdk } from "@farcaster/miniapp-sdk";
 import { useTurnstile } from "@/hooks/useTurnstile";
+import { useSocketStore } from "@/stores/socketStore";
 
 // Determine the chain based on environment
 const chainId = Number(process.env.NEXT_PUBLIC_CHAIN_ID) || 84532;
@@ -145,6 +146,7 @@ function SocketInitializer({ children }: { children: React.ReactNode }) {
   const { address, isConnected } = useAccount();
   const { user, isAuthenticated, isFarcasterUser } = usePrivyAuth();
   const { signMessageAsync } = useSignMessage();
+  const { setVerified, setRequestSignature } = useSocketStore();
   const [isMounted, setIsMounted] = useState(false);
   const [walletSignature, setWalletSignature] = useState<string | undefined>(undefined);
   const [walletSignatureMessage, setWalletSignatureMessage] = useState<string | undefined>(undefined);
@@ -153,6 +155,52 @@ function SocketInitializer({ children }: { children: React.ReactNode }) {
   // Obtain a Turnstile human-verification token before connecting.
   // `ready` is true immediately when NEXT_PUBLIC_TURNSTILE_SITE_KEY is absent.
   const { token: turnstile_token, ready: turnstileReady } = useTurnstile();
+
+  // Exposed method to trigger signing
+  const requestSignature = useCallback(async () => {
+    if (!isConnected || !address || isSigning) return;
+
+    try {
+      setIsSigning(true);
+      const timestamp = new Date().toISOString();
+      const farcaster_id = isFarcasterUser && user?.farcasterFid ? user.farcasterFid.toString() : address;
+      const message = `playmate:auth:${farcaster_id}:${timestamp}`;
+      
+      console.log("[SocketInitializer] Requesting wallet verification signature...");
+      const signature = await signMessageAsync({ message });
+      
+      setWalletSignature(signature);
+      setWalletSignatureMessage(message);
+      
+      // Cache for future use (24h validity on backend)
+      const cacheKey = `wallet_sig_${address.toLowerCase()}`;
+      localStorage.setItem(cacheKey, JSON.stringify({
+        signature,
+        message,
+        timestamp,
+        address
+      }));
+      
+      console.log("[SocketInitializer] Wallet verification signature obtained and cached");
+      return signature;
+    } catch (err) {
+      console.error("[SocketInitializer] Failed to sign auth message:", err);
+      throw err;
+    } finally {
+      setIsSigning(false);
+    }
+  }, [isConnected, address, isSigning, isFarcasterUser, user, signMessageAsync]);
+
+  // Sync requestSignature with store
+  useEffect(() => {
+    setRequestSignature(requestSignature);
+    return () => setRequestSignature(null);
+  }, [requestSignature, setRequestSignature]);
+
+  // Sync verified status with store
+  useEffect(() => {
+    setVerified(!!walletSignature);
+  }, [walletSignature, setVerified]);
 
   // Ensure client-side only rendering to avoid hydration errors
   useEffect(() => {
@@ -188,26 +236,35 @@ function SocketInitializer({ children }: { children: React.ReactNode }) {
       if (!isMounted || !isConnected || !address || walletSignature || isSigning) return;
 
       try {
-        setIsSigning(true);
-        const timestamp = new Date().toISOString();
-        const farcaster_id = isFarcasterUser && user?.farcasterFid ? user.farcasterFid.toString() : address;
-        const message = `playmate:auth:${farcaster_id}:${timestamp}`;
-        
-        console.log("[SocketInitializer] Requesting wallet verification signature...");
-        const signature = await signMessageAsync({ message });
-        
-        setWalletSignature(signature);
-        setWalletSignatureMessage(message);
-        console.log("[SocketInitializer] Wallet verification signature obtained");
+        // Try to recover signature from localStorage first to avoid double sign-in
+        const cacheKey = `wallet_sig_${address.toLowerCase()}`;
+        const cached = localStorage.getItem(cacheKey);
+        if (cached) {
+          const { signature, message, timestamp } = JSON.parse(cached);
+          const msgAge = Date.now() - new Date(timestamp).getTime();
+          
+          // If cached signature is less than 23 hours old (leaving buffer), use it
+          if (msgAge < 23 * 60 * 60 * 1000) {
+            console.log("[SocketInitializer] Using cached wallet verification signature");
+            setWalletSignature(signature);
+            setWalletSignatureMessage(message);
+            return;
+          }
+        }
+
+        // Only auto-sign if we are in a Farcaster environment (where it's often silent)
+        // or if we have no signature and the user is on a page that might need it.
+        // For now, let's keep it manual-only or triggered by specific actions
+        // to avoid friction on the home page.
+        // We'll just return here and let components like Lobby trigger it.
+        console.log("[SocketInitializer] Skipping automatic signature request to avoid friction");
       } catch (err) {
-        console.error("[SocketInitializer] Failed to sign auth message:", err);
-      } finally {
-        setIsSigning(false);
+        console.warn("[SocketInitializer] Failed to check cached signature:", err);
       }
     };
 
     signAuthMessage();
-  }, [isMounted, isConnected, address, isFarcasterUser, user, walletSignature, isSigning, signMessageAsync]);
+  }, [isMounted, isConnected, address, walletSignature]);
 
   // Memoize auth data - allow anonymous connections for explore mode
   const auth = useMemo(() => {

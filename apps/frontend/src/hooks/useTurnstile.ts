@@ -120,6 +120,14 @@ export function useTurnstile() {
     if (!document.getElementById(SCRIPT_ID)) {
       window.onloadTurnstileCallback = renderWidget;
 
+      // Fail-safe: if script takes too long to load/execute, allow connection anyway
+      const timeout = setTimeout(() => {
+        if (!ready) {
+          console.warn("[Turnstile] Script load timeout (5s), failing open");
+          setReady(true);
+        }
+      }, 5000);
+
       const script = document.createElement("script");
       script.id = SCRIPT_ID;
       script.src =
@@ -129,13 +137,22 @@ export function useTurnstile() {
       document.head.appendChild(script);
     } else {
       // Script tag exists but window.turnstile not yet available — wait
+      const timeout = setTimeout(() => {
+        console.warn("[Turnstile] Script load timed out, failing open");
+        setReady(true);
+      }, 5000);
+
       const poll = setInterval(() => {
         if (window.turnstile) {
           clearInterval(poll);
+          clearTimeout(timeout);
           renderWidget();
         }
       }, 100);
-      return () => clearInterval(poll);
+      return () => {
+        clearInterval(poll);
+        clearTimeout(timeout);
+      };
     }
 
     return () => {

@@ -38,6 +38,7 @@ const QUICK_STAKES = [5, 10, 25, 50];
 
 export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
   const { socket, isConnected } = useExistingSocket();
+  const { isVerified, requestSignature } = useSocketStore();
   const socketRef = useRef(socket);
   const { address } = useAccount();
   const { ensureWalletConnected } = usePrivyAuth();
@@ -188,6 +189,22 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
 
     try {
       setError("");
+      
+      // Ensure wallet is verified for competitive games
+      if (!isVerified) {
+        if (requestSignature) {
+          try {
+            await requestSignature();
+          } catch (err) {
+            setError("Wallet verification required for competitive games.");
+            return;
+          }
+        } else {
+          setError("Socket not ready. Please try again in a moment.");
+          return;
+        }
+      }
+
       const normalizedStake = Math.max(parseFloat(stake) || 0, 1);
       await createCompetitiveGame({
         stakeUSDC: normalizedStake,
@@ -198,7 +215,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to create game.");
     }
-  }, [address, socket, isConnected, stake, ruleType, matchmakingType, createCompetitiveGame, ensureWalletConnected]);
+  }, [address, socket, isConnected, isVerified, requestSignature, stake, ruleType, matchmakingType, createCompetitiveGame, ensureWalletConnected]);
 
   const handleJoinWithCode = useCallback(async () => {
     if (!address) {
@@ -216,6 +233,22 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
 
     try {
       setError("");
+
+      // Ensure wallet is verified for competitive games
+      if (!isVerified) {
+        if (requestSignature) {
+          try {
+            await requestSignature();
+          } catch (err) {
+            setError("Wallet verification required for competitive games.");
+            return;
+          }
+        } else {
+          setError("Socket not ready. Please try again in a moment.");
+          return;
+        }
+      }
+
       const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
       const response = await fetch(`${apiUrl}/api/games/by-invite/${inviteCode}`);
 
@@ -240,7 +273,7 @@ export function Lobby({ onGameCreated, onGameJoined }: LobbyProps) {
       setError(err instanceof Error ? err.message : "Failed to join game.");
       setGameToJoin(null);
     }
-  }, [address, socket, isConnected, inviteCode, joinCompetitiveGame, ensureWalletConnected]);
+  }, [address, socket, isConnected, isVerified, requestSignature, inviteCode, joinCompetitiveGame, ensureWalletConnected]);
 
   const isCreating = isCreatingOnChain || isApprovingCreate;
   const isJoining = isJoiningOnChain || isWaitingForJoinBackend;
