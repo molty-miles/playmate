@@ -273,7 +273,31 @@ export class AutoSettlementService {
      * Check if automatic settlement is enabled
      */
     isEnabled(): boolean {
-        return this.enabled && this.contractHelper !== null && this.gameSigner !== null;
+        if (!this.enabled) {
+            logger.warn('Auto-settlement check: disabled via AUTOMATIC_PAYOUT env var');
+            return false;
+        }
+        if (this.contractHelper === null) {
+            logger.warn('Auto-settlement check: contractHelper not initialized (check CONTRACT_ADDRESS, RPC_URL, RELAYER_PRIVATE_KEY)');
+            return false;
+        }
+        if (this.gameSigner === null) {
+            logger.warn('Auto-settlement check: gameSigner not initialized (check SIGNER_PRIVATE_KEY format)');
+            return false;
+        }
+        return true;
+    }
+
+    /**
+     * Get diagnostics for debugging (DO NOT expose in production logs)
+     */
+    getDiagnostics(): { isEnabled: boolean; hasContractHelper: boolean; hasGameSigner: boolean; relayerAddress: string | null } {
+        return {
+            isEnabled: this.enabled,
+            hasContractHelper: this.contractHelper !== null,
+            hasGameSigner: this.gameSigner !== null,
+            relayerAddress: this.relayerAddress,
+        };
     }
 
     /**

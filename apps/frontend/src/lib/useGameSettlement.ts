@@ -37,14 +37,13 @@ export function useGameSettlement(): SettleGameResult {
             setError(null);
             setIsGettingSignature(true);
 
-            // Step 1: Get EIP-712 signature from backend using the internal game UUID
-            const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:3001';
-            const response = await fetch(`${apiUrl}/api/games/${backendGameId}/sign-result`, {
+            // Step 1: Get EIP-712 signature from backend proxy (adds API key server-side)
+            const response = await fetch('/api/game-settlement', {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                 },
-                body: JSON.stringify({ outcome: winner }),
+                body: JSON.stringify({ backendGameId, outcome: winner }),
             });
 
             if (!response.ok) {

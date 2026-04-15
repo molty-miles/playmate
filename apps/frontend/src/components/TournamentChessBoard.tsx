@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import {
     ChessBoardState,
     ChessMove,
@@ -83,6 +83,9 @@ export function TournamentChessBoard({ matchId, onBack, onGameEnd }: TournamentC
     const [winner, setWinner] = useState<PlayerColor | null>(null);
     const [lastMove, setLastMove] = useState<{ from: Position; to: Position } | null>(null);
     const [joinedRoom, setJoinedRoom] = useState(false);
+    
+    // Pre-move state for rollback on invalid move
+    const preMoveStateRef = useRef<{ boardState: ChessBoardState; currentTurn: PlayerColor } | null>(null);
 
     // Join tournament match room
     useEffect(() => {
@@ -128,6 +131,16 @@ export function TournamentChessBoard({ matchId, onBack, onGameEnd }: TournamentC
             if (data.matchId !== matchId) return;
 
             toast.error(data.reason || "Invalid Move");
+            // Rollback to pre-move state if we were in an optimistic update
+            if (preMoveStateRef.current) {
+                setBoardState(preMoveStateRef.current.boardState);
+                setCurrentTurn(preMoveStateRef.current.currentTurn);
+                preMoveStateRef.current = null;
+            }
+            // Resync with server to ensure state consistency
+            if (isConnected) {
+                socket.emit("join_tournament_match", { matchId });
+            }
         });
 
         // Match completed
@@ -165,12 +178,15 @@ export function TournamentChessBoard({ matchId, onBack, onGameEnd }: TournamentC
         if (!move || isSpectator || isGameOver) return;
         if (currentTurn !== playerColor) return;
 
+        // Store pre-move state for rollback on invalid move
+        preMoveStateRef.current = { boardState, currentTurn };
+
         // Emit move to server
         socket?.emit("tournament_make_move", {
             matchId,
             move,
         });
-    }, [socket, matchId, currentTurn, playerColor, isSpectator, isGameOver]);
+    }, [socket, matchId, currentTurn, playerColor, isSpectator, isGameOver, boardState, currentTurn]);
 
     return (
         <div className="space-y-4">

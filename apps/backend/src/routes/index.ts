@@ -11,6 +11,7 @@ import { USDC_DECIMALS, DEFAULT_LEADERBOARD_LIMIT, DEFAULT_CHAIN_ID, DEFAULT_SIG
 import { getErrorMessage } from "../utils/errors";
 import { requireApiKey } from "../middleware/apiKeyAuth";
 import { rateLimitMiddleware, strictRateLimitMiddleware } from "../middleware/rateLimiter";
+import { autoSettlementService } from "../services/AutoSettlementService";
 
 export const apiRouter: ExpressRouter = Router();
 
@@ -907,6 +908,46 @@ apiRouter.get("/metrics/memory", async (req, res) => {
     });
   } catch (error: unknown) {
     logger.error("Memory metrics error:", error);
+    res.status(500).json({
+      success: false,
+      message: getErrorMessage(error),
+    });
+  }
+});
+
+
+/**
+ * Auto-Settlement Diagnostics
+ * GET /api/metrics/auto-settlement
+ * 
+ * Returns diagnostics for debugging auto-settlement issues.
+ * This helps identify why automatic settlement might be failing.
+ */
+apiRouter.get("/metrics/auto-settlement", (req, res) => {
+  try {
+    const diagnostics = autoSettlementService.getDiagnostics();
+    
+    // Get environment variables (masked for security)
+    const envStatus = {
+      AUTOMATIC_PAYOUT: process.env.AUTOMATIC_PAYOUT === 'true' ? '✓ set' : '✗ not set',
+      CONTRACT_ADDRESS: process.env.CONTRACT_ADDRESS ? '✓ set' : '✗ not set',
+      RPC_URL: process.env.RPC_URL ? '✓ set' : '✗ not set',
+      RELAYER_PRIVATE_KEY: process.env.RELAYER_PRIVATE_KEY ? '✓ set' : '✗ not set',
+      SIGNER_PRIVATE_KEY: process.env.SIGNER_PRIVATE_KEY ? '✓ set' : process.env.PRIVATE_KEY ? '✓ set (legacy)' : '✗ not set',
+      CHAIN_ID: process.env.CHAIN_ID || '84532 (default)',
+      REDIS_URL: process.env.REDIS_URL ? '✓ set' : '✗ not set',
+    };
+
+    res.json({
+      success: true,
+      data: {
+        ...diagnostics,
+        envStatus,
+        note: 'If isEnabled=false, check envStatus and server logs for "auto settlement disabled" messages at startup',
+      },
+    });
+  } catch (error: unknown) {
+    logger.error("Auto-settlement diagnostics error:", error);
     res.status(500).json({
       success: false,
       message: getErrorMessage(error),

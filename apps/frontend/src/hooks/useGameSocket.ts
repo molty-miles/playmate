@@ -181,6 +181,7 @@ export function useGameSocket(gameId: string) {
       invalid_move: (reason: string) => {
         setError(`Invalid move: ${reason}`);
         // Rollback both boardState+currentTurn and activeCapturePosition
+        const wasInPreMove = !!preMoveStateRef.current;
         if (preMoveStateRef.current) {
           setMoveState(preMoveStateRef.current);
           preMoveStateRef.current = null;
@@ -190,6 +191,11 @@ export function useGameSocket(gameId: string) {
           activeCapturePosition: preMoveCapturePositionRef.current,
         }));
         preMoveCapturePositionRef.current = null;
+        // Request game state resync to ensure client matches server after rollback
+        // This handles edge cases where state desync occurs (e.g., reconnection after invalid move)
+        if (wasInPreMove && isConnected) {
+          socket.emit("join_game", { game_id: gameId });
+        }
       },
       move_failed: (data: { game_id: string; reason: string }) => {
         // The move was broadcast optimistically but DB persistence failed.
