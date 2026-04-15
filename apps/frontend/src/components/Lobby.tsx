@@ -19,6 +19,7 @@ import { cn } from "@/lib/utils";
 import { Users, UserPlus, Loader2, DollarSign, AlertCircle, X } from "lucide-react";
 import { useAccount } from "wagmi";
 import { usePrivyAuth } from "@/lib/usePrivyAuth";
+import { useSocketStore } from "@/stores/socketStore";
 
 interface LobbyProps {
   onGameCreated: (gameId: string) => void;
