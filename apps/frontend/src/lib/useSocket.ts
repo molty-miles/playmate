@@ -33,7 +33,10 @@ export function useSocket(auth?: SocketAuthData) {
           const currentAuth = currentSocket.auth as SocketAuthData;
           if (
             currentAuth.farcaster_id !== auth.farcaster_id ||
-            currentAuth.wallet_address !== auth.wallet_address
+            currentAuth.wallet_address !== auth.wallet_address ||
+            currentAuth.wallet_signature !== auth.wallet_signature ||
+            currentAuth.wallet_signature_message !== auth.wallet_signature_message ||
+            currentAuth.turnstile_token !== auth.turnstile_token
           ) {
             console.log("Auth credentials changed, disconnecting old socket");
             disconnectSocket();
@@ -88,7 +91,13 @@ export function useSocket(auth?: SocketAuthData) {
       // Don't disconnect here - let the socket persist across component remounts
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [auth?.farcaster_id, auth?.wallet_address, auth?.wallet_signature, auth?.turnstile_token]);
+  }, [
+    auth?.farcaster_id,
+    auth?.wallet_address,
+    auth?.wallet_signature,
+    auth?.wallet_signature_message,
+    auth?.turnstile_token,
+  ]);
 
   return {
     socket,
