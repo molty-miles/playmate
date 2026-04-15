@@ -251,7 +251,9 @@ export async function socketAuthMiddleware(
           const msgMatch = auth.wallet_signature_message.match(/playmate:auth:[^:]+:(.+)$/);
           if (msgMatch) {
             const msgAge = Date.now() - new Date(msgMatch[1]).getTime();
-            walletVerified = msgAge < 5 * 60 * 1000;
+            // Increase message freshness window to 24 hours to support cached signatures
+            // and reduce onboarding friction for returning users.
+            walletVerified = msgAge < 24 * 60 * 60 * 1000;
           }
         }
         if (!walletVerified) {
