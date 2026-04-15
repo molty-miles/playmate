@@ -42,7 +42,8 @@ export class AutoSettlementService {
      */
     private async initializeServices() {
         try {
-            const contractAddress = process.env.CONTRACT_ADDRESS;
+            // Accept both CONTRACT_ADDRESS (canonical) or CHECKERS_ESCROW_ADDRESS (legacy)
+            const contractAddress = process.env.CONTRACT_ADDRESS || process.env.CHECKERS_ESCROW_ADDRESS;
             const rpcUrl = process.env.RPC_URL;
             const relayerPrivateKey = process.env.RELAYER_PRIVATE_KEY;
             // Accept SIGNER_PRIVATE_KEY (canonical) or PRIVATE_KEY (legacy alias)
@@ -50,7 +51,7 @@ export class AutoSettlementService {
 
             // Validate required environment variables
             if (!contractAddress) {
-                logger.error('CONTRACT_ADDRESS not set - auto settlement disabled');
+                logger.error('CONTRACT_ADDRESS (or CHECKERS_ESCROW_ADDRESS) not set - auto settlement disabled');
                 this.enabled = false;
                 return;
             }

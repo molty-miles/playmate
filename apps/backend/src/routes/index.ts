@@ -930,7 +930,8 @@ apiRouter.get("/metrics/auto-settlement", (req, res) => {
     // Get environment variables (masked for security)
     const envStatus = {
       AUTOMATIC_PAYOUT: process.env.AUTOMATIC_PAYOUT === 'true' ? '✓ set' : '✗ not set',
-      CONTRACT_ADDRESS: process.env.CONTRACT_ADDRESS ? '✓ set' : '✗ not set',
+      CONTRACT_ADDRESS: process.env.CONTRACT_ADDRESS ? '✓ set' : process.env.CHECKERS_ESCROW_ADDRESS ? '✓ set (CHECKERS_ESCROW_ADDRESS)' : '✗ not set',
+      CHECKERS_ESCROW_ADDRESS: process.env.CHECKERS_ESCROW_ADDRESS ? '✓ set' : '✗ not set',
       RPC_URL: process.env.RPC_URL ? '✓ set' : '✗ not set',
       RELAYER_PRIVATE_KEY: process.env.RELAYER_PRIVATE_KEY ? '✓ set' : '✗ not set',
       SIGNER_PRIVATE_KEY: process.env.SIGNER_PRIVATE_KEY ? '✓ set' : process.env.PRIVATE_KEY ? '✓ set (legacy)' : '✗ not set',

@@ -532,7 +532,7 @@ export class GameResultSigner {
 export function createSignerFromEnv(): GameResultSigner {
     const config: SignerConfig = {
         chainId: parseInt(process.env.CHAIN_ID || String(DEFAULT_CHAIN_ID)),
-        contractAddress: process.env.CONTRACT_ADDRESS || '',
+        contractAddress: process.env.CONTRACT_ADDRESS || process.env.CHECKERS_ESCROW_ADDRESS || '',
         signerPrivateKey: process.env.SIGNER_PRIVATE_KEY || process.env.PRIVATE_KEY || '',
         signatureValidityMinutes: parseInt(process.env.SIGNATURE_VALIDITY_MINUTES || String(DEFAULT_SIGNATURE_VALIDITY_MINUTES)),
         redisUrl: process.env.REDIS_URL,
@@ -540,7 +540,7 @@ export function createSignerFromEnv(): GameResultSigner {
 
     // Validate required config
     if (!config.contractAddress) {
-        throw new Error('CONTRACT_ADDRESS environment variable is required');
+        throw new Error('CONTRACT_ADDRESS (or CHECKERS_ESCROW_ADDRESS) environment variable is required');
     }
     if (!config.signerPrivateKey) {
         throw new Error('SIGNER_PRIVATE_KEY (or PRIVATE_KEY) environment variable is required');
