@@ -1,10 +1,8 @@
 "use client";
 
-import { useEffect } from "react";
 import { Viewport } from "./Viewport";
 import { World } from "./World";
 import { FloatingNav } from "./FloatingNav";
-import { CommandBar } from "./CommandBar";
 import { Notifications } from "./Notifications";
 import { LobbyZoneWrapper, TournamentZone, LiveZone, PracticeZone, ProfileZone } from "./zones/PlaceholderZones";
 import { useHashSync } from "@/hooks/useHashSync";
@@ -65,7 +63,6 @@ export function GameWorld() {
         <FloatingNav />
       </Viewport>
 
-      <CommandBar />
       <Notifications />
     </>
   );

@@ -25,9 +25,9 @@ export function FloatingNav() {
       initial={{ y: 100, opacity: 0 }}
       animate={{ y: 0, opacity: 1 }}
       transition={{ delay: 0.3, duration: 0.4 }}
-      className="fixed bottom-6 left-1/2 -translate-x-1/2 z-50"
+      className="fixed bottom-0 md:bottom-6 left-0 right-0 md:left-1/2 md:-translate-x-1/2 z-50 px-4 md:px-0 pb-safe"
     >
-      <div className="flex items-center gap-1 px-2 py-2 bg-neo-white border-2 border-neo-black shadow-[4px_4px_0px_0px_var(--neo-black)] rounded-full">
+      <div className="flex items-center justify-center gap-1 px-2 py-2 mx-auto max-w-fit bg-neo-white border-2 border-neo-black shadow-[4px_4px_0px_0px_var(--neo-black)] rounded-full">
         {ZONE_ORDER.map((zone) => {
           const isActive = activeZone === zone;
           const isDisabled = isTransitioning;
@@ -38,7 +38,7 @@ export function FloatingNav() {
               onClick={() => navigateTo(zone)}
               disabled={isDisabled}
               className={cn(
-                "relative flex flex-col items-center justify-center w-14 h-14 rounded-full transition-all duration-200",
+                "relative flex flex-col items-center justify-center w-12 h-12 md:w-14 md:h-14 rounded-full transition-all duration-200",
                 isActive
                   ? "bg-[var(--brown-primary)] text-white"
                   : "bg-transparent text-neo-black hover:bg-neo-platinum",
