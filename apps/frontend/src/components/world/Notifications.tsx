@@ -119,10 +119,10 @@ export function Notifications() {
   }, []);
 
   return (
-    <div className="fixed top-4 right-4 z-[10000] flex flex-col gap-2 pointer-events-none">
+    <div className="fixed top-4 right-4 flex flex-col gap-2">
       <AnimatePresence mode="popLayout">
         {items.map((notification) => (
-          <div key={notification.id} className="pointer-events-auto">
+          <div key={notification.id}>
             <NotificationItem
               notification={notification}
               onDismiss={handleDismiss}
