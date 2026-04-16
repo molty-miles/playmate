@@ -6,12 +6,20 @@ import { FloatingNav } from "./FloatingNav";
 import { Notifications } from "./Notifications";
 import { LobbyZoneWrapper, TournamentZone, LiveZone, PracticeZone, ProfileZone } from "./zones/PlaceholderZones";
 import { useHashSync } from "@/hooks/useHashSync";
+import { useZone } from "@/hooks/useZone";
+import { AnimatePresence, motion } from "framer-motion";
+import dynamic from "next/dynamic";
+
+const GameRoom = dynamic(() => import("../GameRoom").then(mod => ({ default: mod.GameRoom })), {
+  ssr: false
+});
 
 export function GameWorld() {
   useHashSync();
+  const { isInGame, gameId, exitGame } = useZone();
 
   return (
-    <div className="relative w-full h-screen overflow-hidden">
+    <div className="relative w-full h-screen overflow-hidden bg-neo-platinum">
       <Viewport>
         <World>
           <div
@@ -60,6 +68,22 @@ export function GameWorld() {
           </div>
         </World>
       </Viewport>
+
+      <AnimatePresence>
+        {isInGame && gameId && (
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95 }}
+            animate={{ opacity: 1, scale: 1 }}
+            exit={{ opacity: 0, scale: 0.95 }}
+            className="absolute inset-0 z-[100] bg-neo-platinum overflow-hidden"
+          >
+            <GameRoom
+              gameId={gameId}
+              onBack={exitGame}
+            />
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <FloatingNav />
       <Notifications />
