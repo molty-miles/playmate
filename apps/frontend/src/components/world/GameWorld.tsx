@@ -11,7 +11,7 @@ export function GameWorld() {
   useHashSync();
 
   return (
-    <>
+    <div className="relative w-full h-screen overflow-hidden">
       <Viewport>
         <World>
           <div
@@ -59,11 +59,10 @@ export function GameWorld() {
             </div>
           </div>
         </World>
-
-        <FloatingNav />
       </Viewport>
 
+      <FloatingNav />
       <Notifications />
-    </>
+    </div>
   );
 }
