@@ -6,10 +6,17 @@ import type { Game } from "@playmate/shared-types";
 import { useAccount, useDisconnect } from "wagmi";
 import dynamic from "next/dynamic";
 
+// Zone System
+import { ZoneProvider } from "@/context/ZoneContext";
+import { GameWorld } from "@/components/world";
+
 // Neo-Brutalist Components
 import { MacMenuBar } from "@/components/ui/neo/MacMenuBar";
 import { MacWindow } from "@/components/ui/neo/MacWindow";
 import { BrutalistButton } from "@/components/ui/neo/BrutalistButton";
+
+// Feature flag for new game world - set via NEXT_PUBLIC_USE_GAME_WORLD env variable
+const USE_GAME_WORLD = process.env.NEXT_PUBLIC_USE_GAME_WORLD === "true";
 
 // Lazy load heavy components
 const Lobby = dynamic(() => import("@/components/Lobby").then(mod => ({ default: mod.Lobby })), {
@@ -204,6 +211,15 @@ export default function Home() {
            <p className="font-bold uppercase tracking-wider">Loading System...</p>
         </div>
       </div>
+    );
+  }
+
+  // If game world is enabled, render the spatial navigation system
+  if (USE_GAME_WORLD) {
+    return (
+      <ZoneProvider>
+        <GameWorld />
+      </ZoneProvider>
     );
   }
 

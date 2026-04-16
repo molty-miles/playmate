@@ -34,6 +34,7 @@
     "class-variance-authority": "^0.7.0",
     "clsx": "^2.0.0",
     "embla-carousel-react": "^8.6.0",
+    "framer-motion": "^12.38.0",
     "keccak256": "^1.0.6",
     "lucide-react": "^0.554.0",
     "merkletreejs": "^0.6.0",
