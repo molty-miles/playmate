@@ -21,7 +21,7 @@ export function GameWorld() {
   return (
     <>
       {/* World Layer - Contains the 3D transformed game world */}
-      <div className="world-layer fixed inset-0 z-0 overflow-hidden bg-neo-platinum">
+      <div className="world-layer fixed inset-0 z-0 overflow-hidden bg-neo-platinum pointer-events-none">
         <Viewport>
           <World>
             <div
