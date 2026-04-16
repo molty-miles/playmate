@@ -17,16 +17,14 @@ export function Viewport({ children, className }: ViewportProps) {
         "viewport w-full h-screen overflow-hidden relative bg-neo-platinum",
         className
       )}
-      style={{
-        perspective: 1200,
-        perspectiveOrigin: "center center",
-      }}
     >
       <motion.div
-        className="world w-full h-full pointer-events-none"
+        className="world absolute inset-0 z-0 w-full h-full"
         style={{
           transformStyle: "preserve-3d",
           rotateX: prefersReducedMotion ? 0 : 6,
+          perspective: 1200,
+          perspectiveOrigin: "center center",
         }}
       >
         {children}

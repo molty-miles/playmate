@@ -23,7 +23,7 @@ export function World({ children, className }: WorldProps) {
 
   return (
     <motion.div
-      className={cn("world-container pointer-events-auto", className)}
+      className={cn("world-container", className)}
       animate={{
         x: targetX,
         y: targetY,
