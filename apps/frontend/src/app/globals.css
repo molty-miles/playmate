@@ -666,6 +666,15 @@ a:hover {
     background: var(--divider);
   }
 
+  /* World layer event handling */
+  .world-layer {
+    pointer-events: none;
+  }
+
+  .world-interactive {
+    pointer-events: auto !important;
+  }
+
   /* ===== Checkers Board - Refined Design ===== */
   .checkers-board {
     aspect-ratio: 1;

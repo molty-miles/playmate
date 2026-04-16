@@ -59,7 +59,7 @@ export function ZoneContainer({
     <motion.div
       className={cn(
         "absolute inset-0 transition-opacity duration-300",
-        isActive ? "opacity-100 z-10" : "opacity-40 z-0",
+        isActive ? "opacity-100 z-10 world-interactive" : "opacity-40 z-0",
         className
       )}
       style={{
