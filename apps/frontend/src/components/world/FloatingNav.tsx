@@ -61,7 +61,7 @@ export function FloatingNav() {
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: 100, opacity: 0 }}
           transition={{ duration: 0.2, ease: "easeOut" }}
-          className="absolute bottom-0 left-1/2 -translate-x-1/2 z-[100] w-auto"
+          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] w-auto pointer-events-auto"
         >
           <div className="flex items-center gap-1 px-3 py-2 mx-auto bg-neo-white border-2 border-neo-black shadow-[4px_4px_0px_0px_var(--neo-black)] rounded-full">
             {ZONE_ORDER.map((zone) => {
