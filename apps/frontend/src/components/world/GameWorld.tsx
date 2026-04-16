@@ -19,9 +19,9 @@ export function GameWorld() {
   const { isInGame, gameId, exitGame } = useZone();
 
   return (
-    <div className="relative w-full h-screen overflow-hidden bg-neo-platinum">
+    <>
       {/* World Layer - Contains the 3D transformed game world */}
-      <div className="world-layer absolute inset-0 z-0">
+      <div className="world-layer fixed inset-0 z-0 overflow-hidden bg-neo-platinum">
         <Viewport>
           <World>
             <div
@@ -72,7 +72,7 @@ export function GameWorld() {
         </Viewport>
       </div>
 
-      {/* UI Layer - Strict layering for floating elements */}
+      {/* UI Layer - OUTSIDE transformed tree, directly attached to viewport */}
       <div className="ui-layer fixed inset-0 z-[9999] pointer-events-none [&>*]:pointer-events-auto">
         <AnimatePresence>
           {isInGame && gameId && (
@@ -93,6 +93,6 @@ export function GameWorld() {
         <FloatingNav />
         <Notifications />
       </div>
-    </div>
+    </>
   );
 }
