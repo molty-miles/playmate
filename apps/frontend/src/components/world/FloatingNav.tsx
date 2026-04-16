@@ -29,29 +29,41 @@ export function FloatingNav() {
   }, [isInGame]);
 
   useEffect(() => {
-    const handleFocus = () => setIsVisible(false);
-    const handleBlur = () => setIsVisible(true);
+    const handleFocusIn = (e: FocusEvent) => {
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement
+      ) {
+        setIsVisible(false);
+      }
+    };
 
-    const inputs = document.querySelectorAll("input, textarea, select");
+    const handleFocusOut = (e: FocusEvent) => {
+      if (
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement ||
+        e.target instanceof HTMLSelectElement
+      ) {
+        setIsVisible(true);
+      }
+    };
 
-    inputs.forEach((input) => {
-      input.addEventListener("focus", handleFocus);
-      input.addEventListener("blur", handleBlur);
-    });
+    document.addEventListener("focusin", handleFocusIn);
+    document.addEventListener("focusout", handleFocusOut);
 
     return () => {
-      inputs.forEach((input) => {
-        input.removeEventListener("focus", handleFocus);
-        input.removeEventListener("blur", handleBlur);
-      });
+      document.removeEventListener("focusin", handleFocusIn);
+      document.removeEventListener("focusout", handleFocusOut);
     };
   }, []);
 
   const handleNavClick = useCallback((zone: ZoneId) => {
+    if (zone === activeZone) return;
     if (!isTransitioning) {
       navigateTo(zone);
     }
-  }, [isTransitioning, navigateTo]);
+  }, [activeZone, isTransitioning, navigateTo]);
 
   return (
     <AnimatePresence>
@@ -60,10 +72,10 @@ export function FloatingNav() {
           initial={{ y: 100, opacity: 0 }}
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: 100, opacity: 0 }}
-          transition={{ duration: 0.2, ease: "easeOut" }}
-          className="fixed bottom-6 left-1/2 -translate-x-1/2 z-[9999] w-auto pointer-events-auto"
+          transition={{ duration: 0.3, ease: "backOut" }}
+          className="fixed bottom-6 left-0 right-0 z-[9999] flex justify-center pointer-events-none px-4"
         >
-          <div className="flex items-center gap-1 px-3 py-2 mx-auto bg-neo-white border-2 border-neo-black shadow-[4px_4px_0px_0px_var(--neo-black)] rounded-full">
+          <div className="flex items-center gap-1 p-1.5 bg-neo-white border-2 border-neo-black shadow-[6px_6px_0px_0px_var(--neo-black)] rounded-full pointer-events-auto" style={{ maxWidth: '95vw' }}>
             {ZONE_ORDER.map((zone) => {
               const isActive = activeZone === zone;
 
@@ -73,20 +85,20 @@ export function FloatingNav() {
                   onClick={() => handleNavClick(zone)}
                   disabled={isTransitioning}
                   className={cn(
-                    "relative flex items-center justify-center w-12 h-12 rounded-full transition-all duration-200 active:scale-95",
+                    "relative flex items-center justify-center w-12 h-12 rounded-full transition-all duration-200 active:scale-95 touch-manipulation",
                     isActive
-                      ? "bg-[var(--brown-primary)] text-white"
+                      ? "bg-[var(--brown-primary)] text-white shadow-inner"
                       : "bg-transparent text-neo-black hover:bg-neo-platinum",
                     isTransitioning && "opacity-50 cursor-not-allowed"
                   )}
                   aria-label={ZONE_LABELS[zone]}
                 >
-                  {ZONE_ICONS[zone]}
+                  <span className="relative z-10">{ZONE_ICONS[zone]}</span>
 
                   {isActive && (
                     <motion.div
                       layoutId="activeNavIndicator"
-                      className="absolute inset-0 rounded-full border-2 border-neo-black"
+                      className="absolute inset-0 rounded-full border-2 border-neo-black bg-[var(--brown-primary)]"
                       transition={{ type: "spring", stiffness: 500, damping: 30 }}
                     />
                   )}
