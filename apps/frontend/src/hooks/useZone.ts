@@ -6,7 +6,7 @@ import { useUpdateHash } from "./useHashSync";
 import type { ZoneId } from "@/types/zone";
 
 export function useZone() {
-  const { activeZone, previousZone, isTransitioning, isInGame, setActiveZone, goToGame, exitGame, canNavigate } =
+  const { activeZone, previousZone, isTransitioning, isInGame, gameId, setActiveZone, goToGame, exitGame, canNavigate } =
     useZoneContext();
 
   useUpdateHash(activeZone);
@@ -25,6 +25,7 @@ export function useZone() {
     previousZone,
     isTransitioning,
     isInGame,
+    gameId,
     navigateTo,
     goToGame,
     exitGame,
