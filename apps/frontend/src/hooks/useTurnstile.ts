@@ -20,27 +20,6 @@
 
 import { useEffect, useRef, useState, useCallback } from "react";
 
-declare global {
-  interface Window {
-    turnstile?: {
-      render: (
-        container: string | HTMLElement,
-        options: {
-          sitekey: string;
-          theme?: "light" | "dark" | "auto";
-          size?: "normal" | "compact" | "invisible";
-          callback?: (token: string) => void;
-          "expired-callback"?: () => void;
-          "error-callback"?: (errorCode?: string) => void;
-        }
-      ) => string; // returns widgetId
-      reset: (widgetId: string) => void;
-      remove: (widgetId: string) => void;
-    };
-    onloadTurnstileCallback?: () => void;
-  }
-}
-
 const SITE_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 const TOKEN_REFRESH_MS = 4 * 60 * 1000; // 4 minutes (tokens expire at 5)
 const SCRIPT_ID = "cf-turnstile-script";
@@ -52,34 +31,40 @@ export function useTurnstile() {
   const widgetIdRef = useRef<string | null>(null);
   const refreshTimerRef = useRef<NodeJS.Timeout | null>(null);
 
+  const getTurnstile = useCallback(() => {
+    if (typeof window === "undefined") return undefined;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return (window as any).turnstile;
+  }, []);
+
   const renderWidget = useCallback(() => {
-    if (!window.turnstile || !containerRef.current || !SITE_KEY) {
-      console.log("[Turnstile] Skipping render:", { hasTurnstile: !!window.turnstile, hasContainer: !!containerRef.current, siteKey: !!SITE_KEY });
+    const ts = getTurnstile();
+    if (!ts || !containerRef.current || !SITE_KEY) {
+      console.log("[Turnstile] Skipping render:", { hasTurnstile: !!ts, hasContainer: !!containerRef.current, siteKey: !!SITE_KEY });
       return;
     }
 
     console.log("[Turnstile] Rendering widget with site key:", SITE_KEY);
 
-    // Clean up any existing widget
     if (widgetIdRef.current) {
-      try { window.turnstile.remove(widgetIdRef.current); } catch { /* ignore */ }
+      try { ts.remove(widgetIdRef.current); } catch { /* ignore */ }
       widgetIdRef.current = null;
     }
 
-    widgetIdRef.current = window.turnstile.render(containerRef.current, {
+    widgetIdRef.current = ts.render(containerRef.current, {
       sitekey: SITE_KEY,
       size: "invisible",
       theme: "auto",
-      callback: (newToken) => {
+      callback: (newToken: string) => {
         console.log("[Turnstile] Token obtained:", newToken?.substring(0, 20) + "...");
         setToken(newToken);
         setReady(true);
 
-        // Schedule token refresh before it expires
         if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
         refreshTimerRef.current = setTimeout(() => {
-          if (widgetIdRef.current) {
-            window.turnstile?.reset(widgetIdRef.current);
+          const ts2 = getTurnstile();
+          if (widgetIdRef.current && ts2) {
+            ts2.reset(widgetIdRef.current);
           }
         }, TOKEN_REFRESH_MS);
       },
@@ -87,8 +72,9 @@ export function useTurnstile() {
         console.log("[Turnstile] Token expired");
         setToken(undefined);
         setReady(false);
-        if (widgetIdRef.current) {
-          window.turnstile?.reset(widgetIdRef.current);
+        const ts2 = getTurnstile();
+        if (widgetIdRef.current && ts2) {
+          ts2.reset(widgetIdRef.current);
         }
       },
       "error-callback": (errorCode?: string) => {
@@ -96,12 +82,11 @@ export function useTurnstile() {
         setReady(true);
       },
     });
-  }, []);
+  }, [getTurnstile]);
 
   useEffect(() => {
-    if (!SITE_KEY) return; // Not configured — skip entirely
+    if (!SITE_KEY) return;
 
-    // Create a hidden container div for the widget
     if (!containerRef.current) {
       const div = document.createElement("div");
       div.style.display = "none";
@@ -110,17 +95,16 @@ export function useTurnstile() {
       containerRef.current = div;
     }
 
-    // If the Turnstile script is already loaded, render immediately
-    if (window.turnstile) {
+    const ts = getTurnstile();
+    if (ts) {
       renderWidget();
       return;
     }
 
-    // Load the Cloudflare script once (idempotent)
     if (!document.getElementById(SCRIPT_ID)) {
-      window.onloadTurnstileCallback = renderWidget;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (window as any).onloadTurnstileCallback = renderWidget;
 
-      // Fail-safe: if script takes too long to load/execute, allow connection anyway
       const timeout = setTimeout(() => {
         if (!ready) {
           console.warn("[Turnstile] Script load timeout (5s), failing open");
@@ -135,15 +119,19 @@ export function useTurnstile() {
       script.async = true;
       script.defer = true;
       document.head.appendChild(script);
+
+      return () => {
+        clearTimeout(timeout);
+      };
     } else {
-      // Script tag exists but window.turnstile not yet available — wait
       const timeout = setTimeout(() => {
         console.warn("[Turnstile] Script load timed out, failing open");
         setReady(true);
       }, 5000);
 
       const poll = setInterval(() => {
-        if (window.turnstile) {
+        const ts = getTurnstile();
+        if (ts) {
           clearInterval(poll);
           clearTimeout(timeout);
           renderWidget();
@@ -154,18 +142,21 @@ export function useTurnstile() {
         clearTimeout(timeout);
       };
     }
+  }, [SITE_KEY, renderWidget, getTurnstile, ready]);
 
+  useEffect(() => {
     return () => {
       if (refreshTimerRef.current) clearTimeout(refreshTimerRef.current);
-      if (widgetIdRef.current) {
-        try { window.turnstile?.remove(widgetIdRef.current); } catch { /* ignore */ }
+      const ts = getTurnstile();
+      if (widgetIdRef.current && ts) {
+        try { ts.remove(widgetIdRef.current); } catch { /* ignore */ }
       }
       if (containerRef.current && document.body.contains(containerRef.current)) {
         document.body.removeChild(containerRef.current);
         containerRef.current = null;
       }
     };
-  }, [renderWidget]);
+  }, [getTurnstile]);
 
   return { token, ready };
 }
