@@ -23,7 +23,7 @@ export function Viewport({ children, className }: ViewportProps) {
       }}
     >
       <motion.div
-        className="world w-full h-full"
+        className="world w-full h-full pointer-events-none"
         style={{
           transformStyle: "preserve-3d",
           rotateX: prefersReducedMotion ? 0 : 6,
